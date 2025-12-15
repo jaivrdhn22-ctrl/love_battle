@@ -3,12 +3,12 @@ class AppText {
 
   // App Name
   static const String appName = 'LoveBattle';
-  
+
   // Welcome Screen
-  static const String welcomeTagline = 'Find your perfect match';
-  static const String welcomeSubtitle = 'Connect with students from your college';
+  static const String welcomeTagline = 'Find your perfect match at Amity';
+  static const String welcomeSubtitle = 'Exclusively for Amity University students in Phase-1';
   static const String getStarted = 'Get Started';
-  
+
   // Auth
   static const String login = 'Login';
   static const String continueAs = 'Continue as';
@@ -36,7 +36,7 @@ class AppText {
   static const String editProfile = 'Edit Profile';
   static const String settings = 'Settings';
   static const String logout = 'Logout';
-  
+
   // Common
   static const String continueText = 'Continue';
   static const String cancel = 'Cancel';

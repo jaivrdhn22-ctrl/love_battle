@@ -19,12 +19,6 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen> {
     setState(() {
       _selectedGender = gender;
     });
-
-    Navigator.pushNamed(
-      context,
-      AppRoutes.login,
-      arguments: gender,
-    );
   }
 
   @override
@@ -39,68 +33,80 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen> {
         title: const Text(AppText.appName),
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                AppText.continueAs,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24.0),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 24),
+                    Text(
+                      AppText.continueAs,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Female students get a richer early-access experience. '
+                      'Male accounts are limited in Phase-1.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 32),
+                    _GenderCard(
+                      label: 'Female',
+                      icon: Icons.female,
+                      isSelected: _selectedGender == 'female',
+                      backgroundColor:
+                          AppColors.primaryLight.withOpacity(0.5),
+                      onTap: () => _onGenderTap('female'),
+                    ),
+                    const SizedBox(height: 16),
+                    _GenderCard(
+                      label: 'Male',
+                      icon: Icons.male,
+                      isSelected: _selectedGender == 'male',
+                      backgroundColor:
+                          AppColors.secondaryLight.withOpacity(0.6),
+                      onTap: () => _onGenderTap('male'),
+                    ),
+                    const SizedBox(height: 24),
+                    AppButton(
+                      label: AppText.continueText,
+                      expanded: true,
+                      onPressed: _selectedGender == null
+                          ? null
+                          : () {
+                              Navigator.pushNamed(
+                                context,
+                                AppRoutes.login,
+                                arguments: _selectedGender,
+                              );
+                            },
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'You can always update this later in your profile.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                'Choose your gender to personalize your experience',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 32),
-              _GenderCard(
-                label: 'Female',
-                icon: Icons.female,
-                isSelected: _selectedGender == 'female',
-                backgroundColor: AppColors.primaryLight.withOpacity(0.5),
-                onTap: () => _onGenderTap('female'),
-              ),
-              const SizedBox(height: 16),
-              _GenderCard(
-                label: 'Male',
-                icon: Icons.male,
-                isSelected: _selectedGender == 'male',
-                backgroundColor: AppColors.secondaryLight.withOpacity(0.6),
-                onTap: () => _onGenderTap('male'),
-              ),
-              const SizedBox(height: 24),
-              AppButton(
-                label: AppText.continueText,
-                expanded: true,
-                onPressed: _selectedGender == null
-                    ? null
-                    : () {
-                        Navigator.pushNamed(
-                          context,
-                          AppRoutes.login,
-                          arguments: _selectedGender,
-                        );
-                      },
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'You can always update this later in your profile.',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
