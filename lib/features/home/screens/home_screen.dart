@@ -39,7 +39,7 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 24),
             if (gender.toLowerCase() == 'female')
               const Text(
-                'Female-first Phase-1 experience',
+                'Female-first experience (Phase-1)',
                 textAlign: TextAlign.center,
               )
             else

@@ -39,7 +39,13 @@ class LoginScreen extends StatelessWidget {
                 style: theme.textTheme.bodyMedium,
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 16),
+              Text(
+                'You are continuing as ${gender.toLowerCase() == 'female' ? 'Female' : 'Male'}',
+                style: theme.textTheme.bodyMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
               TextField(
                 controller: phoneController,
                 keyboardType: TextInputType.phone,
