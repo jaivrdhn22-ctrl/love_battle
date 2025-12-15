@@ -25,7 +25,6 @@ class LoveBattleApp extends StatelessWidget {
         AppRoutes.welcome: (context) => const WelcomeScreen(),
         AppRoutes.genderSelection: (context) =>
             const GenderSelectionScreen(),
-        AppRoutes.login: (context) => const LoginScreen(),
         AppRoutes.profile: (context) => const ProfileScreen(),
       },
       onGenerateRoute: (settings) {
@@ -35,6 +34,14 @@ class LoveBattleApp extends StatelessWidget {
             builder: (_) => HomeScreen(userType: userType),
           );
         }
+
+        if (settings.name == AppRoutes.login) {
+          final gender = (settings.arguments as String?) ?? 'female';
+          return MaterialPageRoute(
+            builder: (_) => LoginScreen(gender: gender),
+          );
+        }
+
         return null;
       },
     );
