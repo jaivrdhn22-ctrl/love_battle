@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
+import '../../../core/constants/app_text.dart';
+import '../../../shared/widgets/app_button.dart';
 
 class GenderSelectionScreen extends StatefulWidget {
   const GenderSelectionScreen({super.key});
@@ -12,10 +15,11 @@ class GenderSelectionScreen extends StatefulWidget {
 class _GenderSelectionScreenState extends State<GenderSelectionScreen> {
   String? _selectedGender;
 
-  void _handleSelect(String gender) {
+  void _onGenderTap(String gender) {
     setState(() {
       _selectedGender = gender;
     });
+
     Navigator.pushNamed(
       context,
       AppRoutes.login,
@@ -25,7 +29,15 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        elevation: 0,
+        centerTitle: true,
+        title: const Text(AppText.appName),
+      ),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
@@ -34,42 +46,58 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Select your vibe',
+                AppText.continueAs,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
-                    ),
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
-                'Pick a profile to tailor your experience.',
+                'Choose your gender to personalize your experience',
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
               const SizedBox(height: 32),
-              Row(
-                children: [
-                  Expanded(
-                    child: _GenderCard(
-                      label: 'Female',
-                      icon: Icons.female,
-                      isSelected: _selectedGender == 'female',
-                      onTap: () => _handleSelect('female'),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: _GenderCard(
-                      label: 'Male',
-                      icon: Icons.male,
-                      isSelected: _selectedGender == 'male',
-                      onTap: () => _handleSelect('male'),
-                    ),
-                  ),
-                ],
+              _GenderCard(
+                label: 'Female',
+                icon: Icons.female,
+                isSelected: _selectedGender == 'female',
+                backgroundColor: AppColors.primaryLight.withOpacity(0.5),
+                onTap: () => _onGenderTap('female'),
+              ),
+              const SizedBox(height: 16),
+              _GenderCard(
+                label: 'Male',
+                icon: Icons.male,
+                isSelected: _selectedGender == 'male',
+                backgroundColor: AppColors.secondaryLight.withOpacity(0.6),
+                onTap: () => _onGenderTap('male'),
+              ),
+              const SizedBox(height: 24),
+              AppButton(
+                label: AppText.continueText,
+                expanded: true,
+                onPressed: _selectedGender == null
+                    ? null
+                    : () {
+                        Navigator.pushNamed(
+                          context,
+                          AppRoutes.login,
+                          arguments: _selectedGender,
+                        );
+                      },
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'You can always update this later in your profile.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
             ],
           ),
@@ -84,71 +112,70 @@ class _GenderCard extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.isSelected,
+    required this.backgroundColor,
     required this.onTap,
   });
 
   final String label;
   final IconData icon;
   final bool isSelected;
+  final Color backgroundColor;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return InkWell(
-      borderRadius: BorderRadius.circular(20),
       onTap: onTap,
-      child: Ink(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      borderRadius: BorderRadius.circular(20),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
         decoration: BoxDecoration(
+          color: backgroundColor,
           borderRadius: BorderRadius.circular(20),
-          gradient: isSelected
-              ? const LinearGradient(
-                  colors: [AppColors.primary, AppColors.secondary],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                )
-              : null,
-          color: isSelected ? null : AppColors.surface,
+          border: Border.all(
+            color: isSelected ? AppColors.primary : Colors.transparent,
+            width: 2,
+          ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.06),
-              blurRadius: 12,
-              offset: const Offset(0, 6),
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
             ),
           ],
-          border: Border.all(
-            color: isSelected ? Colors.transparent : AppColors.border,
-          ),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: Row(
           children: [
-            CircleAvatar(
-              radius: 32,
-              backgroundColor:
-                  isSelected ? Colors.white.withOpacity(0.15) : AppColors.surface,
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.85),
+                shape: BoxShape.circle,
+              ),
               child: Icon(
                 icon,
-                size: 36,
-                color: isSelected ? Colors.white : AppColors.primary,
+                size: 28,
+                color: AppColors.primaryDark,
               ),
             ),
-            const SizedBox(height: 16),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: isSelected ? Colors.white : AppColors.textPrimary,
-                  ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                label,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Tap to continue',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color:
-                        isSelected ? Colors.white70 : AppColors.textSecondary,
-                  ),
-            ),
+            if (isSelected)
+              Icon(
+                Icons.check_circle,
+                color: AppColors.primaryDark,
+              ),
           ],
         ),
       ),
