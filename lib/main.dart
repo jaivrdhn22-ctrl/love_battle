@@ -25,24 +25,19 @@ class LoveBattleApp extends StatelessWidget {
         AppRoutes.welcome: (context) => const WelcomeScreen(),
         AppRoutes.genderSelection: (context) =>
             const GenderSelectionScreen(),
+        AppRoutes.login: (context) {
+          final gender = (ModalRoute.of(context)?.settings.arguments
+                  as String?) ??
+              'female';
+          return LoginScreen(gender: gender);
+        },
+        AppRoutes.home: (context) {
+          final gender = (ModalRoute.of(context)?.settings.arguments
+                  as String?) ??
+              'female';
+          return HomeScreen(gender: gender);
+        },
         AppRoutes.profile: (context) => const ProfileScreen(),
-      },
-      onGenerateRoute: (settings) {
-        if (settings.name == AppRoutes.home) {
-          final userType = (settings.arguments as String?) ?? 'female';
-          return MaterialPageRoute(
-            builder: (_) => HomeScreen(userType: userType),
-          );
-        }
-
-        if (settings.name == AppRoutes.login) {
-          final gender = (settings.arguments as String?) ?? 'female';
-          return MaterialPageRoute(
-            builder: (_) => LoginScreen(gender: gender),
-          );
-        }
-
-        return null;
       },
     );
   }

@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_text.dart';
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key, required this.userType});
+  const HomeScreen({super.key, required this.gender});
 
-  final String userType;
+  final String gender;
 
   String get _formattedGender {
-    if (userType.isEmpty) return 'Unknown';
-    final lower = userType.toLowerCase();
+    if (gender.isEmpty) return 'Unknown';
+    final lower = gender.toLowerCase();
     return lower[0].toUpperCase() + lower.substring(1);
   }
 
@@ -17,6 +17,7 @@ class HomeScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text(AppText.home),
+        centerTitle: true,
       ),
       body: Center(
         child: Column(
@@ -35,6 +36,17 @@ class HomeScreen extends StatelessWidget {
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
+            const SizedBox(height: 24),
+            if (gender.toLowerCase() == 'female')
+              const Text(
+                'Female-first Phase-1 experience',
+                textAlign: TextAlign.center,
+              )
+            else
+              const Text(
+                'Limited experience (Phase-1)',
+                textAlign: TextAlign.center,
+              ),
           ],
         ),
       ),
