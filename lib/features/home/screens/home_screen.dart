@@ -1,30 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
+import '../../../core/state/user_state.dart';
+import '../../profile/models/profile_model.dart';
+import '../../profile/screens/profile_screen.dart';
 
-/// Simple in-memory Amity profile model used for Phase-1 dummy data.
-class AmityProfile {
-  const AmityProfile({
-    required this.id,
-    required this.name,
-    required this.branch,
-    required this.year,
-    required this.imageUrl,
-    required this.bio,
-    this.isRecommended = false,
-  });
-
-  final String id;
-  final String name;
-  final String branch;
-  final String year;
-  final String imageUrl;
-  final String bio;
-  final bool isRecommended;
-}
-
-/// Hardcoded dummy male profiles for Phase-1.
+/// Hardcoded dummy male profiles for Phase-1 (shown to female users).
 const List<AmityProfile> kMaleProfiles = [
   AmityProfile(
     id: '1',
@@ -34,6 +17,7 @@ const List<AmityProfile> kMaleProfiles = [
     imageUrl:
         'https://images.pexels.com/photos/614810/pexels-photo-614810.jpeg',
     bio: 'Coding, coffee and late-night campus walks. Looking for good vibes.',
+    interests: ['Coding', 'Coffee', 'Night walks'],
     isRecommended: true,
   ),
   AmityProfile(
@@ -44,6 +28,7 @@ const List<AmityProfile> kMaleProfiles = [
     imageUrl:
         'https://images.pexels.com/photos/3777948/pexels-photo-3777948.jpeg',
     bio: 'Hoops, hip-hop and hanging out at the food court.',
+    interests: ['Basketball', 'Hip-hop', 'Food court'],
     isRecommended: true,
   ),
   AmityProfile(
@@ -54,6 +39,7 @@ const List<AmityProfile> kMaleProfiles = [
     imageUrl:
         'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg',
     bio: 'Techie by day, guitarist by night. Let’s talk music & movies.',
+    interests: ['Guitar', 'Movies', 'Tech'],
     isRecommended: true,
   ),
   AmityProfile(
@@ -64,6 +50,7 @@ const List<AmityProfile> kMaleProfiles = [
     imageUrl:
         'https://images.pexels.com/photos/2379004/pexels-photo-2379004.jpeg',
     bio: 'New on campus. Exploring everything, including LoveBattle.',
+    interests: ['Exploring', 'Photography'],
   ),
   AmityProfile(
     id: '5',
@@ -73,6 +60,7 @@ const List<AmityProfile> kMaleProfiles = [
     imageUrl:
         'https://images.pexels.com/photos/3153201/pexels-photo-3153201.jpeg',
     bio: 'Finance nerd with a soft spot for sunsets at the hostel terrace.',
+    interests: ['Finance', 'Sunsets', 'Reading'],
   ),
   AmityProfile(
     id: '6',
@@ -82,6 +70,64 @@ const List<AmityProfile> kMaleProfiles = [
     imageUrl:
         'https://images.pexels.com/photos/614810/pexels-photo-614810.jpeg',
     bio: 'Case studies, chai and conversations that last all night.',
+    interests: ['Case studies', 'Chai', 'Conversations'],
+  ),
+];
+
+/// Hardcoded dummy female profiles for Phase-1 (shown to male users).
+const List<AmityProfile> kFemaleProfiles = [
+  AmityProfile(
+    id: 'f1',
+    name: 'Aisha Kapoor',
+    branch: 'B.Tech CSE',
+    year: '2nd Year',
+    imageUrl:
+        'https://images.pexels.com/photos/415829/pexels-photo-415829.jpeg',
+    bio: 'Designing apps, doodling in class, vibing to indie playlists.',
+    interests: ['Design', 'Indie music', 'Doodling'],
+    isRecommended: true,
+  ),
+  AmityProfile(
+    id: 'f2',
+    name: 'Meera Chauhan',
+    branch: 'BBA',
+    year: '3rd Year',
+    imageUrl:
+        'https://images.pexels.com/photos/733872/pexels-photo-733872.jpeg',
+    bio: 'Case competitions by day, K-dramas by night.',
+    interests: ['Case comps', 'K-dramas', 'Coffee'],
+    isRecommended: true,
+  ),
+  AmityProfile(
+    id: 'f3',
+    name: 'Naina Bhatia',
+    branch: 'BA Psychology',
+    year: '1st Year',
+    imageUrl:
+        'https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg',
+    bio: 'People watcher, book lover, always up for campus walks.',
+    interests: ['Books', 'Campus walks', 'People watching'],
+    isRecommended: true,
+  ),
+  AmityProfile(
+    id: 'f4',
+    name: 'Riya Sharma',
+    branch: 'B.Tech ECE',
+    year: '4th Year',
+    imageUrl:
+        'https://images.pexels.com/photos/1130626/pexels-photo-1130626.jpeg',
+    bio: 'Robotics club lead and chai connoisseur.',
+    interests: ['Robotics', 'Chai', 'Music'],
+  ),
+  AmityProfile(
+    id: 'f5',
+    name: 'Sanya Malik',
+    branch: 'MBA',
+    year: '1st Year',
+    imageUrl:
+        'https://images.pexels.com/photos/2381069/pexels-photo-2381069.jpeg',
+    bio: 'Brand strategy geek, loves campus fests.',
+    interests: ['Branding', 'Campus fests', 'Dance'],
   ),
 ];
 
@@ -98,14 +144,58 @@ class HomeScreen extends StatelessWidget {
     return '${lower[0].toUpperCase()}${lower.substring(1)}';
   }
 
+  void _openProfile(
+    BuildContext context,
+    AmityProfile profile, {
+    bool editable = false,
+    bool isSelf = false,
+  }) {
+    Navigator.pushNamed(
+      context,
+      AppRoutes.profile,
+      arguments: ProfileScreenArgs(
+        profile: profile,
+        isEditable: editable,
+        isSelf: isSelf,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final profilesSource = _isFemale ? kMaleProfiles : kFemaleProfiles;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text(AppText.home),
         centerTitle: true,
+        actions: [
+          ValueListenableBuilder<AmityProfile>(
+            valueListenable: userProfileNotifier,
+            builder: (context, profile, _) {
+              return Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: InkWell(
+                  onTap: () => _openProfile(
+                    context,
+                    profile,
+                    editable: true,
+                    isSelf: true,
+                  ),
+                  borderRadius: BorderRadius.circular(24),
+                  child: CircleAvatar(
+                    radius: 18,
+                    backgroundColor: AppColors.primaryLight,
+                    backgroundImage: NetworkImage(profile.imageUrl),
+                    child:
+                        profile.imageUrl.isEmpty ? const Icon(Icons.person) : null,
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
       ),
       body: SafeArea(
         child: LayoutBuilder(
@@ -118,6 +208,91 @@ class HomeScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    ValueListenableBuilder<AmityProfile>(
+                      valueListenable: userProfileNotifier,
+                      builder: (context, profile, _) {
+                        return Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Row(
+                            children: [
+                              GestureDetector(
+                                onTap: () => _openProfile(
+                                  context,
+                                  profile,
+                                  editable: true,
+                                  isSelf: true,
+                                ),
+                                child: CircleAvatar(
+                                  radius: 26,
+                                  backgroundColor: AppColors.primaryLight,
+                                  backgroundImage: NetworkImage(profile.imageUrl),
+                                  child: profile.imageUrl.isEmpty
+                                      ? const Icon(Icons.person)
+                                      : null,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      profile.name.isNotEmpty
+                                          ? profile.name
+                                          : 'Your profile',
+                                      style:
+                                          theme.textTheme.titleMedium?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${profile.branch} • ${profile.year}',
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryLight.withOpacity(0.6),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      _isFemale ? Icons.female : Icons.male,
+                                      size: 16,
+                                      color: AppColors.primaryDark,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      _formattedGender,
+                                      style: theme.textTheme.labelMedium?.copyWith(
+                                        color: AppColors.primaryDark,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 16),
                     Text(
                       'LoveBattle · Amity University',
                       textAlign: TextAlign.center,
@@ -146,11 +321,21 @@ class HomeScreen extends StatelessWidget {
                     const SizedBox(height: 24),
                     if (_isFemale)
                       _FemaleHomeSection(
-                        profiles: kMaleProfiles,
+                        profiles: profilesSource,
+                        onProfileTap: (profile) => _openProfile(
+                          context,
+                          profile,
+                          editable: false,
+                        ),
                       )
                     else
                       _MaleHomeSection(
-                        profiles: kMaleProfiles,
+                        profiles: profilesSource,
+                        onProfileTap: (profile) => _openProfile(
+                          context,
+                          profile,
+                          editable: false,
+                        ),
                       ),
                   ],
                 ),
@@ -166,9 +351,11 @@ class HomeScreen extends StatelessWidget {
 class _FemaleHomeSection extends StatelessWidget {
   const _FemaleHomeSection({
     required this.profiles,
+    required this.onProfileTap,
   });
 
   final List<AmityProfile> profiles;
+  final ValueChanged<AmityProfile> onProfileTap;
 
   @override
   Widget build(BuildContext context) {
@@ -195,8 +382,9 @@ class _FemaleHomeSection extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        _ProfilesGrid(
+        _HorizontalProfilesList(
           profiles: recommended,
+          onProfileTap: onProfileTap,
         ),
         const SizedBox(height: 24),
         Text(
@@ -215,16 +403,66 @@ class _FemaleHomeSection extends StatelessWidget {
         const SizedBox(height: 16),
         _ProfilesGrid(
           profiles: others,
+          onProfileTap: onProfileTap,
         ),
       ],
     );
   }
 }
 
-class _ProfilesGrid extends StatelessWidget {
-  const _ProfilesGrid({required this.profiles});
+class _HorizontalProfilesList extends StatelessWidget {
+  const _HorizontalProfilesList({
+    required this.profiles,
+    required this.onProfileTap,
+  });
 
   final List<AmityProfile> profiles;
+  final ValueChanged<AmityProfile> onProfileTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (profiles.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Text(
+          'Recommendations will appear once profiles are curated.',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: AppColors.textSecondary,
+              ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: 240,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: profiles.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemBuilder: (context, index) {
+          final profile = profiles[index];
+          return SizedBox(
+            width: 180,
+            child: _ProfileGridCard(
+              profile: profile,
+              onTap: () => onProfileTap(profile),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ProfilesGrid extends StatelessWidget {
+  const _ProfilesGrid({
+    required this.profiles,
+    required this.onProfileTap,
+  });
+
+  final List<AmityProfile> profiles;
+  final ValueChanged<AmityProfile> onProfileTap;
 
   @override
   Widget build(BuildContext context) {
@@ -253,16 +491,23 @@ class _ProfilesGrid extends StatelessWidget {
       itemCount: profiles.length,
       itemBuilder: (context, index) {
         final profile = profiles[index];
-        return _ProfileGridCard(profile: profile);
+        return _ProfileGridCard(
+          profile: profile,
+          onTap: () => onProfileTap(profile),
+        );
       },
     );
   }
 }
 
 class _ProfileGridCard extends StatelessWidget {
-  const _ProfileGridCard({required this.profile});
+  const _ProfileGridCard({
+    required this.profile,
+    required this.onTap,
+  });
 
   final AmityProfile profile;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -270,13 +515,7 @@ class _ProfileGridCard extends StatelessWidget {
 
     return InkWell(
       borderRadius: BorderRadius.circular(20),
-      onTap: () {
-        Navigator.pushNamed(
-          context,
-          '/profile',
-          arguments: profile,
-        );
-      },
+      onTap: onTap,
       child: Card(
         elevation: 3,
         shape: RoundedRectangleBorder(
@@ -290,9 +529,14 @@ class _ProfileGridCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Ink.image(
-                    image: NetworkImage(profile.imageUrl),
+                  Image.network(
+                    profile.imageUrl,
                     fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      color: AppColors.surface,
+                      alignment: Alignment.center,
+                      child: const Icon(Icons.person, size: 40),
+                    ),
                   ),
                   Container(
                     decoration: BoxDecoration(
@@ -345,9 +589,13 @@ class _ProfileGridCard extends StatelessWidget {
 }
 
 class _MaleHomeSection extends StatefulWidget {
-  const _MaleHomeSection({required this.profiles});
+  const _MaleHomeSection({
+    required this.profiles,
+    required this.onProfileTap,
+  });
 
   final List<AmityProfile> profiles;
+  final ValueChanged<AmityProfile> onProfileTap;
 
   @override
   State<_MaleHomeSection> createState() => _MaleHomeSectionState();
@@ -356,13 +604,13 @@ class _MaleHomeSection extends StatefulWidget {
 class _MaleHomeSectionState extends State<_MaleHomeSection> {
   int _currentIndex = 0;
 
-  void _handleAction(bool liked) {
+  void _handleAction(bool liked, AmityProfile profile) {
     if (!mounted) return;
 
     if (liked) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Chat unlocks later in LoveBattle Phase‑2.'),
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => _ChatPlaceholderScreen(profile: profile),
         ),
       );
     }
@@ -424,11 +672,13 @@ class _MaleHomeSectionState extends State<_MaleHomeSection> {
                     key: ValueKey(activeProfile.id),
                     direction: DismissDirection.horizontal,
                     onDismissed: (direction) {
-                      final liked =
-                          direction == DismissDirection.endToStart ? false : true;
-                      _handleAction(liked);
+                      final liked = direction != DismissDirection.endToStart;
+                      _handleAction(liked, activeProfile);
                     },
-                    child: _SwipeCard(profile: activeProfile),
+                    child: _SwipeCard(
+                      profile: activeProfile,
+                      onProfileTap: () => widget.onProfileTap(activeProfile),
+                    ),
                   ),
                 )
               : Center(
@@ -450,13 +700,13 @@ class _MaleHomeSectionState extends State<_MaleHomeSection> {
                 icon: Icons.close_rounded,
                 color: Colors.white,
                 background: Colors.grey.shade800,
-                onTap: () => _handleAction(false),
+                onTap: () => _handleAction(false, activeProfile),
               ),
               _ActionButton(
                 icon: Icons.favorite_rounded,
                 color: Colors.white,
                 background: AppColors.primary,
-                onTap: () => _handleAction(true),
+                onTap: () => _handleAction(true, activeProfile),
               ),
             ],
           ),
@@ -466,9 +716,13 @@ class _MaleHomeSectionState extends State<_MaleHomeSection> {
 }
 
 class _SwipeCard extends StatelessWidget {
-  const _SwipeCard({required this.profile});
+  const _SwipeCard({
+    required this.profile,
+    required this.onProfileTap,
+  });
 
   final AmityProfile profile;
+  final VoidCallback onProfileTap;
 
   @override
   Widget build(BuildContext context) {
@@ -476,13 +730,7 @@ class _SwipeCard extends StatelessWidget {
 
     return InkWell(
       borderRadius: BorderRadius.circular(28),
-      onTap: () {
-        Navigator.pushNamed(
-          context,
-          '/profile',
-          arguments: profile,
-        );
-      },
+      onTap: onProfileTap,
       child: Card(
         elevation: 10,
         shape: RoundedRectangleBorder(
@@ -492,9 +740,14 @@ class _SwipeCard extends StatelessWidget {
         child: Stack(
           children: [
             Positioned.fill(
-              child: Ink.image(
-                image: NetworkImage(profile.imageUrl),
+              child: Image.network(
+                profile.imageUrl,
                 fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(
+                  color: AppColors.surface,
+                  alignment: Alignment.center,
+                  child: const Icon(Icons.person, size: 48),
+                ),
               ),
             ),
             Positioned.fill(
@@ -555,6 +808,90 @@ class _SwipeCard extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChatPlaceholderScreen extends StatelessWidget {
+  const _ChatPlaceholderScreen({required this.profile});
+
+  final AmityProfile profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Chat (Coming Soon)'),
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 32,
+                    backgroundImage: NetworkImage(profile.imageUrl),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          profile.name,
+                          style: theme.textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        Text(
+                          '${profile.branch} • ${profile.year}',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Mutual like unlocked',
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Chats will go live in the next phase. We will keep this match ready for you.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              ElevatedButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Back to swiping'),
+              ),
+            ],
+          ),
         ),
       ),
     );

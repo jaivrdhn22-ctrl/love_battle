@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
+import '../../../core/state/user_state.dart';
 import '../../../shared/widgets/app_button.dart';
 
 class GenderSelectionScreen extends StatefulWidget {
@@ -13,12 +14,13 @@ class GenderSelectionScreen extends StatefulWidget {
 }
 
 class _GenderSelectionScreenState extends State<GenderSelectionScreen> {
-  String? _selectedGender;
+  String? _selectedGender = selectedGenderNotifier.value;
 
   void _onGenderTap(String gender) {
     setState(() {
       _selectedGender = gender;
     });
+    setSelectedGender(gender);
   }
 
   @override
@@ -86,10 +88,12 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen> {
                       onPressed: _selectedGender == null
                           ? null
                           : () {
+                              final gender = _selectedGender!;
+                              setSelectedGender(gender);
                               Navigator.pushNamed(
                                 context,
                                 AppRoutes.login,
-                                arguments: _selectedGender,
+                                arguments: gender,
                               );
                             },
                     ),

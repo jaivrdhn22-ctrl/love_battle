@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../features/auth/screens/gender_selection_screen.dart';
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/home/screens/home_screen.dart';
+import '../../features/profile/models/profile_model.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../screens/welcome_screen.dart';
 
@@ -44,8 +45,24 @@ class AppRoutes {
           settings: settings,
         );
       case profile:
+        final resolvedArgs = args is ProfileScreenArgs
+            ? args
+            : ProfileScreenArgs(
+                profile: args is AmityProfile
+                    ? args
+                    : const AmityProfile(
+                        id: 'fallback',
+                        name: 'Amity Student',
+                        branch: 'B.Tech',
+                        year: '3rd Year',
+                        imageUrl:
+                            'https://images.pexels.com/photos/614810/pexels-photo-614810.jpeg',
+                        bio: 'LoveBattle Phase‑1 profile preview.',
+                        interests: ['Campus', 'Clubs', 'Sports'],
+                      ),
+              );
         return MaterialPageRoute(
-          builder: (_) => ProfileScreen(profile: args),
+          builder: (_) => ProfileScreen(args: resolvedArgs),
           settings: settings,
         );
       default:
