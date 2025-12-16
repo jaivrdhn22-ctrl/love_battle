@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../features/auth/screens/gender_selection_screen.dart';
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/home/screens/home_screen.dart';
+import '../../features/profile/screens/profile_screen.dart';
 import '../../screens/welcome_screen.dart';
 
 class AppRoutes {
@@ -40,6 +41,11 @@ class AppRoutes {
         final gender = (args as String?) ?? 'female';
         return MaterialPageRoute(
           builder: (_) => HomeScreen(gender: gender),
+          settings: settings,
+        );
+      case profile:
+        return MaterialPageRoute(
+          builder: (_) => ProfileScreen(profile: args),
           settings: settings,
         );
       default:
