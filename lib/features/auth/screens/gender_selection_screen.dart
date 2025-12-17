@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
+import '../../../core/constants/app_ui.dart';
 import '../../../core/state/user_state.dart';
 import '../../../shared/widgets/app_button.dart';
 
@@ -57,7 +58,7 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen> {
                     const SizedBox(height: 8),
                     Text(
                       'Female students get a richer early-access experience. '
-                      'Male accounts are limited in Phase-1.',
+                      'Male accounts are limited during Phase‑1.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: AppColors.textSecondary,
@@ -68,8 +69,9 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen> {
                       label: 'Female',
                       icon: Icons.female,
                       isSelected: _selectedGender == 'female',
+                      accentColor: theme.colorScheme.primary,
                       backgroundColor:
-                          AppColors.primaryLight.withOpacity(0.5),
+                          theme.colorScheme.primary.withValues(alpha: 10),
                       onTap: () => _onGenderTap('female'),
                     ),
                     const SizedBox(height: 16),
@@ -77,8 +79,9 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen> {
                       label: 'Male',
                       icon: Icons.male,
                       isSelected: _selectedGender == 'male',
+                      accentColor: theme.colorScheme.secondary,
                       backgroundColor:
-                          AppColors.secondaryLight.withOpacity(0.6),
+                          theme.colorScheme.secondary.withValues(alpha: 10),
                       onTap: () => _onGenderTap('male'),
                     ),
                     const SizedBox(height: 24),
@@ -122,6 +125,7 @@ class _GenderCard extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.isSelected,
+    required this.accentColor,
     required this.backgroundColor,
     required this.onTap,
   });
@@ -129,6 +133,7 @@ class _GenderCard extends StatelessWidget {
   final String label;
   final IconData icon;
   final bool isSelected;
+  final Color accentColor;
   final Color backgroundColor;
   final VoidCallback onTap;
 
@@ -138,37 +143,33 @@ class _GenderCard extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(AppUI.r24),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: AppUI.med,
+        curve: AppUI.curve,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
         decoration: BoxDecoration(
           color: backgroundColor,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(AppUI.r24),
           border: Border.all(
-            color: isSelected ? AppColors.primary : Colors.transparent,
-            width: 2,
+            color: isSelected ? accentColor : theme.colorScheme.outlineVariant,
+            width: isSelected ? 2 : 1,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.04),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
-            ),
-          ],
+          boxShadow: AppUI.softShadow(Colors.black),
         ),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.85),
+                color: Colors.white.withValues(alpha: 235),
                 shape: BoxShape.circle,
+                border: Border.all(color: theme.colorScheme.outlineVariant),
               ),
               child: Icon(
                 icon,
                 size: 28,
-                color: AppColors.primaryDark,
+                color: accentColor,
               ),
             ),
             const SizedBox(width: 16),
@@ -176,7 +177,7 @@ class _GenderCard extends StatelessWidget {
               child: Text(
                 label,
                 style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
                 ),
               ),
@@ -184,7 +185,7 @@ class _GenderCard extends StatelessWidget {
             if (isSelected)
               Icon(
                 Icons.check_circle,
-                color: AppColors.primaryDark,
+                color: accentColor,
               ),
           ],
         ),

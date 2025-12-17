@@ -11,9 +11,11 @@ class AppColors {
   static const Color secondaryDark = Color(0xFF7B1FA2);
   static const Color secondaryLight = Color(0xFFE1BEE7);
   
-  static const Color background = Color(0xFFFFFFFF);
-  static const Color surface = Color(0xFFF5F5F5);
-  static const Color surfaceVariant = Color(0xFFE0E0E0);
+  /// Slightly tinted background for a premium, less "flat white" feel.
+  static const Color background = Color(0xFFF7F7FB);
+  /// Primary surfaces (cards/sheets).
+  static const Color surface = Color(0xFFFFFFFF);
+  static const Color surfaceVariant = Color(0xFFF1F2F6);
   
   static const Color error = Color(0xFFB00020);
   static const Color onError = Color(0xFFFFFFFF);
@@ -23,11 +25,11 @@ class AppColors {
   static const Color onBackground = Color(0xFF000000);
   static const Color onSurface = Color(0xFF000000);
   
-  static const Color textPrimary = Color(0xFF212121);
-  static const Color textSecondary = Color(0xFF757575);
-  static const Color textDisabled = Color(0xFFBDBDBD);
+  static const Color textPrimary = Color(0xFF111827);
+  static const Color textSecondary = Color(0xFF6B7280);
+  static const Color textDisabled = Color(0xFF9CA3AF);
   
-  static const Color divider = Color(0xFFE0E0E0);
-  static const Color border = Color(0xFFE0E0E0);
+  static const Color divider = Color(0xFFE6E8EF);
+  static const Color border = Color(0xFFE6E8EF);
 }
 

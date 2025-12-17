@@ -3,133 +3,12 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
+import '../../../core/constants/app_ui.dart';
+import '../../../core/data/dummy_data.dart';
+import '../../../core/state/social_state.dart';
 import '../../../core/state/user_state.dart';
 import '../../profile/models/profile_model.dart';
-import '../../profile/screens/profile_screen.dart';
-
-/// Hardcoded dummy male profiles for Phase-1 (shown to female users).
-const List<AmityProfile> kMaleProfiles = [
-  AmityProfile(
-    id: '1',
-    name: 'Arjun Mehta',
-    branch: 'B.Tech CSE',
-    year: '3rd Year',
-    imageUrl:
-        'https://images.pexels.com/photos/614810/pexels-photo-614810.jpeg',
-    bio: 'Coding, coffee and late-night campus walks. Looking for good vibes.',
-    interests: ['Coding', 'Coffee', 'Night walks'],
-    isRecommended: true,
-  ),
-  AmityProfile(
-    id: '2',
-    name: 'Rahul Verma',
-    branch: 'BBA',
-    year: '2nd Year',
-    imageUrl:
-        'https://images.pexels.com/photos/3777948/pexels-photo-3777948.jpeg',
-    bio: 'Hoops, hip-hop and hanging out at the food court.',
-    interests: ['Basketball', 'Hip-hop', 'Food court'],
-    isRecommended: true,
-  ),
-  AmityProfile(
-    id: '3',
-    name: 'Kunal Singh',
-    branch: 'B.Tech ECE',
-    year: '4th Year',
-    imageUrl:
-        'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg',
-    bio: 'Techie by day, guitarist by night. Let’s talk music & movies.',
-    interests: ['Guitar', 'Movies', 'Tech'],
-    isRecommended: true,
-  ),
-  AmityProfile(
-    id: '4',
-    name: 'Rohan Gupta',
-    branch: 'BCA',
-    year: '1st Year',
-    imageUrl:
-        'https://images.pexels.com/photos/2379004/pexels-photo-2379004.jpeg',
-    bio: 'New on campus. Exploring everything, including LoveBattle.',
-    interests: ['Exploring', 'Photography'],
-  ),
-  AmityProfile(
-    id: '5',
-    name: 'Aditya Jain',
-    branch: 'B.Com (Hons)',
-    year: '3rd Year',
-    imageUrl:
-        'https://images.pexels.com/photos/3153201/pexels-photo-3153201.jpeg',
-    bio: 'Finance nerd with a soft spot for sunsets at the hostel terrace.',
-    interests: ['Finance', 'Sunsets', 'Reading'],
-  ),
-  AmityProfile(
-    id: '6',
-    name: 'Varun Rao',
-    branch: 'MBA',
-    year: '1st Year',
-    imageUrl:
-        'https://images.pexels.com/photos/614810/pexels-photo-614810.jpeg',
-    bio: 'Case studies, chai and conversations that last all night.',
-    interests: ['Case studies', 'Chai', 'Conversations'],
-  ),
-];
-
-/// Hardcoded dummy female profiles for Phase-1 (shown to male users).
-const List<AmityProfile> kFemaleProfiles = [
-  AmityProfile(
-    id: 'f1',
-    name: 'Aisha Kapoor',
-    branch: 'B.Tech CSE',
-    year: '2nd Year',
-    imageUrl:
-        'https://images.pexels.com/photos/415829/pexels-photo-415829.jpeg',
-    bio: 'Designing apps, doodling in class, vibing to indie playlists.',
-    interests: ['Design', 'Indie music', 'Doodling'],
-    isRecommended: true,
-  ),
-  AmityProfile(
-    id: 'f2',
-    name: 'Meera Chauhan',
-    branch: 'BBA',
-    year: '3rd Year',
-    imageUrl:
-        'https://images.pexels.com/photos/733872/pexels-photo-733872.jpeg',
-    bio: 'Case competitions by day, K-dramas by night.',
-    interests: ['Case comps', 'K-dramas', 'Coffee'],
-    isRecommended: true,
-  ),
-  AmityProfile(
-    id: 'f3',
-    name: 'Naina Bhatia',
-    branch: 'BA Psychology',
-    year: '1st Year',
-    imageUrl:
-        'https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg',
-    bio: 'People watcher, book lover, always up for campus walks.',
-    interests: ['Books', 'Campus walks', 'People watching'],
-    isRecommended: true,
-  ),
-  AmityProfile(
-    id: 'f4',
-    name: 'Riya Sharma',
-    branch: 'B.Tech ECE',
-    year: '4th Year',
-    imageUrl:
-        'https://images.pexels.com/photos/1130626/pexels-photo-1130626.jpeg',
-    bio: 'Robotics club lead and chai connoisseur.',
-    interests: ['Robotics', 'Chai', 'Music'],
-  ),
-  AmityProfile(
-    id: 'f5',
-    name: 'Sanya Malik',
-    branch: 'MBA',
-    year: '1st Year',
-    imageUrl:
-        'https://images.pexels.com/photos/2381069/pexels-photo-2381069.jpeg',
-    bio: 'Brand strategy geek, loves campus fests.',
-    interests: ['Branding', 'Campus fests', 'Dance'],
-  ),
-];
+import '../../profile/screens/full_profile_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.gender});
@@ -144,20 +23,15 @@ class HomeScreen extends StatelessWidget {
     return '${lower[0].toUpperCase()}${lower.substring(1)}';
   }
 
-  void _openProfile(
-    BuildContext context,
-    AmityProfile profile, {
-    bool editable = false,
-    bool isSelf = false,
-  }) {
+  void _openMyProfile(BuildContext context) {
+    Navigator.pushNamed(context, AppRoutes.myProfile);
+  }
+
+  void _openProfile(BuildContext context, AmityProfile profile) {
     Navigator.pushNamed(
       context,
       AppRoutes.profile,
-      arguments: ProfileScreenArgs(
-        profile: profile,
-        isEditable: editable,
-        isSelf: isSelf,
-      ),
+      arguments: FullProfileArgs(profile: profile),
     );
   }
 
@@ -174,22 +48,19 @@ class HomeScreen extends StatelessWidget {
           ValueListenableBuilder<AmityProfile>(
             valueListenable: userProfileNotifier,
             builder: (context, profile, _) {
+              final avatarUrl = profile.primaryPhotoUrl.trim();
               return Padding(
                 padding: const EdgeInsets.only(right: 16),
                 child: InkWell(
-                  onTap: () => _openProfile(
-                    context,
-                    profile,
-                    editable: true,
-                    isSelf: true,
-                  ),
+                  onTap: () => _openMyProfile(context),
                   borderRadius: BorderRadius.circular(24),
                   child: CircleAvatar(
                     radius: 18,
                     backgroundColor: AppColors.primaryLight,
-                    backgroundImage: NetworkImage(profile.imageUrl),
+                    backgroundImage:
+                        avatarUrl.isEmpty ? null : NetworkImage(avatarUrl),
                     child:
-                        profile.imageUrl.isEmpty ? const Icon(Icons.person) : null,
+                        avatarUrl.isEmpty ? const Icon(Icons.person) : null,
                   ),
                 ),
               );
@@ -211,27 +82,26 @@ class HomeScreen extends StatelessWidget {
                     ValueListenableBuilder<AmityProfile>(
                       valueListenable: userProfileNotifier,
                       builder: (context, profile, _) {
+                        final avatarUrl = profile.primaryPhotoUrl.trim();
                         return Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: AppColors.border),
+                            color: theme.colorScheme.surface,
+                            borderRadius: BorderRadius.circular(AppUI.r24),
+                            border: Border.all(color: theme.colorScheme.outlineVariant),
+                            boxShadow: AppUI.softShadow(Colors.black),
                           ),
                           child: Row(
                             children: [
                               GestureDetector(
-                                onTap: () => _openProfile(
-                                  context,
-                                  profile,
-                                  editable: true,
-                                  isSelf: true,
-                                ),
+                                onTap: () => _openMyProfile(context),
                                 child: CircleAvatar(
                                   radius: 26,
                                   backgroundColor: AppColors.primaryLight,
-                                  backgroundImage: NetworkImage(profile.imageUrl),
-                                  child: profile.imageUrl.isEmpty
+                                  backgroundImage: avatarUrl.isEmpty
+                                      ? null
+                                      : NetworkImage(avatarUrl),
+                                  child: avatarUrl.isEmpty
                                       ? const Icon(Icons.person)
                                       : null,
                                 ),
@@ -266,21 +136,21 @@ class HomeScreen extends StatelessWidget {
                                   vertical: 8,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.primaryLight.withOpacity(0.6),
-                                  borderRadius: BorderRadius.circular(12),
+                                  color: theme.colorScheme.primary.withValues(alpha: 14),
+                                  borderRadius: BorderRadius.circular(AppUI.r16),
                                 ),
                                 child: Row(
                                   children: [
                                     Icon(
                                       _isFemale ? Icons.female : Icons.male,
                                       size: 16,
-                                      color: AppColors.primaryDark,
+                                      color: theme.colorScheme.primary,
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
                                       _formattedGender,
                                       style: theme.textTheme.labelMedium?.copyWith(
-                                        color: AppColors.primaryDark,
+                                        color: theme.colorScheme.primary,
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
@@ -312,7 +182,7 @@ class HomeScreen extends StatelessWidget {
                     Text(
                       _isFemale
                           ? 'Browse verified Amity profiles curated just for you.'
-                          : 'Swipe through verified Amity profiles. Chat unlocks later.',
+                          : 'Swipe through verified Amity profiles. Chat unlocks after a mutual match.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: AppColors.textSecondary,
@@ -322,20 +192,12 @@ class HomeScreen extends StatelessWidget {
                     if (_isFemale)
                       _FemaleHomeSection(
                         profiles: profilesSource,
-                        onProfileTap: (profile) => _openProfile(
-                          context,
-                          profile,
-                          editable: false,
-                        ),
+                        onProfileTap: (profile) => _openProfile(context, profile),
                       )
                     else
                       _MaleHomeSection(
                         profiles: profilesSource,
-                        onProfileTap: (profile) => _openProfile(
-                          context,
-                          profile,
-                          editable: false,
-                        ),
+                        onProfileTap: (profile) => _openProfile(context, profile),
                       ),
                   ],
                 ),
@@ -388,7 +250,7 @@ class _FemaleHomeSection extends StatelessWidget {
         ),
         const SizedBox(height: 24),
         Text(
-          'All Verified Profiles',
+          'All Profiles',
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w600,
           ),
@@ -434,23 +296,30 @@ class _HorizontalProfilesList extends StatelessWidget {
       );
     }
 
-    return SizedBox(
-      height: 240,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: profiles.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 12),
-        itemBuilder: (context, index) {
-          final profile = profiles[index];
-          return SizedBox(
-            width: 180,
-            child: _ProfileGridCard(
-              profile: profile,
-              onTap: () => onProfileTap(profile),
-            ),
-          );
-        },
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cardWidth = (constraints.maxWidth * 0.55).clamp(164, 210).toDouble();
+        final cardHeight = (cardWidth / 0.72).clamp(220, 290).toDouble();
+        return SizedBox(
+          height: cardHeight,
+          child: ListView.separated(
+            physics: const BouncingScrollPhysics(),
+            scrollDirection: Axis.horizontal,
+            itemCount: profiles.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, index) {
+              final profile = profiles[index];
+              return SizedBox(
+                width: cardWidth,
+                child: _ProfileGridCard(
+                  profile: profile,
+                  onTap: () => onProfileTap(profile),
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }
@@ -479,21 +348,29 @@ class _ProfilesGrid extends StatelessWidget {
       );
     }
 
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: 16,
-        crossAxisSpacing: 16,
-        childAspectRatio: 0.68,
-      ),
-      itemCount: profiles.length,
-      itemBuilder: (context, index) {
-        final profile = profiles[index];
-        return _ProfileGridCard(
-          profile: profile,
-          onTap: () => onProfileTap(profile),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final crossAxisCount = width >= 520 ? 3 : 2;
+        final spacing = width >= 520 ? 14.0 : 16.0;
+        final childAspectRatio = crossAxisCount == 3 ? 0.72 : 0.68;
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: crossAxisCount,
+            mainAxisSpacing: spacing,
+            crossAxisSpacing: spacing,
+            childAspectRatio: childAspectRatio,
+          ),
+          itemCount: profiles.length,
+          itemBuilder: (context, index) {
+            final profile = profiles[index];
+            return _ProfileGridCard(
+              profile: profile,
+              onTap: () => onProfileTap(profile),
+            );
+          },
         );
       },
     );
@@ -512,76 +389,127 @@ class _ProfileGridCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final heroTag = 'profile-photo-${profile.id}';
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(20),
-      onTap: onTap,
-      child: Card(
-        elevation: 3,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Image.network(
-                    profile.imageUrl,
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(profile.id),
+      duration: AppUI.slow,
+      curve: AppUI.curve,
+      tween: Tween(begin: 0, end: 1),
+      builder: (context, t, child) {
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, (1 - t) * 10),
+            child: Transform.scale(
+              scale: 0.98 + (t * 0.02),
+              child: child,
+            ),
+          ),
+        );
+      },
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppUI.r24),
+        onTap: onTap,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppUI.r24),
+            boxShadow: AppUI.softShadow(Colors.black),
+          ),
+          child: Card(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppUI.r24),
+              side: BorderSide(color: theme.colorScheme.outlineVariant),
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Hero(
+                  tag: heroTag,
+                  child: Image.network(
+                    profile.primaryPhotoUrl,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      color: AppColors.surface,
+                    errorBuilder: (_, _, _) => Container(
+                      color: theme.colorScheme.surfaceContainerHighest,
                       alignment: Alignment.center,
-                      child: const Icon(Icons.person, size: 40),
-                    ),
-                  ),
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.black.withOpacity(0.05),
-                          Colors.black.withOpacity(0.45),
-                        ],
+                      child: Icon(
+                        Icons.person_rounded,
+                        size: 40,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
-                  Positioned(
-                    left: 8,
-                    right: 8,
-                    bottom: 8,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          profile.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${profile.branch} • ${profile.year}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: Colors.white.withOpacity(0.9),
-                          ),
-                        ),
+                ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0),
+                        Colors.black.withValues(alpha: 25),
+                        Colors.black.withValues(alpha: 150),
                       ],
+                      stops: const [0.0, 0.55, 1.0],
                     ),
                   ),
-                ],
-              ),
+                ),
+                if (profile.isRecommended)
+                  Positioned(
+                    left: 10,
+                    top: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 115),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 60),
+                        ),
+                      ),
+                      child: Text(
+                        'Top pick',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 12,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        profile.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${profile.branch} • ${profile.year}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white.withValues(alpha: 235),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -608,11 +536,16 @@ class _MaleHomeSectionState extends State<_MaleHomeSection> {
     if (!mounted) return;
 
     if (liked) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => _ChatPlaceholderScreen(profile: profile),
+      socialState.like(profile);
+      final matched = socialState.isMatched(profile.id);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(matched ? 'It’s a match!' : 'Liked'),
+          duration: const Duration(milliseconds: 1100),
         ),
       );
+    } else {
+      socialState.pass(profile);
     }
 
     if (_currentIndex < widget.profiles.length - 1) {
@@ -629,6 +562,8 @@ class _MaleHomeSectionState extends State<_MaleHomeSection> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final cardHeight =
+        (MediaQuery.sizeOf(context).height * 0.56).clamp(340, 520).toDouble();
 
     if (widget.profiles.isEmpty) {
       return Padding(
@@ -651,33 +586,61 @@ class _MaleHomeSectionState extends State<_MaleHomeSection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Swipe to explore',
+          'Discover',
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: 8),
         Text(
-          'Like or pass. Matches and chat unlock in a later phase.',
+          'Swipe right to Like, left to Pass. Mutual matches unlock chat.',
           style: theme.textTheme.bodySmall?.copyWith(
             color: AppColors.textSecondary,
           ),
         ),
         const SizedBox(height: 16),
         SizedBox(
-          height: 420,
+          height: cardHeight,
           child: hasMore && activeProfile != null
               ? Center(
-                  child: Dismissible(
-                    key: ValueKey(activeProfile.id),
-                    direction: DismissDirection.horizontal,
-                    onDismissed: (direction) {
-                      final liked = direction != DismissDirection.endToStart;
-                      _handleAction(liked, activeProfile);
+                  child: AnimatedSwitcher(
+                    duration: AppUI.med,
+                    switchInCurve: AppUI.curve,
+                    switchOutCurve: AppUI.curve,
+                    transitionBuilder: (child, anim) {
+                      return FadeTransition(
+                        opacity: anim,
+                        child: ScaleTransition(
+                          scale: Tween<double>(begin: 0.98, end: 1).animate(anim),
+                          child: child,
+                        ),
+                      );
                     },
-                    child: _SwipeCard(
-                      profile: activeProfile,
-                      onProfileTap: () => widget.onProfileTap(activeProfile),
+                    child: Dismissible(
+                      key: ValueKey(activeProfile.id),
+                      direction: DismissDirection.horizontal,
+                      background: _SwipeBackground(
+                        icon: Icons.favorite_rounded,
+                        label: 'Like',
+                        alignment: Alignment.centerLeft,
+                        color: theme.colorScheme.primary.withValues(alpha: 16),
+                        iconColor: theme.colorScheme.primary,
+                      ),
+                      secondaryBackground: _SwipeBackground(
+                        icon: Icons.close_rounded,
+                        label: 'Pass',
+                        alignment: Alignment.centerRight,
+                        color: theme.colorScheme.error.withValues(alpha: 12),
+                        iconColor: theme.colorScheme.error,
+                      ),
+                      onDismissed: (direction) {
+                        final liked = direction != DismissDirection.endToStart;
+                        _handleAction(liked, activeProfile);
+                      },
+                      child: _SwipeCard(
+                        profile: activeProfile,
+                        onProfileTap: () => widget.onProfileTap(activeProfile),
+                      ),
                     ),
                   ),
                 )
@@ -691,25 +654,6 @@ class _MaleHomeSectionState extends State<_MaleHomeSection> {
                   ),
                 ),
         ),
-        const SizedBox(height: 16),
-        if (hasMore && activeProfile != null)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              _ActionButton(
-                icon: Icons.close_rounded,
-                color: Colors.white,
-                background: Colors.grey.shade800,
-                onTap: () => _handleAction(false, activeProfile),
-              ),
-              _ActionButton(
-                icon: Icons.favorite_rounded,
-                color: Colors.white,
-                background: AppColors.primary,
-                onTap: () => _handleAction(true, activeProfile),
-              ),
-            ],
-          ),
       ],
     );
   }
@@ -727,168 +671,94 @@ class _SwipeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final heroTag = 'profile-photo-${profile.id}';
 
     return InkWell(
-      borderRadius: BorderRadius.circular(28),
+      borderRadius: BorderRadius.circular(AppUI.r28),
       onTap: onProfileTap,
-      child: Card(
-        elevation: 10,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppUI.r28),
+          boxShadow: AppUI.softShadow(Colors.black),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: Image.network(
-                profile.imageUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  color: AppColors.surface,
-                  alignment: Alignment.center,
-                  child: const Icon(Icons.person, size: 48),
-                ),
-              ),
-            ),
-            Positioned.fill(
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black.withOpacity(0.1),
-                      Colors.black.withOpacity(0.65),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              left: 20,
-              right: 20,
-              bottom: 20,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          profile.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${profile.branch} • ${profile.year}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.white.withOpacity(0.9),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    profile.bio,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: Colors.white.withOpacity(0.9),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ChatPlaceholderScreen extends StatelessWidget {
-  const _ChatPlaceholderScreen({required this.profile});
-
-  final AmityProfile profile;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Chat (Coming Soon)'),
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Card(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppUI.r28),
+            side: BorderSide(color: theme.colorScheme.outlineVariant),
+          ),
+          child: Stack(
             children: [
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: 32,
-                    backgroundImage: NetworkImage(profile.imageUrl),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          profile.name,
-                          style: theme.textTheme.titleLarge
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        Text(
-                          '${profile.branch} • ${profile.year}',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
+              Positioned.fill(
+                child: Hero(
+                  tag: heroTag,
+                  child: Image.network(
+                    profile.primaryPhotoUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Container(
+                      color: theme.colorScheme.surfaceContainerHighest,
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.person_rounded,
+                        size: 48,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.border),
                 ),
+              ),
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0),
+                        Colors.black.withValues(alpha: 30),
+                        Colors.black.withValues(alpha: 175),
+                      ],
+                      stops: const [0.0, 0.55, 1.0],
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 18,
+                right: 18,
+                bottom: 18,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Mutual like unlocked',
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w700),
+                      profile.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${profile.branch} • ${profile.year}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: Colors.white.withValues(alpha: 235),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Chats will go live in the next phase. We will keep this match ready for you.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textSecondary,
+                      profile.bio,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: Colors.white.withValues(alpha: 235),
                       ),
                     ),
                   ],
                 ),
-              ),
-              const Spacer(),
-              ElevatedButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Back to swiping'),
               ),
             ],
           ),
@@ -898,43 +768,58 @@ class _ChatPlaceholderScreen extends StatelessWidget {
   }
 }
 
-class _ActionButton extends StatelessWidget {
-  const _ActionButton({
+class _SwipeBackground extends StatelessWidget {
+  const _SwipeBackground({
     required this.icon,
+    required this.label,
+    required this.alignment,
     required this.color,
-    required this.background,
-    required this.onTap,
+    required this.iconColor,
   });
 
   final IconData icon;
+  final String label;
+  final Alignment alignment;
   final Color color;
-  final Color background;
-  final VoidCallback onTap;
+  final Color iconColor;
 
   @override
   Widget build(BuildContext context) {
-    return InkResponse(
-      onTap: onTap,
-      radius: 40,
-      child: Container(
-        width: 72,
-        height: 72,
-        decoration: BoxDecoration(
-          color: background,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.18),
-              blurRadius: 16,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Icon(
-          icon,
-          color: color,
-          size: 32,
-        ),
+    final theme = Theme.of(context);
+    final isLeft = alignment == Alignment.centerLeft;
+    return Container(
+      alignment: alignment,
+      padding: const EdgeInsets.symmetric(horizontal: 22),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(AppUI.r28),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: isLeft
+            ? [
+                Icon(icon, color: iconColor),
+                const SizedBox(width: 10),
+                Text(
+                  label,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: iconColor,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ]
+            : [
+                Text(
+                  label,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: iconColor,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Icon(icon, color: iconColor),
+              ],
       ),
     );
   }

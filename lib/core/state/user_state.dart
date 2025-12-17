@@ -10,6 +10,10 @@ final ValueNotifier<AmityProfile> userProfileNotifier = ValueNotifier(
     branch: 'B.Tech CSE',
     year: '3rd Year',
     imageUrl: 'https://images.pexels.com/photos/614810/pexels-photo-614810.jpeg',
+    photoUrls: [
+      'https://images.pexels.com/photos/614810/pexels-photo-614810.jpeg',
+      'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg',
+    ],
     bio:
         'Tell Amity what makes you unique. Add your branch, year and a short bio.',
     interests: [
