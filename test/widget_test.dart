@@ -12,7 +12,7 @@ import 'package:love_battle/main.dart';
 
 void main() {
   testWidgets('App builds without crashing', (WidgetTester tester) async {
-    await tester.pumpWidget(const LoveBattleApp());
+    await tester.pumpWidget(const AmorApp());
     expect(find.byType(MaterialApp), findsOneWidget);
   });
 }

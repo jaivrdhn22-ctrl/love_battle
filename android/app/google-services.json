@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "667485800732",
+    "project_id": "amor-amity",
+    "storage_bucket": "amor-amity.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:667485800732:android:8f0f3a56a4b988808092d9",
+        "android_client_info": {
+          "package_name": "com.amor.amity"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyALcTeHW4t6o7N6fKUqe0Tcx-Zo7JUD1ag"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:667485800732:android:065037a47565e36a8092d9",
+        "android_client_info": {
+          "package_name": "com.example.love_battle"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyALcTeHW4t6o7N6fKUqe0Tcx-Zo7JUD1ag"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

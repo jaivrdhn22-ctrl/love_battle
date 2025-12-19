@@ -4,6 +4,7 @@ import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/state/user_state.dart';
+import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/app_button.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -17,6 +18,8 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   late final TextEditingController _phoneController;
+  final UserService _userService = UserService();
+  bool _isLoading = false;
 
   bool get _isFemale => widget.gender.toLowerCase() == 'female';
 
@@ -25,12 +28,32 @@ class _LoginScreenState extends State<LoginScreen> {
     super.initState();
     _phoneController = TextEditingController();
     setSelectedGender(widget.gender);
+    _loadUserData();
   }
 
   @override
   void dispose() {
     _phoneController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadUserData() async {
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final userData = await _userService.getCurrentUserData();
+      // User data loaded, can be used to populate profile if needed
+    } catch (e) {
+      // Handle error silently for now
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
   }
 
   @override
@@ -128,14 +151,16 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 24),
                     AppButton(
-                      label: AppText.continueText,
-                      onPressed: () {
-                        Navigator.pushNamed(
-                          context,
-                          AppRoutes.home,
-                          arguments: selectedGenderNotifier.value,
-                        );
-                      },
+                      label: _isLoading ? 'Loading...' : AppText.continueText,
+                      onPressed: _isLoading
+                          ? null
+                          : () {
+                              Navigator.pushNamed(
+                                context,
+                                AppRoutes.home,
+                                arguments: selectedGenderNotifier.value,
+                              );
+                            },
                     ),
                     const SizedBox(height: 24),
                   ],

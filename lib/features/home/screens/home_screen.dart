@@ -7,20 +7,80 @@ import '../../../core/constants/app_ui.dart';
 import '../../../core/data/dummy_data.dart';
 import '../../../core/state/social_state.dart';
 import '../../../core/state/user_state.dart';
+import '../../../shared/services/recommendation_service.dart';
 import '../../profile/models/profile_model.dart';
 import '../../profile/screens/full_profile_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.gender});
 
   final String gender;
 
-  bool get _isFemale => gender.toLowerCase() == 'female';
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final RecommendationService _recommendationService = RecommendationService();
+  List<AmityProfile> _profiles = [];
+  List<AmityProfile> _recommendedProfiles = [];
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  bool get _isFemale => widget.gender.toLowerCase() == 'female';
 
   String get _formattedGender {
-    if (gender.isEmpty) return 'Unknown';
-    final lower = gender.toLowerCase();
+    if (widget.gender.isEmpty) return 'Unknown';
+    final lower = widget.gender.toLowerCase();
     return '${lower[0].toUpperCase()}${lower.substring(1)}';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfiles();
+  }
+
+  Future<void> _loadProfiles() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      if (_isFemale) {
+        // Female users: Get recommended (6) and all verified males
+        final recommended = await _recommendationService.getRecommendedForFemale(limit: 6);
+        final allProfiles = await _recommendationService.getAllVerifiedMales();
+        
+        // Remove recommended from all profiles
+        final recommendedIds = recommended.map((p) => p.id).toSet();
+        final others = allProfiles.where((p) => !recommendedIds.contains(p.id)).toList();
+        
+        setState(() {
+          _recommendedProfiles = recommended;
+          _profiles = others;
+          _isLoading = false;
+        });
+      } else {
+        // Male users: Get verified females for swipe feed
+        final profiles = await _recommendationService.getVerifiedFemales();
+        setState(() {
+          _profiles = profiles;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _errorMessage = e.toString();
+        _isLoading = false;
+        // Fallback to dummy data on error
+        _profiles = _isFemale ? kMaleProfiles : kFemaleProfiles;
+        _recommendedProfiles = _isFemale 
+            ? kMaleProfiles.where((p) => p.isRecommended).toList()
+            : [];
+      });
+    }
   }
 
   void _openMyProfile(BuildContext context) {
@@ -38,7 +98,6 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final profilesSource = _isFemale ? kMaleProfiles : kFemaleProfiles;
 
     return Scaffold(
       appBar: AppBar(
@@ -89,7 +148,18 @@ class HomeScreen extends StatelessWidget {
                             color: theme.colorScheme.surface,
                             borderRadius: BorderRadius.circular(AppUI.r24),
                             border: Border.all(color: theme.colorScheme.outlineVariant),
-                            boxShadow: AppUI.softShadow(Colors.black),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 3),
+                                blurRadius: 11,
+                                offset: const Offset(0, 5),
+                              ),
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 2.5),
+                                blurRadius: 4,
+                                offset: const Offset(0, 1),
+                              ),
+                            ],
                           ),
                           child: Row(
                             children: [
@@ -164,7 +234,7 @@ class HomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'LoveBattle · Amity University',
+                      'Amor · Amity University',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: AppColors.textSecondary,
@@ -189,14 +259,43 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 24),
-                    if (_isFemale)
+                    if (_isLoading)
+                      const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(32.0),
+                          child: CircularProgressIndicator(),
+                        ),
+                      )
+                    else if (_errorMessage != null)
+                      Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(32.0),
+                          child: Column(
+                            children: [
+                              Text(
+                                'Error loading profiles',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.error,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              TextButton(
+                                onPressed: _loadProfiles,
+                                child: const Text('Retry'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else if (_isFemale)
                       _FemaleHomeSection(
-                        profiles: profilesSource,
+                        recommendedProfiles: _recommendedProfiles,
+                        allProfiles: _profiles,
                         onProfileTap: (profile) => _openProfile(context, profile),
                       )
                     else
                       _MaleHomeSection(
-                        profiles: profilesSource,
+                        profiles: _profiles,
                         onProfileTap: (profile) => _openProfile(context, profile),
                       ),
                   ],
@@ -212,20 +311,18 @@ class HomeScreen extends StatelessWidget {
 
 class _FemaleHomeSection extends StatelessWidget {
   const _FemaleHomeSection({
-    required this.profiles,
+    required this.recommendedProfiles,
+    required this.allProfiles,
     required this.onProfileTap,
   });
 
-  final List<AmityProfile> profiles;
+  final List<AmityProfile> recommendedProfiles;
+  final List<AmityProfile> allProfiles;
   final ValueChanged<AmityProfile> onProfileTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final recommended =
-        profiles.where((p) => p.isRecommended).toList(growable: false);
-    final others =
-        profiles.where((p) => !p.isRecommended).toList(growable: false);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -245,12 +342,12 @@ class _FemaleHomeSection extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         _HorizontalProfilesList(
-          profiles: recommended,
+          profiles: recommendedProfiles,
           onProfileTap: onProfileTap,
         ),
         const SizedBox(height: 24),
         Text(
-          'All Profiles',
+          'View More',
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w600,
           ),
@@ -264,7 +361,7 @@ class _FemaleHomeSection extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         _ProfilesGrid(
-          profiles: others,
+          profiles: allProfiles,
           onProfileTap: onProfileTap,
         ),
       ],
@@ -414,7 +511,18 @@ class _ProfileGridCard extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppUI.r24),
-            boxShadow: AppUI.softShadow(Colors.black),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 3),
+                blurRadius: 11,
+                offset: const Offset(0, 5),
+              ),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 2.5),
+                blurRadius: 4,
+                offset: const Offset(0, 1),
+              ),
+            ],
           ),
           child: Card(
             shape: RoundedRectangleBorder(
@@ -447,10 +555,10 @@ class _ProfileGridCard extends StatelessWidget {
                       end: Alignment.bottomCenter,
                       colors: [
                         Colors.black.withValues(alpha: 0),
-                        Colors.black.withValues(alpha: 25),
-                        Colors.black.withValues(alpha: 150),
+                        Colors.black.withValues(alpha: 0),
+                        Colors.black.withValues(alpha: 75),
                       ],
-                      stops: const [0.0, 0.55, 1.0],
+                      stops: const [0.0, 0.7, 1.0],
                     ),
                   ),
                 ),
@@ -677,10 +785,21 @@ class _SwipeCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppUI.r28),
       onTap: onProfileTap,
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppUI.r28),
-          boxShadow: AppUI.softShadow(Colors.black),
-        ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppUI.r28),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 3),
+                blurRadius: 11,
+                offset: const Offset(0, 5),
+              ),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 2.5),
+                blurRadius: 4,
+                offset: const Offset(0, 1),
+              ),
+            ],
+          ),
         child: Card(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppUI.r28),
@@ -714,10 +833,10 @@ class _SwipeCard extends StatelessWidget {
                       end: Alignment.bottomCenter,
                       colors: [
                         Colors.black.withValues(alpha: 0),
-                        Colors.black.withValues(alpha: 30),
-                        Colors.black.withValues(alpha: 175),
+                        Colors.black.withValues(alpha: 0),
+                        Colors.black.withValues(alpha: 90),
                       ],
-                      stops: const [0.0, 0.55, 1.0],
+                      stops: const [0.0, 0.7, 1.0],
                     ),
                   ),
                 ),

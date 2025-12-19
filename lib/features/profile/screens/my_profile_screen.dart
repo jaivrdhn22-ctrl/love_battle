@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/data/dummy_data.dart';
 import '../../../core/state/user_state.dart';
+import '../../../shared/services/auth_service.dart';
+import '../../../shared/services/user_service.dart';
 import '../models/profile_model.dart';
 
 class MyProfileScreen extends StatefulWidget {
@@ -23,6 +25,9 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
   late final List<String> _photos;
 
   int _activePhotoIndex = 0;
+  final UserService _userService = UserService();
+  final AuthService _authService = AuthService();
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -140,24 +145,83 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     setState(() => _selectedInterests.add(trimmed));
   }
 
-  void _save() {
-    final cleanedPhotos =
-        _photos.map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
-    final updated = _profile.copyWith(
-      name: _nameController.text.trim().isEmpty ? 'You' : _nameController.text.trim(),
-      branch: _branchController.text.trim().isEmpty
-          ? _profile.branch
-          : _branchController.text.trim(),
-      year: _yearController.text.trim().isEmpty ? _profile.year : _yearController.text.trim(),
-      bio: _bioController.text.trim().isEmpty ? _profile.bio : _bioController.text.trim(),
-      photoUrls: cleanedPhotos,
-      imageUrl: cleanedPhotos.isNotEmpty ? cleanedPhotos.first : _profile.imageUrl,
-      interests: _selectedInterests.toList()..sort(),
-      isSelf: true,
-    );
+  Future<void> _save() async {
+    if (_isSaving) return;
 
-    updateUserProfile(updated);
-    Navigator.of(context).pop();
+    setState(() {
+      _isSaving = true;
+    });
+
+    try {
+      final user = _authService.currentUser;
+      if (user == null) {
+        throw Exception('No authenticated user');
+      }
+
+      final cleanedPhotos =
+          _photos.map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+      final name = _nameController.text.trim().isEmpty 
+          ? 'You' 
+          : _nameController.text.trim();
+      final branch = _branchController.text.trim().isEmpty
+          ? _profile.branch
+          : _branchController.text.trim();
+      final year = _yearController.text.trim().isEmpty 
+          ? _profile.year 
+          : _yearController.text.trim();
+      final bio = _bioController.text.trim().isEmpty 
+          ? _profile.bio 
+          : _bioController.text.trim();
+      final interests = _selectedInterests.toList()..sort();
+
+      // Save to Firestore
+      await _userService.createOrUpdateUser(
+        uid: user.uid,
+        phoneNumber: user.phoneNumber ?? '',
+        email: user.email,
+        name: name,
+        branch: branch,
+        year: year,
+        bio: bio,
+        profilePhotoUrl: cleanedPhotos.isNotEmpty ? cleanedPhotos.first : null,
+        interests: interests,
+      );
+
+      // Update photos separately
+      if (cleanedPhotos.isNotEmpty) {
+        await _userService.updateProfilePhotos(cleanedPhotos);
+      }
+
+      // Update local state
+      final updated = _profile.copyWith(
+        name: name,
+        branch: branch,
+        year: year,
+        bio: bio,
+        photoUrls: cleanedPhotos,
+        imageUrl: cleanedPhotos.isNotEmpty ? cleanedPhotos.first : _profile.imageUrl,
+        interests: interests,
+        isSelf: true,
+      );
+
+      updateUserProfile(updated);
+
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error saving profile: ${e.toString()}'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+        setState(() {
+          _isSaving = false;
+        });
+      }
+    }
   }
 
   @override
@@ -169,8 +233,14 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         title: const Text('My Profile'),
         actions: [
           IconButton(
-            onPressed: _save,
-            icon: const Icon(Icons.check_rounded),
+            onPressed: _isSaving ? null : _save,
+            icon: _isSaving
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.check_rounded),
             tooltip: 'Save',
           ),
           const SizedBox(width: 4),
@@ -356,8 +426,14 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
             ),
             const SizedBox(height: 28),
             FilledButton(
-              onPressed: _save,
-              child: const Text('Save changes'),
+              onPressed: _isSaving ? null : _save,
+              child: _isSaving
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Save changes'),
             ),
           ],
         ),

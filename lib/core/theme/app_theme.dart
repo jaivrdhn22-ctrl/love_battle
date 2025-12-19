@@ -27,7 +27,7 @@ class AppTheme {
       onSurfaceVariant: AppColors.textSecondary,
       outline: AppColors.border,
       outlineVariant: AppColors.divider,
-      shadow: Colors.black.withValues(alpha: 26),
+      shadow: Colors.black.withValues(alpha: 13), // Reduced by ~50%
       scrim: Colors.black.withValues(alpha: 128),
       inverseSurface: AppColors.onBackground,
       onInverseSurface: AppColors.background,
@@ -151,7 +151,7 @@ class AppTheme {
       ),
       cardTheme: CardThemeData(
         color: colorScheme.surface,
-        shadowColor: Colors.black.withValues(alpha: 18),
+        shadowColor: Colors.black.withValues(alpha: 9), // Reduced by ~50%
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppUI.r20),

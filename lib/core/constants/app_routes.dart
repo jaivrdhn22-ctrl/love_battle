@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../features/auth/screens/email_verification_screen.dart';
 import '../../features/auth/screens/gender_selection_screen.dart';
 import '../../features/auth/screens/login_screen.dart';
+import '../../features/auth/screens/verification_screen.dart';
 import '../../features/home/screens/main_tabs_screen.dart';
 import '../../features/chats/screens/chat_detail_screen.dart';
 import '../../features/profile/models/profile_model.dart';
@@ -13,6 +15,8 @@ class AppRoutes {
   AppRoutes._();
 
   static const String welcome = '/';
+  static const String verification = '/verification';
+  static const String emailVerification = '/email-verification';
   static const String genderSelection = '/gender-selection';
   static const String login = '/login';
   static const String home = '/home';
@@ -31,15 +35,57 @@ class AppRoutes {
           builder: (_) => const WelcomeScreen(),
           settings: settings,
         );
+      case verification:
+        return PageRouteBuilder(
+          pageBuilder: (context, animation, secondaryAnimation) => const VerificationScreen(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            const begin = Offset(1.0, 0.0);
+            const end = Offset.zero;
+            const curve = Curves.easeInOut;
+            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+            var offsetAnimation = animation.drive(tween);
+            return SlideTransition(position: offsetAnimation, child: child);
+          },
+          settings: settings,
+        );
+      case emailVerification:
+        return PageRouteBuilder(
+          pageBuilder: (context, animation, secondaryAnimation) => const EmailVerificationScreen(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            const begin = Offset(1.0, 0.0);
+            const end = Offset.zero;
+            const curve = Curves.easeInOut;
+            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+            var offsetAnimation = animation.drive(tween);
+            return SlideTransition(position: offsetAnimation, child: child);
+          },
+          settings: settings,
+        );
       case genderSelection:
-        return MaterialPageRoute(
-          builder: (_) => const GenderSelectionScreen(),
+        return PageRouteBuilder(
+          pageBuilder: (context, animation, secondaryAnimation) => const GenderSelectionScreen(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            const begin = Offset(1.0, 0.0);
+            const end = Offset.zero;
+            const curve = Curves.easeInOut;
+            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+            var offsetAnimation = animation.drive(tween);
+            return SlideTransition(position: offsetAnimation, child: child);
+          },
           settings: settings,
         );
       case login:
         final gender = (args as String?) ?? 'female';
-        return MaterialPageRoute(
-          builder: (_) => LoginScreen(gender: gender),
+        return PageRouteBuilder(
+          pageBuilder: (context, animation, secondaryAnimation) => LoginScreen(gender: gender),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            const begin = Offset(1.0, 0.0);
+            const end = Offset.zero;
+            const curve = Curves.easeInOut;
+            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+            var offsetAnimation = animation.drive(tween);
+            return SlideTransition(position: offsetAnimation, child: child);
+          },
           settings: settings,
         );
       case home:
@@ -65,7 +111,7 @@ class AppRoutes {
                     year: '3rd Year',
                     imageUrl:
                         'https://images.pexels.com/photos/614810/pexels-photo-614810.jpeg',
-                    bio: 'LoveBattle profile.',
+                    bio: 'Amor profile.',
                     interests: ['Campus', 'Clubs', 'Sports'],
                   );
         final resolvedArgs = FullProfileArgs(profile: profile);

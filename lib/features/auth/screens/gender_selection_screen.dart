@@ -5,6 +5,8 @@ import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/state/user_state.dart';
+import '../../../shared/services/auth_service.dart';
+import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/app_button.dart';
 
 class GenderSelectionScreen extends StatefulWidget {
@@ -15,13 +17,60 @@ class GenderSelectionScreen extends StatefulWidget {
 }
 
 class _GenderSelectionScreenState extends State<GenderSelectionScreen> {
+  final AuthService _authService = AuthService();
+  final UserService _userService = UserService();
   String? _selectedGender = selectedGenderNotifier.value;
+  bool _isLoading = false;
 
   void _onGenderTap(String gender) {
     setState(() {
       _selectedGender = gender;
     });
     setSelectedGender(gender);
+  }
+
+  Future<void> _handleContinue() async {
+    if (_selectedGender == null) return;
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final user = _authService.currentUser;
+      if (user == null) {
+        throw Exception('No authenticated user');
+      }
+
+      // Create or update user in Firestore
+      await _userService.createOrUpdateUser(
+        uid: user.uid,
+        phoneNumber: user.phoneNumber ?? '',
+        email: user.email,
+        gender: _selectedGender!,
+      );
+
+      if (mounted) {
+        setSelectedGender(_selectedGender!);
+        Navigator.pushNamed(
+          context,
+          AppRoutes.login,
+          arguments: _selectedGender!,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: ${e.toString()}'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
   }
 
   @override
@@ -64,6 +113,15 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen> {
                         color: AppColors.textSecondary,
                       ),
                     ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '💡 Tip: Select Female for the best experience',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     const SizedBox(height: 32),
                     _GenderCard(
                       label: 'Female',
@@ -86,19 +144,11 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen> {
                     ),
                     const SizedBox(height: 24),
                     AppButton(
-                      label: AppText.continueText,
+                      label: _isLoading ? 'Loading...' : AppText.continueText,
                       expanded: true,
-                      onPressed: _selectedGender == null
+                      onPressed: (_selectedGender == null || _isLoading)
                           ? null
-                          : () {
-                              final gender = _selectedGender!;
-                              setSelectedGender(gender);
-                              Navigator.pushNamed(
-                                context,
-                                AppRoutes.login,
-                                arguments: gender,
-                              );
-                            },
+                          : _handleContinue,
                     ),
                     const SizedBox(height: 16),
                     Text(
@@ -155,7 +205,18 @@ class _GenderCard extends StatelessWidget {
             color: isSelected ? accentColor : theme.colorScheme.outlineVariant,
             width: isSelected ? 2 : 1,
           ),
-          boxShadow: AppUI.softShadow(Colors.black),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 3),
+              blurRadius: 11,
+              offset: const Offset(0, 5),
+            ),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 2.5),
+              blurRadius: 4,
+              offset: const Offset(0, 1),
+            ),
+          ],
         ),
         child: Row(
           children: [

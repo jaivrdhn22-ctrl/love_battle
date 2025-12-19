@@ -1,0 +1,188 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../../features/profile/models/profile_model.dart';
+import 'auth_service.dart';
+
+/// Service for managing user data in Firestore
+class UserService {
+  static final UserService _instance = UserService._internal();
+  factory UserService() => _instance;
+  UserService._internal();
+
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final AuthService _authService = AuthService();
+
+  /// Collection reference for users
+  CollectionReference<Map<String, dynamic>> get _usersCollection =>
+      _firestore.collection('users');
+
+  /// Get current user's Firestore document
+  DocumentReference<Map<String, dynamic>>? get currentUserDoc {
+    final uid = _authService.currentUser?.uid;
+    if (uid == null) return null;
+    return _usersCollection.doc(uid);
+  }
+
+  /// Create or update user document in Firestore
+  Future<void> createOrUpdateUser({
+    required String uid,
+    required String phoneNumber,
+    String? email,
+    String? name,
+    String? gender,
+    String? branch,
+    String? year,
+    String? bio,
+    String? profilePhotoUrl,
+    List<String>? interests,
+  }) async {
+    try {
+      final userDoc = _usersCollection.doc(uid);
+      final userData = <String, dynamic>{
+        'uid': uid,
+        'phoneNumber': phoneNumber,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+
+      if (email != null) userData['email'] = email;
+      if (name != null) userData['name'] = name;
+      if (gender != null) userData['gender'] = gender.toLowerCase();
+      if (branch != null) userData['branch'] = branch;
+      if (year != null) userData['year'] = year;
+      if (bio != null) userData['bio'] = bio;
+      if (profilePhotoUrl != null) userData['profilePhotoUrl'] = profilePhotoUrl;
+      if (interests != null) userData['interests'] = interests;
+
+      // Check if document exists
+      final docSnapshot = await userDoc.get();
+      if (!docSnapshot.exists) {
+        // New user - set createdAt
+        userData['createdAt'] = FieldValue.serverTimestamp();
+        userData['isAmityVerified'] = false;
+        userData['lastActiveAt'] = FieldValue.serverTimestamp();
+      } else {
+        // Existing user - update lastActiveAt
+        userData['lastActiveAt'] = FieldValue.serverTimestamp();
+      }
+
+      await userDoc.set(userData, SetOptions(merge: true));
+    } catch (e) {
+      throw Exception('Failed to save user data: ${e.toString()}');
+    }
+  }
+
+  /// Get user document by UID
+  Future<Map<String, dynamic>?> getUserData(String uid) async {
+    try {
+      final doc = await _usersCollection.doc(uid).get();
+      if (!doc.exists) return null;
+      return doc.data();
+    } catch (e) {
+      throw Exception('Failed to fetch user data: ${e.toString()}');
+    }
+  }
+
+  /// Get current user's data
+  Future<Map<String, dynamic>?> getCurrentUserData() async {
+    final uid = _authService.currentUser?.uid;
+    if (uid == null) return null;
+    return getUserData(uid);
+  }
+
+  /// Update user's Amity verification status
+  Future<void> updateAmityVerificationStatus(bool isVerified) async {
+    final userDoc = currentUserDoc;
+    if (userDoc == null) {
+      throw Exception('No authenticated user');
+    }
+
+    try {
+      await userDoc.update({
+        'isAmityVerified': isVerified,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      throw Exception('Failed to update verification status: ${e.toString()}');
+    }
+  }
+
+  /// Convert Firestore document to AmityProfile
+  AmityProfile? documentToProfile(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data();
+    if (data == null) return null;
+
+    final photoUrls = (data['photoUrls'] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .where((e) => e.isNotEmpty)
+            .toList() ??
+        [];
+    
+    final imageUrl = data['profilePhotoUrl']?.toString() ?? 
+                    (photoUrls.isNotEmpty ? photoUrls.first : '');
+
+    return AmityProfile(
+      id: doc.id,
+      name: data['name']?.toString() ?? 'Amity Student',
+      branch: data['branch']?.toString() ?? '',
+      year: data['year']?.toString() ?? '',
+      imageUrl: imageUrl,
+      photoUrls: photoUrls,
+      bio: data['bio']?.toString() ?? '',
+      interests: (data['interests'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          [],
+      isRecommended: data['isRecommended'] == true,
+      isSelf: false,
+    );
+  }
+
+  /// Update profile photo URLs
+  Future<void> updateProfilePhotos(List<String> photoUrls) async {
+    final userDoc = currentUserDoc;
+    if (userDoc == null) {
+      throw Exception('No authenticated user');
+    }
+
+    try {
+      await userDoc.update({
+        'photoUrls': photoUrls,
+        'profilePhotoUrl': photoUrls.isNotEmpty ? photoUrls.first : '',
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      throw Exception('Failed to update photos: ${e.toString()}');
+    }
+  }
+
+  /// Update user profile fields
+  Future<void> updateProfile({
+    String? name,
+    String? branch,
+    String? year,
+    String? bio,
+    List<String>? interests,
+  }) async {
+    final userDoc = currentUserDoc;
+    if (userDoc == null) {
+      throw Exception('No authenticated user');
+    }
+
+    try {
+      final updates = <String, dynamic>{
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+
+      if (name != null) updates['name'] = name;
+      if (branch != null) updates['branch'] = branch;
+      if (year != null) updates['year'] = year;
+      if (bio != null) updates['bio'] = bio;
+      if (interests != null) updates['interests'] = interests;
+
+      await userDoc.update(updates);
+    } catch (e) {
+      throw Exception('Failed to update profile: ${e.toString()}');
+    }
+  }
+}
+

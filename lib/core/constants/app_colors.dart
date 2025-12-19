@@ -3,13 +3,14 @@ import 'package:flutter/material.dart';
 class AppColors {
   AppColors._();
 
-  static const Color primary = Color(0xFFE91E63);
-  static const Color primaryDark = Color(0xFFC2185B);
-  static const Color primaryLight = Color(0xFFF8BBD0);
+  // Softened pastel colors with reduced saturation
+  static const Color primary = Color(0xFFF48FB1); // Soft pink (pastel)
+  static const Color primaryDark = Color(0xFFE91E63); // Slightly deeper for contrast
+  static const Color primaryLight = Color(0xFFFCE4EC); // Very light pink
   
-  static const Color secondary = Color(0xFF9C27B0);
-  static const Color secondaryDark = Color(0xFF7B1FA2);
-  static const Color secondaryLight = Color(0xFFE1BEE7);
+  static const Color secondary = Color(0xFFCE93D8); // Soft purple (pastel)
+  static const Color secondaryDark = Color(0xFFBA68C8); // Slightly deeper
+  static const Color secondaryLight = Color(0xFFF3E5F5); // Very light purple
   
   /// Slightly tinted background for a premium, less "flat white" feel.
   static const Color background = Color(0xFFF7F7FB);
@@ -17,7 +18,7 @@ class AppColors {
   static const Color surface = Color(0xFFFFFFFF);
   static const Color surfaceVariant = Color(0xFFF1F2F6);
   
-  static const Color error = Color(0xFFB00020);
+  static const Color error = Color(0xFFEF5350); // Softer red (pastel)
   static const Color onError = Color(0xFFFFFFFF);
   
   static const Color onPrimary = Color(0xFFFFFFFF);

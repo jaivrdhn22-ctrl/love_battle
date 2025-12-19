@@ -2,12 +2,20 @@ class AppText {
   AppText._();
 
   // App Name
-  static const String appName = 'LoveBattle';
+  static const String appName = 'Amor';
 
   // Welcome Screen
   static const String welcomeTagline = 'Find your perfect match at Amity';
   static const String welcomeSubtitle = 'Exclusively for Amity University students in Phase-1';
   static const String getStarted = 'Get Started';
+  
+  // Verification Screen
+  static const String verification = 'Verification';
+  static const String enterPhoneNumber = 'Enter your phone number';
+  static const String phoneNumber = 'Phone Number';
+  static const String enterOTP = 'Enter OTP';
+  static const String otpCode = 'OTP Code';
+  static const String resendOTP = 'Resend OTP';
 
   // Auth
   static const String login = 'Login';

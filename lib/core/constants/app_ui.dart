@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// UI primitives used across LoveBattle Phase‑1 for consistent spacing,
+/// UI primitives used across Amor Phase‑1 for consistent spacing,
 /// radii, animation timings and shadows.
 class AppUI {
   AppUI._();
@@ -25,14 +25,15 @@ class AppUI {
   static const Duration slow = Duration(milliseconds: 320);
   static const Curve curve = Curves.easeOutCubic;
 
+  // Reduced shadow opacity by ~50%
   static List<BoxShadow> softShadow(Color color) => <BoxShadow>[
         BoxShadow(
-          color: color.withValues(alpha: 13),
+          color: color.withValues(alpha: 6.5), // Reduced from 13
           blurRadius: 22,
           offset: const Offset(0, 10),
         ),
         BoxShadow(
-          color: color.withValues(alpha: 10),
+          color: color.withValues(alpha: 5), // Reduced from 10
           blurRadius: 8,
           offset: const Offset(0, 2),
         ),
