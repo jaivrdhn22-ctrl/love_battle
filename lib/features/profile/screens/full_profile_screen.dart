@@ -2,6 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../../core/state/social_state.dart';
 import '../../../core/constants/app_ui.dart';
+import '../../../core/constants/app_routes.dart';
+import '../../../shared/services/like_service.dart';
+import '../../../shared/services/match_service.dart';
+import '../../../shared/services/auth_service.dart';
+import '../../../shared/services/user_service.dart';
+import '../../../shared/widgets/match_popup.dart';
+import '../../chats/screens/chat_detail_screen.dart';
 import '../models/profile_model.dart';
 
 class FullProfileArgs {
@@ -21,6 +28,11 @@ class FullProfileScreen extends StatefulWidget {
 
 class _FullProfileScreenState extends State<FullProfileScreen> {
   int _activePhotoIndex = 0;
+  final LikeService _likeService = LikeService();
+  final MatchService _matchService = MatchService();
+  final UserService _userService = UserService();
+  final AuthService _authService = AuthService();
+  bool _isProcessingLike = false;
 
   @override
   Widget build(BuildContext context) {
@@ -56,8 +68,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                           final url = profile.photos[index];
                           if (url.trim().isEmpty) {
                             final placeholder = Container(
-                              color: theme
-                                  .colorScheme.surfaceContainerHighest,
+                              color: theme.colorScheme.surfaceContainerHighest,
                               alignment: Alignment.center,
                               child: Icon(
                                 Icons.person_rounded,
@@ -72,9 +83,8 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                           final image = Image.network(
                             url,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Container(
-                              color: theme
-                                  .colorScheme.surfaceContainerHighest,
+                            errorBuilder: (_, __, ___) => Container(
+                              color: theme.colorScheme.surfaceContainerHighest,
                               alignment: Alignment.center,
                               child: Icon(
                                 Icons.broken_image_rounded,
@@ -83,7 +93,9 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                               ),
                             ),
                           );
-                          return index == 0 ? Hero(tag: heroTag, child: image) : image;
+                          return index == 0
+                              ? Hero(tag: heroTag, child: image)
+                              : image;
                         },
                       ),
                       Positioned.fill(
@@ -127,7 +139,8 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                               count: profile.photos.length,
                               activeIndex: _activePhotoIndex,
                               activeColor: Colors.white,
-                              inactiveColor: Colors.white.withValues(alpha: 89),
+                              inactiveColor:
+                                  Colors.white.withValues(alpha: 89),
                             ),
                           ],
                         ),
@@ -158,7 +171,8 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                               Text(
                                 profile.bio,
                                 style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
+                                  color:
+                                      theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
                             ],
@@ -201,14 +215,17 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                               children: [
                                 Icon(
                                   Icons.favorite_rounded,
-                                  color: theme.colorScheme.onPrimaryContainer,
+                                  color: theme
+                                      .colorScheme.onPrimaryContainer,
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
                                     'Mutual match unlocked. Open chat from the Match tab.',
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: theme.colorScheme.onPrimaryContainer,
+                                    style: theme.textTheme.bodyMedium
+                                        ?.copyWith(
+                                      color: theme.colorScheme
+                                          .onPrimaryContainer,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
@@ -245,19 +262,89 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed: (liked || passed)
+                      onPressed: (liked || passed || _isProcessingLike)
                           ? null
-                          : () {
-                              socialState.like(profile);
-                              final isNowMatch = socialState.isMatched(profile.id);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    isNowMatch ? 'It’s a match!' : 'Liked',
-                                  ),
-                                ),
-                              );
-                              Navigator.of(context).pop();
+                          : () async {
+                              setState(() => _isProcessingLike = true);
+                              try {
+                                // Save like to Firestore
+                                await _likeService.handleLike(profile.id);
+
+                                // Check if matched
+                                final currentUid =
+                                    _authService.currentUser?.uid ?? '';
+                                final isNowMatch =
+                                    await _matchService.areMatched(
+                                  currentUid,
+                                  profile.id,
+                                );
+
+                                // Update in-memory state for UI consistency
+                                socialState.like(profile);
+                                if (isNowMatch &&
+                                    !socialState.matchedIds
+                                        .contains(profile.id)) {
+                                  socialState.like(profile);
+                                }
+
+                                if (mounted) {
+                                  if (isNowMatch) {
+                                    // Show match popup
+                                    final currentUserData = await _userService.getCurrentUserData();
+                                    final currentUserPhoto = currentUserData?['photoUrl']?.toString() ?? '';
+                                    final matchedUserPhoto = profile.primaryPhotoUrl;
+                                    
+                                    Navigator.of(context).pop(); // Close profile screen first
+                                    
+                                    await showDialog(
+                                      context: context,
+                                      barrierDismissible: false,
+                                      builder: (dialogContext) => MatchPopup(
+                                        currentUserPhoto: currentUserPhoto,
+                                        matchedUserPhoto: matchedUserPhoto,
+                                        matchedUserName: profile.name,
+                                        onStartChat: () {
+                                          Navigator.of(dialogContext).pop(); // Close popup
+                                          Navigator.pushNamed(
+                                            context,
+                                            AppRoutes.chatDetail,
+                                            arguments: ChatDetailArgs(profile: profile),
+                                          );
+                                        },
+                                        onContinueBrowsing: () {
+                                          Navigator.of(dialogContext).pop(); // Close popup
+                                        },
+                                      ),
+                                    );
+                                  } else {
+                                    ScaffoldMessenger.of(context)
+                                        .showSnackBar(
+                                      const SnackBar(
+                                        content: Text("Liked"),
+                                      ),
+                                    );
+                                    Navigator.of(context).pop();
+                                  }
+                                }
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context)
+                                      .showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                          'Error: ${e.toString()}'),
+                                      backgroundColor:
+                                          Theme.of(context)
+                                              .colorScheme
+                                              .error,
+                                    ),
+                                  );
+                                }
+                              } finally {
+                                if (mounted) {
+                                  setState(() => _isProcessingLike = false);
+                                }
+                              }
                             },
                       icon: const Icon(Icons.favorite_rounded),
                       label: Text(liked ? 'Liked' : 'Like'),

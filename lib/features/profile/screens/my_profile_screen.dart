@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../../core/constants/app_ui.dart';
 import '../../../core/data/dummy_data.dart';
@@ -174,20 +175,35 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
           : _bioController.text.trim();
       final interests = _selectedInterests.toList()..sort();
 
-      // Save to Firestore
-      await _userService.createOrUpdateUser(
-        uid: user.uid,
-        phoneNumber: user.phoneNumber ?? '',
-        email: user.email,
+      // Get existing user data to fill missing fields
+      final existingUserData = await _userService.getCurrentUserData();
+      final gender = currentGender.isNotEmpty ? currentGender : (existingUserData?['gender']?.toString() ?? 'female');
+      final interestedIn = existingUserData?['interestedIn']?.toString() ?? 
+          (gender.toLowerCase() == 'female' ? 'male' : 'female');
+      final campus = existingUserData?['campus']?.toString() ?? '';
+      final email = user.email ?? existingUserData?['email']?.toString() ?? '';
+      final phone = user.phoneNumber ?? existingUserData?['phone']?.toString() ?? '';
+      final photoUrl = cleanedPhotos.isNotEmpty ? cleanedPhotos.first : 
+          (existingUserData?['photoUrl']?.toString() ?? 
+           existingUserData?['profilePhotoUrl']?.toString() ?? '');
+
+      // Save complete profile using saveUserProfile method
+      await _userService.saveUserProfile(
+        uid: FirebaseAuth.instance.currentUser!.uid,
         name: name,
-        branch: branch,
+        email: email,
+        phone: phone,
+        gender: gender,
+        interestedIn: interestedIn,
+        campus: campus,
+        course: branch, // Map branch to course
         year: year,
         bio: bio,
-        profilePhotoUrl: cleanedPhotos.isNotEmpty ? cleanedPhotos.first : null,
         interests: interests,
+        photoUrl: photoUrl,
       );
 
-      // Update photos separately
+      // Update photos separately if needed
       if (cleanedPhotos.isNotEmpty) {
         await _userService.updateProfilePhotos(cleanedPhotos);
       }

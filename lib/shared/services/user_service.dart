@@ -58,7 +58,7 @@ class UserService {
       if (!docSnapshot.exists) {
         // New user - set createdAt
         userData['createdAt'] = FieldValue.serverTimestamp();
-        userData['isAmityVerified'] = false;
+        userData['amityVerified'] = false;
         userData['lastActiveAt'] = FieldValue.serverTimestamp();
       } else {
         // Existing user - update lastActiveAt
@@ -98,7 +98,7 @@ class UserService {
 
     try {
       await userDoc.update({
-        'isAmityVerified': isVerified,
+        'amityVerified': isVerified,
         'updatedAt': FieldValue.serverTimestamp(),
       });
     } catch (e) {
@@ -117,13 +117,19 @@ class UserService {
             .toList() ??
         [];
     
-    final imageUrl = data['profilePhotoUrl']?.toString() ?? 
+    // Check photoUrl first (from saveUserProfile), then profilePhotoUrl, then photoUrls
+    final imageUrl = data['photoUrl']?.toString() ?? 
+                    data['profilePhotoUrl']?.toString() ?? 
                     (photoUrls.isNotEmpty ? photoUrls.first : '');
+
+    // Handle both 'branch' and 'course' fields (course is from saveUserProfile)
+    final branch = data['course']?.toString() ?? 
+                  data['branch']?.toString() ?? '';
 
     return AmityProfile(
       id: doc.id,
       name: data['name']?.toString() ?? 'Amity Student',
-      branch: data['branch']?.toString() ?? '',
+      branch: branch,
       year: data['year']?.toString() ?? '',
       imageUrl: imageUrl,
       photoUrls: photoUrls,
@@ -182,6 +188,54 @@ class UserService {
       await userDoc.update(updates);
     } catch (e) {
       throw Exception('Failed to update profile: ${e.toString()}');
+    }
+  }
+
+  /// Save complete user profile to Firestore (for onboarding completion)
+  /// This method stores all profile fields in a well-structured document
+  /// Uses merge:true to preserve existing fields
+  Future<void> saveUserProfile({
+    required String uid,
+    required String name,
+    required String email,
+    required String phone,
+    required String gender,
+    required String interestedIn,
+    required String campus,
+    required String course,
+    required String year,
+    required String bio,
+    required List<String> interests,
+    required String photoUrl,
+  }) async {
+    try {
+      final userDoc = _usersCollection.doc(uid);
+      final userData = <String, dynamic>{
+        "uid": uid,
+        "name": name,
+        "email": email,
+        "phone": phone,
+        "gender": gender.toLowerCase(),
+        "interestedIn": interestedIn.toLowerCase(),
+        "campus": campus,
+        "course": course,
+        "year": year,
+        "bio": bio,
+        "interests": interests,
+        "photoUrl": photoUrl,
+        "amityVerified": true,
+        "updatedAt": FieldValue.serverTimestamp(),
+      };
+
+      // Only set createdAt if document doesn't exist
+      final docSnapshot = await userDoc.get();
+      if (!docSnapshot.exists) {
+        userData["createdAt"] = FieldValue.serverTimestamp();
+      }
+
+      await userDoc.set(userData, SetOptions(merge: true));
+    } catch (e) {
+      throw Exception('Failed to save user profile: ${e.toString()}');
     }
   }
 }

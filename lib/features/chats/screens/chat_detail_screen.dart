@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/state/social_state.dart';
 import '../../../core/constants/app_ui.dart';
+import '../../../shared/services/chat_service.dart';
+import '../../../shared/services/auth_service.dart';
 import '../../../shared/widgets/app_empty_state.dart';
 import '../../profile/models/profile_model.dart';
 
@@ -23,6 +24,9 @@ class ChatDetailScreen extends StatefulWidget {
 class _ChatDetailScreenState extends State<ChatDetailScreen> {
   late final TextEditingController _composer;
   final ScrollController _scroll = ScrollController();
+  final ChatService _chatService = ChatService();
+  final AuthService _authService = AuthService();
+  bool _isSending = false;
 
   @override
   void initState() {
@@ -37,18 +41,45 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     super.dispose();
   }
 
-  void _send() {
-    final text = _composer.text;
-    _composer.clear();
-    socialState.sendMessage(widget.args.profile.id, text);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scroll.hasClients) return;
-      _scroll.animateTo(
-        _scroll.position.maxScrollExtent,
-        duration: AppUI.med,
-        curve: AppUI.curve,
-      );
+  Future<void> _send() async {
+    if (_isSending) return;
+    
+    final text = _composer.text.trim();
+    if (text.isEmpty) return;
+
+    setState(() {
+      _isSending = true;
+      _composer.clear();
     });
+
+    try {
+      await _chatService.sendMessage(widget.args.profile.id, text);
+      
+      // Scroll to bottom after sending
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_scroll.hasClients) return;
+        _scroll.animateTo(
+          _scroll.position.maxScrollExtent,
+          duration: AppUI.med,
+          curve: AppUI.curve,
+        );
+      });
+    } catch (e) {
+      // Show error and restore text
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to send message: ${e.toString()}'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+        _composer.text = text;
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSending = false);
+      }
+    }
   }
 
   @override
@@ -75,10 +106,37 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         child: Column(
           children: [
             Expanded(
-              child: AnimatedBuilder(
-                animation: socialState,
-                builder: (context, _) {
-                  final messages = socialState.threadFor(profile.id);
+              child: StreamBuilder<List<ChatMessage>>(
+                stream: _chatService.getMessages(profile.id),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'Error loading messages',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.error,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: () {},
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
+                  final messages = snapshot.data ?? [];
+                  final currentUid = _authService.currentUser?.uid ?? '';
+
                   if (messages.isEmpty) {
                     return const AppEmptyState(
                       icon: Icons.waving_hand_rounded,
@@ -94,12 +152,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     itemCount: messages.length,
                     itemBuilder: (context, index) {
                       final m = messages[index];
+                      final fromMe = m.from == currentUid;
                       final align =
-                          m.fromMe ? Alignment.centerRight : Alignment.centerLeft;
-                      final bg = m.fromMe
+                          fromMe ? Alignment.centerRight : Alignment.centerLeft;
+                      final bg = fromMe
                           ? theme.colorScheme.primaryContainer
                           : theme.colorScheme.surfaceContainerHighest;
-                      final fg = m.fromMe
+                      final fg = fromMe
                           ? theme.colorScheme.onPrimaryContainer
                           : theme.colorScheme.onSurface;
                       final maxBubbleWidth =
@@ -155,10 +214,18 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   ValueListenableBuilder<TextEditingValue>(
                     valueListenable: _composer,
                     builder: (context, value, _) {
-                      final canSend = value.text.trim().isNotEmpty;
+                      final canSend = value.text.trim().isNotEmpty && !_isSending;
                       return FilledButton(
                         onPressed: canSend ? _send : null,
-                        child: const Icon(Icons.send_rounded),
+                        child: _isSending
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.send_rounded),
                       );
                     },
                   ),

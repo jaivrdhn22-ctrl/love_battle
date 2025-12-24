@@ -8,8 +8,14 @@ import '../../../core/data/dummy_data.dart';
 import '../../../core/state/social_state.dart';
 import '../../../core/state/user_state.dart';
 import '../../../shared/services/recommendation_service.dart';
+import '../../../shared/services/like_service.dart';
+import '../../../shared/services/match_service.dart';
+import '../../../shared/services/auth_service.dart';
+import '../../../shared/services/user_service.dart';
+import '../../../shared/widgets/match_popup.dart';
 import '../../profile/models/profile_model.dart';
 import '../../profile/screens/full_profile_screen.dart';
+import '../../chats/screens/chat_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.gender});
@@ -639,19 +645,81 @@ class _MaleHomeSection extends StatefulWidget {
 
 class _MaleHomeSectionState extends State<_MaleHomeSection> {
   int _currentIndex = 0;
+  final LikeService _likeService = LikeService();
+  final MatchService _matchService = MatchService();
+  final UserService _userService = UserService();
+  final AuthService _authService = AuthService();
+  bool _isProcessingLike = false;
 
-  void _handleAction(bool liked, AmityProfile profile) {
-    if (!mounted) return;
+  Future<void> _handleAction(bool liked, AmityProfile profile) async {
+    if (!mounted || _isProcessingLike) return;
 
     if (liked) {
-      socialState.like(profile);
-      final matched = socialState.isMatched(profile.id);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(matched ? 'It’s a match!' : 'Liked'),
-          duration: const Duration(milliseconds: 1100),
-        ),
-      );
+      setState(() => _isProcessingLike = true);
+      try {
+        // Save like to Firestore
+        await _likeService.handleLike(profile.id);
+        
+        // Check if matched (handleLike already creates match if mutual)
+        final currentUid = _authService.currentUser?.uid ?? '';
+        final matched = await _matchService.areMatched(currentUid, profile.id);
+        
+        // Also update in-memory state for UI consistency
+        socialState.like(profile);
+        if (matched && !socialState.matchedIds.contains(profile.id)) {
+          socialState.like(profile); // Update match state
+        }
+        
+        if (mounted) {
+          if (matched) {
+            // Show match popup
+            final currentUserData = await _userService.getCurrentUserData();
+            final currentUserPhoto = currentUserData?['photoUrl']?.toString() ?? '';
+            final matchedUserPhoto = profile.primaryPhotoUrl;
+            
+            await showDialog(
+              context: context,
+              barrierDismissible: false,
+              builder: (context) => MatchPopup(
+                currentUserPhoto: currentUserPhoto,
+                matchedUserPhoto: matchedUserPhoto,
+                matchedUserName: profile.name,
+                onStartChat: () {
+                  Navigator.of(context).pop(); // Close popup
+                  Navigator.pushNamed(
+                    context,
+                    AppRoutes.chatDetail,
+                    arguments: ChatDetailArgs(profile: profile),
+                  );
+                },
+                onContinueBrowsing: () {
+                  Navigator.of(context).pop(); // Close popup
+                },
+              ),
+            );
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text("Liked"),
+                duration: Duration(milliseconds: 1100),
+              ),
+            );
+          }
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Error: ${e.toString()}'),
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+          );
+        }
+      } finally {
+        if (mounted) {
+          setState(() => _isProcessingLike = false);
+        }
+      }
     } else {
       socialState.pass(profile);
     }
