@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_ui.dart';
+import '../../../core/state/user_state.dart';
 import '../../chats/screens/chats_screen.dart';
 import '../../interests/screens/interests_screen.dart';
 import '../../matches/screens/matches_screen.dart';
@@ -31,11 +32,17 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
       const MatchesScreen(),
     ];
     _controller = PageController(initialPage: _currentIndex);
+    
+    // Start listening to Firestore profile changes
+    // This ensures UI auto-updates when profile changes in Firestore
+    startProfileStreamListener();
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    // Stop listening when screen is disposed (user logs out or navigates away)
+    stopProfileStreamListener();
     super.dispose();
   }
 

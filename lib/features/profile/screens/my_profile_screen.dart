@@ -41,10 +41,63 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     _selectedInterests = {..._profile.interests};
     _photos = [..._profile.photos.where((p) => p.trim().isNotEmpty)];
     if (_photos.isEmpty) _photos.add('');
+    
+    // Listen to profile changes from Firestore stream
+    // This ensures UI updates when profile changes (e.g., from another device)
+    userProfileNotifier.addListener(_onProfileChanged);
+  }
+
+  /// Called when userProfileNotifier value changes (from Firestore stream)
+  void _onProfileChanged() {
+    if (!mounted) return;
+    
+    final updatedProfile = userProfileNotifier.value;
+    
+    // Only update if profile actually changed to avoid unnecessary rebuilds
+    if (updatedProfile.id != _profile.id || 
+        updatedProfile.name != _profile.name ||
+        updatedProfile.branch != _profile.branch ||
+        updatedProfile.year != _profile.year ||
+        updatedProfile.bio != _profile.bio ||
+        updatedProfile.primaryPhotoUrl != _profile.primaryPhotoUrl ||
+        updatedProfile.interests.length != _profile.interests.length ||
+        !updatedProfile.interests.every((i) => _profile.interests.contains(i))) {
+      
+      setState(() {
+        _profile = updatedProfile;
+        // Update controllers only if user hasn't made local edits
+        // This prevents overwriting user's in-progress edits
+        if (_nameController.text == _profile.name || _nameController.text.isEmpty) {
+          _nameController.text = updatedProfile.name;
+        }
+        if (_branchController.text == _profile.branch || _branchController.text.isEmpty) {
+          _branchController.text = updatedProfile.branch;
+        }
+        if (_yearController.text == _profile.year || _yearController.text.isEmpty) {
+          _yearController.text = updatedProfile.year;
+        }
+        if (_bioController.text == _profile.bio || _bioController.text.isEmpty) {
+          _bioController.text = updatedProfile.bio;
+        }
+        
+        // Update photos and interests from Firestore
+        final newPhotos = [...updatedProfile.photos.where((p) => p.trim().isNotEmpty)];
+        if (newPhotos.isNotEmpty) {
+          _photos.clear();
+          _photos.addAll(newPhotos);
+          if (_photos.isEmpty) _photos.add('');
+          _activePhotoIndex = _activePhotoIndex.clamp(0, _photos.length - 1);
+        }
+        
+        _selectedInterests.clear();
+        _selectedInterests.addAll(updatedProfile.interests);
+      });
+    }
   }
 
   @override
   void dispose() {
+    userProfileNotifier.removeListener(_onProfileChanged);
     _nameController.dispose();
     _branchController.dispose();
     _yearController.dispose();

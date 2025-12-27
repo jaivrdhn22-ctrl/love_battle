@@ -54,8 +54,7 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen> {
         setSelectedGender(_selectedGender!);
         Navigator.pushNamed(
           context,
-          AppRoutes.login,
-          arguments: _selectedGender!,
+          AppRoutes.profileSetup,
         );
       }
     } catch (e) {

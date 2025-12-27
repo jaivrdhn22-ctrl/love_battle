@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../features/auth/screens/email_verification_screen.dart';
 import '../../features/auth/screens/gender_selection_screen.dart';
 import '../../features/auth/screens/login_screen.dart';
+import '../../features/auth/screens/profile_setup_screen.dart';
 import '../../features/auth/screens/verification_screen.dart';
 import '../../features/home/screens/main_tabs_screen.dart';
 import '../../features/chats/screens/chat_detail_screen.dart';
@@ -18,6 +19,7 @@ class AppRoutes {
   static const String verification = '/verification';
   static const String emailVerification = '/email-verification';
   static const String genderSelection = '/gender-selection';
+  static const String profileSetup = '/profile-setup';
   static const String login = '/login';
   static const String home = '/home';
   static const String myProfile = '/my-profile';
@@ -64,6 +66,19 @@ class AppRoutes {
       case genderSelection:
         return PageRouteBuilder(
           pageBuilder: (context, animation, secondaryAnimation) => const GenderSelectionScreen(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            const begin = Offset(1.0, 0.0);
+            const end = Offset.zero;
+            const curve = Curves.easeInOut;
+            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+            var offsetAnimation = animation.drive(tween);
+            return SlideTransition(position: offsetAnimation, child: child);
+          },
+          settings: settings,
+        );
+      case profileSetup:
+        return PageRouteBuilder(
+          pageBuilder: (context, animation, secondaryAnimation) => const ProfileSetupScreen(),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             const begin = Offset(1.0, 0.0);
             const end = Offset.zero;

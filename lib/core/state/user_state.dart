@@ -1,6 +1,9 @@
+import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../features/profile/models/profile_model.dart';
+import '../../shared/services/user_service.dart';
 
 /// Lightweight in-memory holder for the current user's profile during Phase‑1.
 final ValueNotifier<AmityProfile> userProfileNotifier = ValueNotifier(
@@ -28,9 +31,56 @@ final ValueNotifier<AmityProfile> userProfileNotifier = ValueNotifier(
 /// Gender selected during onboarding (female-first default).
 final ValueNotifier<String> selectedGenderNotifier = ValueNotifier('female');
 
+/// Stream subscription for Firestore profile updates
+StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _profileStreamSubscription;
+
 /// Applies edits to the in-memory user profile.
 void updateUserProfile(AmityProfile updated) {
   userProfileNotifier.value = updated.copyWith(isSelf: true);
+}
+
+/// Start listening to Firestore profile document changes
+/// This ensures userProfileNotifier stays in sync with Firestore users/{uid}
+/// Automatically updates UI when profile changes in Firestore (e.g., from another device)
+void startProfileStreamListener() {
+  // Cancel existing subscription if any
+  _profileStreamSubscription?.cancel();
+  
+  final userService = UserService();
+  final stream = userService.getCurrentUserStream();
+  
+  if (stream == null) {
+    // No authenticated user, keep default profile
+    return;
+  }
+
+  _profileStreamSubscription = stream.listen(
+    (snapshot) {
+      if (!snapshot.exists) {
+        // Document doesn't exist yet, keep current value
+        return;
+      }
+
+      // Convert Firestore document to AmityProfile
+      final profile = userService.documentToProfile(snapshot);
+      if (profile != null) {
+        // Update userProfileNotifier with latest Firestore data
+        // This will trigger ValueListenableBuilder rebuilds in UI
+        userProfileNotifier.value = profile.copyWith(isSelf: true);
+      }
+    },
+    onError: (error) {
+      // Silently handle errors - don't break the app if stream fails
+      debugPrint('Profile stream error: $error');
+    },
+  );
+}
+
+/// Stop listening to Firestore profile changes
+/// Call this when user logs out or app is disposed
+void stopProfileStreamListener() {
+  _profileStreamSubscription?.cancel();
+  _profileStreamSubscription = null;
 }
 
 void setSelectedGender(String gender) {

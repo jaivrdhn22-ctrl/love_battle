@@ -4,16 +4,6 @@ import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
 
-/// Default [FirebaseOptions] for use with your Firebase apps.
-///
-/// Example:
-/// ```dart
-/// import 'firebase_options.dart';
-/// // ...
-/// await Firebase.initializeApp(
-///   options: DefaultFirebaseOptions.currentPlatform,
-/// );
-/// ```
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
@@ -46,7 +36,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '667485800732',
     projectId: 'amor-amity',
     authDomain: 'amor-amity.firebaseapp.com',
-    storageBucket: 'amor-amity.firebasestorage.app',
+    storageBucket: 'amor-amity.appspot.com',
     measurementId: 'G-21ZC74J51K',
   );
 
@@ -55,7 +45,7 @@ class DefaultFirebaseOptions {
     appId: '1:667485800732:android:065037a47565e36a8092d9',
     messagingSenderId: '667485800732',
     projectId: 'amor-amity',
-    storageBucket: 'amor-amity.firebasestorage.app',
+    storageBucket: 'amor-amity.appspot.com',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
@@ -63,7 +53,7 @@ class DefaultFirebaseOptions {
     appId: '1:667485800732:ios:b87cf34c16feb3b48092d9',
     messagingSenderId: '667485800732',
     projectId: 'amor-amity',
-    storageBucket: 'amor-amity.firebasestorage.app',
+    storageBucket: 'amor-amity.appspot.com',
     iosBundleId: 'com.example.loveBattle',
   );
 
@@ -72,7 +62,7 @@ class DefaultFirebaseOptions {
     appId: '1:667485800732:ios:b87cf34c16feb3b48092d9',
     messagingSenderId: '667485800732',
     projectId: 'amor-amity',
-    storageBucket: 'amor-amity.firebasestorage.app',
+    storageBucket: 'amor-amity.appspot.com',
     iosBundleId: 'com.example.loveBattle',
   );
 
@@ -82,7 +72,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '667485800732',
     projectId: 'amor-amity',
     authDomain: 'amor-amity.firebaseapp.com',
-    storageBucket: 'amor-amity.firebasestorage.app',
+    storageBucket: 'amor-amity.appspot.com',
     measurementId: 'G-YHW3XE79SN',
   );
 }

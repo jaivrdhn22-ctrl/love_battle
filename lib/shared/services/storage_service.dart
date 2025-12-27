@@ -1,35 +1,15 @@
 import 'dart:io';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Service for handling Firebase Storage operations
+/// Service for handling Supabase Storage operations
 class StorageService {
   static final StorageService _instance = StorageService._internal();
   factory StorageService() => _instance;
   StorageService._internal();
 
-  final FirebaseStorage _storage = FirebaseStorage.instance;
+  final _supabase = Supabase.instance.client;
   final ImagePicker _imagePicker = ImagePicker();
-
-  /// Get storage reference for user's profile photos
-  Reference _getUserPhotosRef(String uid) {
-    return _storage.ref().child('users/$uid/photos');
-  }
-
-  /// Upload profile image from file
-  Future<String> uploadProfileImage(File imageFile, String uid) async {
-    try {
-      final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final fileName = 'profile_$timestamp.jpg';
-      final ref = _getUserPhotosRef(uid).child(fileName);
-
-      await ref.putFile(imageFile);
-      final downloadUrl = await ref.getDownloadURL();
-      return downloadUrl;
-    } catch (e) {
-      throw Exception('Failed to upload image: ${e.toString()}');
-    }
-  }
 
   /// Pick image from gallery
   Future<File?> pickImageFromGallery() async {
@@ -63,14 +43,48 @@ class StorageService {
     }
   }
 
-  /// Delete image from storage
+  /// Upload user photo to Supabase
+  /// Upload path: user-media/users/{uid}/photo_X.jpg
+  Future<String> uploadUserPhoto(File imageFile, String uid, int photoNumber) async {
+    try {
+      final fileName = 'photo_$photoNumber.jpg';
+      final filePath = 'users/$uid/$fileName';
+
+      final bytes = await imageFile.readAsBytes();
+
+      final response = await _supabase.storage
+          .from('user-media')
+          .uploadBinary(
+            filePath,
+            bytes,
+            fileOptions: const FileOptions(contentType: 'image/jpeg'),
+          );
+
+      /// Get Public URL
+      final url =
+          _supabase.storage.from('user-media').getPublicUrl(filePath);
+
+      if (url.isEmpty) {
+        throw Exception("Upload successful but URL is empty");
+      }
+
+      return url;
+    } catch (e) {
+      throw Exception('Failed to upload image: ${e.toString()}');
+    }
+  }
+
+  /// Delete image from Supabase
   Future<void> deleteImage(String imageUrl) async {
     try {
-      final ref = _storage.refFromURL(imageUrl);
-      await ref.delete();
-    } catch (e) {
-      // Ignore errors for now (image might not exist)
+      // Convert full URL to path
+      final bucketBase =
+          _supabase.storage.from('user-media').getPublicUrl('');
+      final path = imageUrl.replaceFirst(bucketBase, '');
+
+      await _supabase.storage.from('user-media').remove([path]);
+    } catch (_) {
+      // ignore silently
     }
   }
 }
-

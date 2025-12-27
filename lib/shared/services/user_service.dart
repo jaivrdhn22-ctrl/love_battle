@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import '../../features/profile/models/profile_model.dart';
 import 'auth_service.dart';
 
@@ -87,6 +86,15 @@ class UserService {
     final uid = _authService.currentUser?.uid;
     if (uid == null) return null;
     return getUserData(uid);
+  }
+
+  /// Get stream of current user's Firestore document
+  /// Returns null if no user is authenticated
+  /// This stream automatically updates when the document changes in Firestore
+  Stream<DocumentSnapshot<Map<String, dynamic>>>? getCurrentUserStream() {
+    final userDoc = currentUserDoc;
+    if (userDoc == null) return null;
+    return userDoc.snapshots();
   }
 
   /// Update user's Amity verification status
@@ -236,6 +244,64 @@ class UserService {
       await userDoc.set(userData, SetOptions(merge: true));
     } catch (e) {
       throw Exception('Failed to save user profile: ${e.toString()}');
+    }
+  }
+
+  /// Save profile setup data after gender selection
+  Future<void> saveProfileSetup({
+    required String uid,
+    required String name,
+    required String email,
+    required String gender,
+    required List<String> photos,
+    required String course,
+    required String branch,
+    required String year,
+    required String age,
+    required String about,
+    required List<String> interests,
+  }) async {
+    try {
+      final userDoc = _usersCollection.doc(uid);
+      
+      // Get existing data to preserve phoneNumber
+      final docSnapshot = await userDoc.get();
+      final existingData = docSnapshot.data();
+      
+      final userData = <String, dynamic>{
+        'uid': uid,
+        'name': name,
+        'email': email,
+        'gender': gender.toLowerCase(),
+        'photos': photos,
+        'photoUrls': photos, // Also store in photoUrls for compatibility
+        'profilePhotoUrl': photos.isNotEmpty ? photos.first : '',
+        'course': course,
+        'branch': branch,
+        'year': year,
+        'age': age,
+        'about': about,
+        'interests': interests,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+
+      // Preserve phoneNumber if it exists
+      if (existingData != null && existingData['phoneNumber'] != null) {
+        userData['phoneNumber'] = existingData['phoneNumber'];
+      }
+
+      // Only set createdAt if document doesn't exist
+      if (!docSnapshot.exists) {
+        userData['createdAt'] = FieldValue.serverTimestamp();
+        userData['amityVerified'] = false;
+        userData['lastActiveAt'] = FieldValue.serverTimestamp();
+      } else {
+        userData['lastActiveAt'] = FieldValue.serverTimestamp();
+      }
+
+      await userDoc.set(userData, SetOptions(merge: true));
+    } catch (e) {
+      throw Exception('Failed to save profile setup: ${e.toString()}');
     }
   }
 }
