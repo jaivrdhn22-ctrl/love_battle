@@ -22,6 +22,18 @@ class UserService {
     return _usersCollection.doc(uid);
   }
 
+  /// Helper function to calculate interestedIn based on gender
+  /// Returns opposite gender: male -> female, female -> male
+  /// Fail-safe: defaults to "female" if gender is missing or invalid
+  String _calculateInterestedIn(String? gender) {
+    if (gender == null) return 'female';
+    final normalizedGender = gender.toLowerCase().trim();
+    if (normalizedGender == 'male') return 'female';
+    if (normalizedGender == 'female') return 'male';
+    // Fail-safe: default to female if gender is invalid
+    return 'female';
+  }
+
   /// Create or update user document in Firestore
   Future<void> createOrUpdateUser({
     required String uid,
@@ -45,7 +57,16 @@ class UserService {
 
       if (email != null) userData['email'] = email;
       if (name != null) userData['name'] = name;
-      if (gender != null) userData['gender'] = gender.toLowerCase();
+      
+      // If gender is provided, set gender, interestedIn, campus, and amityVerified
+      if (gender != null) {
+        final normalizedGender = gender.toLowerCase().trim();
+        userData['gender'] = normalizedGender;
+        userData['interestedIn'] = _calculateInterestedIn(normalizedGender);
+        userData['campus'] = 'Amity'; // Always set to "Amity" as default
+        userData['amityVerified'] = true; // Always set to true for Phase-1 testing
+      }
+      
       if (branch != null) userData['branch'] = branch;
       if (year != null) userData['year'] = year;
       if (bio != null) userData['bio'] = bio;
@@ -57,8 +78,12 @@ class UserService {
       if (!docSnapshot.exists) {
         // New user - set createdAt
         userData['createdAt'] = FieldValue.serverTimestamp();
-        userData['amityVerified'] = false;
         userData['lastActiveAt'] = FieldValue.serverTimestamp();
+        // If gender wasn't provided, set defaults for new users
+        if (gender == null) {
+          userData['amityVerified'] = true; // Always set to true for Phase-1 testing
+          userData['campus'] = 'Amity'; // Always set to "Amity" as default
+        }
       } else {
         // Existing user - update lastActiveAt
         userData['lastActiveAt'] = FieldValue.serverTimestamp();
@@ -268,11 +293,17 @@ class UserService {
       final docSnapshot = await userDoc.get();
       final existingData = docSnapshot.data();
       
+      // Normalize gender and calculate interestedIn
+      final normalizedGender = gender.toLowerCase().trim();
+      final interestedIn = _calculateInterestedIn(normalizedGender);
+      
       final userData = <String, dynamic>{
         'uid': uid,
         'name': name,
         'email': email,
-        'gender': gender.toLowerCase(),
+        'gender': normalizedGender,
+        'interestedIn': interestedIn,
+        'campus': 'Amity', // Always set to "Amity" as default
         'photos': photos,
         'photoUrls': photos, // Also store in photoUrls for compatibility
         'profilePhotoUrl': photos.isNotEmpty ? photos.first : '',
@@ -282,6 +313,7 @@ class UserService {
         'age': age,
         'about': about,
         'interests': interests,
+        'amityVerified': true, // Always set to true for Phase-1 testing
         'updatedAt': FieldValue.serverTimestamp(),
       };
 
@@ -293,7 +325,6 @@ class UserService {
       // Only set createdAt if document doesn't exist
       if (!docSnapshot.exists) {
         userData['createdAt'] = FieldValue.serverTimestamp();
-        userData['amityVerified'] = false;
         userData['lastActiveAt'] = FieldValue.serverTimestamp();
       } else {
         userData['lastActiveAt'] = FieldValue.serverTimestamp();
@@ -302,6 +333,27 @@ class UserService {
       await userDoc.set(userData, SetOptions(merge: true));
     } catch (e) {
       throw Exception('Failed to save profile setup: ${e.toString()}');
+    }
+  }
+
+  /// Save soulmate compatibility answers to Firestore
+  /// Stores answers in users/{uid}/soulmateData
+  Future<void> saveSoulmateAnswers(
+    String uid,
+    Map<String, int> answers,
+  ) async {
+    try {
+      final userDoc = _usersCollection.doc(uid);
+      
+      await userDoc.set({
+        'soulmateData': {
+          'completed': true,
+          'answers': answers,
+        },
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      throw Exception('Failed to save soulmate answers: ${e.toString()}');
     }
   }
 }

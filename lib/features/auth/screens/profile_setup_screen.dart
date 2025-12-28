@@ -311,10 +311,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       );
 
       if (mounted) {
+        // Navigate to soulmate questions after profile setup
         Navigator.pushReplacementNamed(
           context,
-          AppRoutes.home,
-          arguments: _userGender ?? 'female',
+          AppRoutes.soulmateQuestions,
         );
       }
     } catch (e) {

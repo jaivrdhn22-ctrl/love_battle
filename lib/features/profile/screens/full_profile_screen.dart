@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/state/social_state.dart';
-import '../../../core/constants/app_ui.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../shared/services/like_service.dart';
 import '../../../shared/services/match_service.dart';
@@ -10,6 +9,8 @@ import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/match_popup.dart';
 import '../../chats/screens/chat_detail_screen.dart';
 import '../models/profile_model.dart';
+import '../../soulmate/services/soulmate_service.dart';
+import '../../matches/widgets/soulmate_popup.dart';
 
 class FullProfileArgs {
   const FullProfileArgs({required this.profile});
@@ -133,6 +134,43 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                                 color: Colors.white.withValues(alpha: 235),
                                 fontWeight: FontWeight.w600,
                               ),
+                            ),
+                            const SizedBox(height: 8),
+                            FutureBuilder<int>(
+                              future: SoulmateService.getCompatibility(
+                                _authService.currentUser?.uid ?? '',
+                                profile.id,
+                              ),
+                              builder: (context, snapshot) {
+                                if (snapshot.connectionState == ConnectionState.waiting) {
+                                  return const SizedBox.shrink();
+                                }
+                                final compatibility = snapshot.data;
+                                if (compatibility == null) {
+                                  return const SizedBox.shrink();
+                                }
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 20),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(alpha: 30),
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Match Compatibility: $compatibility%',
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                             const SizedBox(height: 10),
                             _DotsIndicator(
@@ -289,32 +327,67 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
 
                                 if (mounted) {
                                   if (isNowMatch) {
-                                    // Show match popup
+                                    // Show match popup (soulmate or normal based on compatibility)
                                     final currentUserData = await _userService.getCurrentUserData();
                                     final currentUserPhoto = currentUserData?['photoUrl']?.toString() ?? '';
                                     final matchedUserPhoto = profile.primaryPhotoUrl;
                                     
                                     Navigator.of(context).pop(); // Close profile screen first
                                     
+                                    // Check compatibility to determine which popup to show
+                                    int? compatibility;
+                                    try {
+                                      compatibility = await SoulmateService.getCompatibility(
+                                        currentUid,
+                                        profile.id,
+                                      );
+                                    } catch (e) {
+                                      // Fail-safe: if compatibility check fails, fallback to normal popup
+                                      compatibility = null;
+                                    }
+                                    
+                                    // Show soulmate popup if compatibility >= 90%, else normal popup
+                                    final isSoulmate = compatibility != null && compatibility >= 90;
+                                    
                                     await showDialog(
                                       context: context,
                                       barrierDismissible: false,
-                                      builder: (dialogContext) => MatchPopup(
-                                        currentUserPhoto: currentUserPhoto,
-                                        matchedUserPhoto: matchedUserPhoto,
-                                        matchedUserName: profile.name,
-                                        onStartChat: () {
-                                          Navigator.of(dialogContext).pop(); // Close popup
-                                          Navigator.pushNamed(
-                                            context,
-                                            AppRoutes.chatDetail,
-                                            arguments: ChatDetailArgs(profile: profile),
-                                          );
-                                        },
-                                        onContinueBrowsing: () {
-                                          Navigator.of(dialogContext).pop(); // Close popup
-                                        },
-                                      ),
+                                      builder: (dialogContext) => isSoulmate
+                                          ? SoulmatePopup(
+                                              currentUserPhoto: currentUserPhoto,
+                                              matchedUserPhoto: matchedUserPhoto,
+                                              matchedUserName: profile.name,
+                                              compatibility: compatibility!,
+                                              onStartChat: () {
+                                                Navigator.of(dialogContext).pop(); // Close popup
+                                                Navigator.pushNamed(
+                                                  context,
+                                                  AppRoutes.chatDetail,
+                                                  arguments: ChatDetailArgs(profile: profile),
+                                                );
+                                              },
+                                              onContinueBrowsing: () {
+                                                Navigator.of(dialogContext).pop(); // Close popup
+                                              },
+                                            )
+                                          : MatchPopup(
+                                              currentUserPhoto: currentUserPhoto,
+                                              matchedUserPhoto: matchedUserPhoto,
+                                              matchedUserName: profile.name,
+                                              currentUserUid: currentUid,
+                                              matchedUserUid: profile.id,
+                                              onStartChat: () {
+                                                Navigator.of(dialogContext).pop(); // Close popup
+                                                Navigator.pushNamed(
+                                                  context,
+                                                  AppRoutes.chatDetail,
+                                                  arguments: ChatDetailArgs(profile: profile),
+                                                );
+                                              },
+                                              onContinueBrowsing: () {
+                                                Navigator.of(dialogContext).pop(); // Close popup
+                                              },
+                                            ),
                                     );
                                   } else {
                                     ScaffoldMessenger.of(context)

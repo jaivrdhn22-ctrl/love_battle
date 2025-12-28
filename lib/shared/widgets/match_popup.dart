@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../features/profile/models/profile_model.dart';
-import '../../core/constants/app_routes.dart';
-import '../../features/chats/screens/chat_detail_screen.dart';
+import '../../features/soulmate/services/soulmate_service.dart';
 
 class MatchPopup extends StatelessWidget {
   const MatchPopup({
@@ -9,6 +7,8 @@ class MatchPopup extends StatelessWidget {
     required this.currentUserPhoto,
     required this.matchedUserPhoto,
     required this.matchedUserName,
+    required this.currentUserUid,
+    required this.matchedUserUid,
     required this.onStartChat,
     required this.onContinueBrowsing,
   });
@@ -16,6 +16,8 @@ class MatchPopup extends StatelessWidget {
   final String currentUserPhoto;
   final String matchedUserPhoto;
   final String matchedUserName;
+  final String currentUserUid;
+  final String matchedUserUid;
   final VoidCallback onStartChat;
   final VoidCallback onContinueBrowsing;
 
@@ -66,6 +68,51 @@ class MatchPopup extends StatelessWidget {
                   size: 80,
                 ),
               ],
+            ),
+            const SizedBox(height: 24),
+            
+            // Compatibility percentage
+            FutureBuilder<int>(
+              future: SoulmateService.getCompatibility(currentUserUid, matchedUserUid),
+              builder: (context, snapshot) {
+                // Show loading or fallback
+                final compatibility = snapshot.data ?? 72;
+                
+                return Column(
+                  children: [
+                    Text(
+                      'Compatibility: $compatibility%',
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w900,
+                        color: theme.colorScheme.primary,
+                        letterSpacing: -0.5,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    if (compatibility >= 90) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.local_fire_department_rounded,
+                            color: Colors.orange.shade600,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'This feels special',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: Colors.orange.shade700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 24),
             

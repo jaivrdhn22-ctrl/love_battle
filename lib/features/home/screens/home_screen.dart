@@ -16,6 +16,8 @@ import '../../../shared/widgets/match_popup.dart';
 import '../../profile/models/profile_model.dart';
 import '../../profile/screens/full_profile_screen.dart';
 import '../../chats/screens/chat_detail_screen.dart';
+import '../../soulmate/services/soulmate_service.dart';
+import '../../matches/widgets/soulmate_popup.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.gender});
@@ -672,30 +674,65 @@ class _MaleHomeSectionState extends State<_MaleHomeSection> {
         
         if (mounted) {
           if (matched) {
-            // Show match popup
+            // Show match popup (soulmate or normal based on compatibility)
             final currentUserData = await _userService.getCurrentUserData();
             final currentUserPhoto = currentUserData?['photoUrl']?.toString() ?? '';
             final matchedUserPhoto = profile.primaryPhotoUrl;
             
+            // Check compatibility to determine which popup to show
+            int? compatibility;
+            try {
+              compatibility = await SoulmateService.getCompatibility(
+                currentUid,
+                profile.id,
+              );
+            } catch (e) {
+              // Fail-safe: if compatibility check fails, fallback to normal popup
+              compatibility = null;
+            }
+            
+            // Show soulmate popup if compatibility >= 90%, else normal popup
+            final isSoulmate = compatibility != null && compatibility >= 90;
+            
             await showDialog(
               context: context,
               barrierDismissible: false,
-              builder: (context) => MatchPopup(
-                currentUserPhoto: currentUserPhoto,
-                matchedUserPhoto: matchedUserPhoto,
-                matchedUserName: profile.name,
-                onStartChat: () {
-                  Navigator.of(context).pop(); // Close popup
-                  Navigator.pushNamed(
-                    context,
-                    AppRoutes.chatDetail,
-                    arguments: ChatDetailArgs(profile: profile),
-                  );
-                },
-                onContinueBrowsing: () {
-                  Navigator.of(context).pop(); // Close popup
-                },
-              ),
+              builder: (context) => isSoulmate
+                  ? SoulmatePopup(
+                      currentUserPhoto: currentUserPhoto,
+                      matchedUserPhoto: matchedUserPhoto,
+                      matchedUserName: profile.name,
+                      compatibility: compatibility!,
+                      onStartChat: () {
+                        Navigator.of(context).pop(); // Close popup
+                        Navigator.pushNamed(
+                          context,
+                          AppRoutes.chatDetail,
+                          arguments: ChatDetailArgs(profile: profile),
+                        );
+                      },
+                      onContinueBrowsing: () {
+                        Navigator.of(context).pop(); // Close popup
+                      },
+                    )
+                  : MatchPopup(
+                      currentUserPhoto: currentUserPhoto,
+                      matchedUserPhoto: matchedUserPhoto,
+                      matchedUserName: profile.name,
+                      currentUserUid: currentUid,
+                      matchedUserUid: profile.id,
+                      onStartChat: () {
+                        Navigator.of(context).pop(); // Close popup
+                        Navigator.pushNamed(
+                          context,
+                          AppRoutes.chatDetail,
+                          arguments: ChatDetailArgs(profile: profile),
+                        );
+                      },
+                      onContinueBrowsing: () {
+                        Navigator.of(context).pop(); // Close popup
+                      },
+                    ),
             );
           } else {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -816,6 +853,7 @@ class _MaleHomeSectionState extends State<_MaleHomeSection> {
                       child: _SwipeCard(
                         profile: activeProfile,
                         onProfileTap: () => widget.onProfileTap(activeProfile),
+                        currentUserUid: _authService.currentUser?.uid ?? '',
                       ),
                     ),
                   ),
@@ -839,10 +877,12 @@ class _SwipeCard extends StatelessWidget {
   const _SwipeCard({
     required this.profile,
     required this.onProfileTap,
+    required this.currentUserUid,
   });
 
   final AmityProfile profile;
   final VoidCallback onProfileTap;
+  final String currentUserUid;
 
   @override
   Widget build(BuildContext context) {
@@ -936,6 +976,45 @@ class _SwipeCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
+                    FutureBuilder<int>(
+                      future: SoulmateService.getCompatibility(
+                        currentUserUid,
+                        profile.id,
+                      ),
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState == ConnectionState.waiting) {
+                          return const SizedBox.shrink();
+                        }
+                        final compatibility = snapshot.data;
+                        if (compatibility == null) {
+                          return const SizedBox.shrink();
+                        }
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 20),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 30),
+                                width: 1,
+                              ),
+                            ),
+                            child: Text(
+                              'Match Compatibility: $compatibility%',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                     Text(
                       profile.bio,
                       maxLines: 2,

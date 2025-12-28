@@ -10,6 +10,7 @@ import '../../features/chats/screens/chat_detail_screen.dart';
 import '../../features/profile/models/profile_model.dart';
 import '../../features/profile/screens/full_profile_screen.dart';
 import '../../features/profile/screens/my_profile_screen.dart';
+import '../../features/soulmate/screens/soulmate_questions_screen.dart';
 import '../../screens/welcome_screen.dart';
 
 class AppRoutes {
@@ -25,6 +26,7 @@ class AppRoutes {
   static const String myProfile = '/my-profile';
   static const String profile = '/profile';
   static const String chatDetail = '/chat-detail';
+  static const String soulmateQuestions = '/soulmate-questions';
 
   /// Centralized route generator for the app.
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
@@ -152,6 +154,19 @@ class AppRoutes {
         final resolvedArgs = ChatDetailArgs(profile: profile);
         return MaterialPageRoute(
           builder: (_) => ChatDetailScreen(args: resolvedArgs),
+          settings: settings,
+        );
+      case soulmateQuestions:
+        return PageRouteBuilder(
+          pageBuilder: (context, animation, secondaryAnimation) => const SoulmateQuestionsScreen(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            const begin = Offset(1.0, 0.0);
+            const end = Offset.zero;
+            const curve = Curves.easeInOut;
+            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+            var offsetAnimation = animation.drive(tween);
+            return SlideTransition(position: offsetAnimation, child: child);
+          },
           settings: settings,
         );
       default:
