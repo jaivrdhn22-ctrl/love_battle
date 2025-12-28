@@ -135,43 +135,6 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            FutureBuilder<int>(
-                              future: SoulmateService.getCompatibility(
-                                _authService.currentUser?.uid ?? '',
-                                profile.id,
-                              ),
-                              builder: (context, snapshot) {
-                                if (snapshot.connectionState == ConnectionState.waiting) {
-                                  return const SizedBox.shrink();
-                                }
-                                final compatibility = snapshot.data;
-                                if (compatibility == null) {
-                                  return const SizedBox.shrink();
-                                }
-                                return Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 20),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: Colors.white.withValues(alpha: 30),
-                                      width: 1,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    'Match Compatibility: $compatibility%',
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
                             const SizedBox(height: 10),
                             _DotsIndicator(
                               count: profile.photos.length,

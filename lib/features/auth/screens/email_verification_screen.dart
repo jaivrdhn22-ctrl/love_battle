@@ -3,6 +3,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
 import '../../../core/constants/app_ui.dart';
+import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/app_button.dart';
 
 class EmailVerificationScreen extends StatefulWidget {
@@ -14,6 +15,7 @@ class EmailVerificationScreen extends StatefulWidget {
 
 class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
   final TextEditingController _emailController = TextEditingController();
+  final UserService _userService = UserService();
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -47,9 +49,38 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
     // SUCCESS 🎉
     setState(() {
       _errorMessage = null;
+      _isLoading = true;
     });
 
-    Navigator.pushNamed(context, AppRoutes.genderSelection);
+    try {
+      // Check if user has completed onboarding
+      final hasCompleted = await _userService.hasCompletedOnboarding();
+      
+      if (mounted) {
+        if (hasCompleted) {
+          // Returning user: skip onboarding and go directly to home
+          final userData = await _userService.getCurrentUserData();
+          final gender = userData?['gender']?.toString() ?? 'female';
+          
+          Navigator.pushReplacementNamed(
+            context,
+            AppRoutes.home,
+            arguments: gender,
+          );
+        } else {
+          // New user: go through onboarding flow
+          Navigator.pushNamed(context, AppRoutes.genderSelection);
+        }
+      }
+    } catch (e) {
+      // Fail-safe: if check fails, default to onboarding
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+        Navigator.pushNamed(context, AppRoutes.genderSelection);
+      }
+    }
   }
 
   @override

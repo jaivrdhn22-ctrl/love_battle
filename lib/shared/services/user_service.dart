@@ -356,5 +356,35 @@ class UserService {
       throw Exception('Failed to save soulmate answers: ${e.toString()}');
     }
   }
+
+  /// Check if user has completed onboarding
+  /// Returns true if:
+  /// - User document exists in Firestore
+  /// - Has basic profile fields (name, gender)
+  /// - soulmateData.completed == true
+  /// Returns false otherwise (fail-safe: defaults to onboarding)
+  Future<bool> hasCompletedOnboarding() async {
+    try {
+      final userData = await getCurrentUserData();
+      if (userData == null) return false;
+
+      // Check if basic profile fields exist
+      final hasName = userData['name'] != null && 
+                     userData['name'].toString().trim().isNotEmpty;
+      final hasGender = userData['gender'] != null && 
+                       userData['gender'].toString().trim().isNotEmpty;
+
+      // Check if soulmate data is completed
+      final soulmateData = userData['soulmateData'];
+      final soulmateCompleted = soulmateData is Map && 
+                               soulmateData['completed'] == true;
+
+      // All checks must pass
+      return hasName && hasGender && soulmateCompleted;
+    } catch (e) {
+      // Fail-safe: if any check fails, default to onboarding
+      return false;
+    }
+  }
 }
 

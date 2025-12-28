@@ -1,7 +1,32 @@
+import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../features/profile/models/profile_model.dart';
+import '../../features/soulmate/services/soulmate_service.dart';
 import 'auth_service.dart';
 import 'user_service.dart';
+
+/// Helper class to hold profile with metadata for sorting
+class _ProfileWithMetadata {
+  final AmityProfile profile;
+  final DocumentSnapshot<Map<String, dynamic>> document;
+  final int compatibility;
+  final DateTime? lastActiveAt;
+  final String campus;
+  final bool isLiked;
+  final bool isPassed;
+  final double randomFactor;
+
+  _ProfileWithMetadata({
+    required this.profile,
+    required this.document,
+    required this.compatibility,
+    this.lastActiveAt,
+    required this.campus,
+    required this.isLiked,
+    required this.isPassed,
+    required this.randomFactor,
+  });
+}
 
 /// Service for fetching recommended profiles based on Phase-1 logic
 class RecommendationService {
@@ -12,38 +37,218 @@ class RecommendationService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final AuthService _authService = AuthService();
   final UserService _userService = UserService();
+  final Random _random = Random();
+
+  /// Smart match algorithm: Sort profiles by compatibility and priority factors
+  /// This runs silently in the background - users never see compatibility scores
+  Future<List<AmityProfile>> _sortProfilesBySmartMatch(
+    List<DocumentSnapshot<Map<String, dynamic>>> documents,
+  ) async {
+    try {
+      final currentUid = _authService.currentUser?.uid;
+      if (currentUid == null || documents.isEmpty) {
+        return documents
+            .map((doc) => _userService.documentToProfile(doc))
+            .whereType<AmityProfile>()
+            .toList();
+      }
+
+      // Get current user data for campus comparison
+      final currentUserData = await _userService.getCurrentUserData();
+      final currentCampus = currentUserData?['campus']?.toString() ?? '';
+
+      // Get liked user IDs (fetch once for efficiency)
+      final likedUserIds = <String>{};
+      try {
+        final likedSnapshot = await _firestore
+            .collection('likes')
+            .where('fromUid', isEqualTo: currentUid)
+            .get();
+        for (var doc in likedSnapshot.docs) {
+          final toUid = doc.data()['toUid']?.toString();
+          if (toUid != null) {
+            likedUserIds.add(toUid);
+          }
+        }
+      } catch (e) {
+        // Fail-safe: continue without liked filter if query fails
+      }
+
+      // Get passed user IDs (if stored in Firestore - for now we'll skip this)
+      // In Phase-1, passes might not be stored, so we'll just use liked filter
+
+      // Calculate compatibility for all profiles in parallel
+      final profilesWithMetadata = <_ProfileWithMetadata>[];
+      final compatibilityFutures = <Future<_ProfileWithMetadata>>[];
+
+      for (var doc in documents) {
+        if (doc.id == currentUid) continue;
+
+        final profile = _userService.documentToProfile(doc);
+        if (profile == null) continue;
+
+        final data = doc.data();
+        if (data == null) continue;
+        
+        final profileCampus = data['campus']?.toString() ?? '';
+        
+        // Extract lastActiveAt timestamp
+        DateTime? lastActiveAt;
+        final lastActiveTimestamp = data['lastActiveAt'];
+        if (lastActiveTimestamp is Timestamp) {
+          lastActiveAt = lastActiveTimestamp.toDate();
+        }
+
+        final isLiked = likedUserIds.contains(doc.id);
+        final isPassed = false; // Phase-1: passes not stored in Firestore
+        final randomFactor = _random.nextDouble(); // 0.0 to 1.0 for slight randomness
+
+        // Calculate compatibility asynchronously
+        final future = SoulmateService.getCompatibility(currentUid, doc.id)
+            .then((compatibility) {
+          return _ProfileWithMetadata(
+            profile: profile,
+            document: doc,
+            compatibility: compatibility,
+            lastActiveAt: lastActiveAt,
+            campus: profileCampus,
+            isLiked: isLiked,
+            isPassed: isPassed,
+            randomFactor: randomFactor,
+          );
+        }).catchError((e) {
+          // Fail-safe: use default compatibility if calculation fails
+          return _ProfileWithMetadata(
+            profile: profile,
+            document: doc,
+            compatibility: 72, // Default medium compatibility
+            lastActiveAt: lastActiveAt,
+            campus: profileCampus,
+            isLiked: isLiked,
+            isPassed: isPassed,
+            randomFactor: randomFactor,
+          );
+        });
+
+        compatibilityFutures.add(future);
+      }
+
+      // Wait for all compatibility calculations to complete
+      final results = await Future.wait(compatibilityFutures);
+      profilesWithMetadata.addAll(results);
+
+      // Sort by priority factors
+      final now = DateTime.now();
+      profilesWithMetadata.sort((a, b) {
+        // 1. Higher compatibility first (primary sort)
+        if (a.compatibility != b.compatibility) {
+          return b.compatibility.compareTo(a.compatibility);
+        }
+
+        // 2. Recently active users first (within 48 hours)
+        final aIsRecent = a.lastActiveAt != null &&
+            now.difference(a.lastActiveAt!).inHours < 48;
+        final bIsRecent = b.lastActiveAt != null &&
+            now.difference(b.lastActiveAt!).inHours < 48;
+        
+        if (aIsRecent != bIsRecent) {
+          return aIsRecent ? -1 : 1;
+        }
+
+        // If both are recent, prefer more recent
+        if (aIsRecent && bIsRecent && a.lastActiveAt != null && b.lastActiveAt != null) {
+          return b.lastActiveAt!.compareTo(a.lastActiveAt!);
+        }
+
+        // 3. Same campus first (if current user has campus)
+        if (currentCampus.isNotEmpty) {
+          final aSameCampus = a.campus == currentCampus;
+          final bSameCampus = b.campus == currentCampus;
+          if (aSameCampus != bSameCampus) {
+            return aSameCampus ? -1 : 1;
+          }
+        }
+
+        // 4. Users not already liked/passed first
+        if (a.isLiked != b.isLiked) {
+          return a.isLiked ? 1 : -1;
+        }
+        if (a.isPassed != b.isPassed) {
+          return a.isPassed ? 1 : -1;
+        }
+
+        // 5. Slight randomness to avoid predictability
+        return a.randomFactor.compareTo(b.randomFactor);
+      });
+
+      // Return sorted profiles
+      return profilesWithMetadata.map((p) => p.profile).toList();
+    } catch (e) {
+      // Fail-safe: return original order if sorting fails
+      return documents
+          .map((doc) => _userService.documentToProfile(doc))
+          .whereType<AmityProfile>()
+          .toList();
+    }
+  }
 
   /// Get recommended profiles for female users
   /// Returns verified male profiles (limit 6 for "Recommended for You")
+  /// Uses smart match algorithm to prioritize high compatibility users
   Future<List<AmityProfile>> getRecommendedForFemale({int limit = 6}) async {
     try {
       final currentUid = _authService.currentUser?.uid;
       if (currentUid == null) return [];
 
-      // Fetch verified male profiles
+      // Fetch verified male profiles (fetch more to allow smart sorting)
+      // We'll fetch 2x the limit to have better pool for sorting
       final querySnapshot = await _firestore
           .collection('users')
           .where('gender', isEqualTo: 'male')
           .where('amityVerified', isEqualTo: true)
-          .limit(limit)
+          .limit(limit * 2)
           .get();
 
-      final profiles = <AmityProfile>[];
-      for (var doc in querySnapshot.docs) {
-        if (doc.id == currentUid) continue; // Skip self
-        final profile = _userService.documentToProfile(doc);
-        if (profile != null) {
-          profiles.add(profile);
-        }
-      }
+      // Filter out self and convert to profiles
+      final docs = querySnapshot.docs
+          .where((doc) => doc.id != currentUid)
+          .toList();
 
-      return profiles;
+      // Apply smart match sorting
+      final sortedProfiles = await _sortProfilesBySmartMatch(docs);
+
+      // Return top N profiles
+      return sortedProfiles.take(limit).toList();
     } catch (e) {
-      throw Exception('Failed to fetch recommendations: ${e.toString()}');
+      // Fail-safe: fallback to original behavior
+      try {
+        final currentUid = _authService.currentUser?.uid;
+        if (currentUid == null) return [];
+
+        final querySnapshot = await _firestore
+            .collection('users')
+            .where('gender', isEqualTo: 'male')
+            .where('amityVerified', isEqualTo: true)
+            .limit(limit)
+            .get();
+
+        final profiles = <AmityProfile>[];
+        for (var doc in querySnapshot.docs) {
+          if (doc.id == currentUid) continue;
+          final profile = _userService.documentToProfile(doc);
+          if (profile != null) {
+            profiles.add(profile);
+          }
+        }
+        return profiles;
+      } catch (fallbackError) {
+        throw Exception('Failed to fetch recommendations: ${e.toString()}');
+      }
     }
   }
 
   /// Get all verified male profiles for female users ("View More")
+  /// Uses smart match algorithm to prioritize high compatibility users
   Future<List<AmityProfile>> getAllVerifiedMales() async {
     try {
       final currentUid = _authService.currentUser?.uid;
@@ -55,22 +260,42 @@ class RecommendationService {
           .where('amityVerified', isEqualTo: true)
           .get();
 
-      final profiles = <AmityProfile>[];
-      for (var doc in querySnapshot.docs) {
-        if (doc.id == currentUid) continue; // Skip self
-        final profile = _userService.documentToProfile(doc);
-        if (profile != null) {
-          profiles.add(profile);
-        }
-      }
+      // Filter out self
+      final docs = querySnapshot.docs
+          .where((doc) => doc.id != currentUid)
+          .toList();
 
-      return profiles;
+      // Apply smart match sorting
+      return await _sortProfilesBySmartMatch(docs);
     } catch (e) {
-      throw Exception('Failed to fetch profiles: ${e.toString()}');
+      // Fail-safe: fallback to original behavior
+      try {
+        final currentUid = _authService.currentUser?.uid;
+        if (currentUid == null) return [];
+
+        final querySnapshot = await _firestore
+            .collection('users')
+            .where('gender', isEqualTo: 'male')
+            .where('amityVerified', isEqualTo: true)
+            .get();
+
+        final profiles = <AmityProfile>[];
+        for (var doc in querySnapshot.docs) {
+          if (doc.id == currentUid) continue;
+          final profile = _userService.documentToProfile(doc);
+          if (profile != null) {
+            profiles.add(profile);
+          }
+        }
+        return profiles;
+      } catch (fallbackError) {
+        throw Exception('Failed to fetch profiles: ${e.toString()}');
+      }
     }
   }
 
   /// Get verified female profiles for male users (swipe feed)
+  /// Uses smart match algorithm to prioritize high compatibility users
   Future<List<AmityProfile>> getVerifiedFemales() async {
     try {
       final currentUid = _authService.currentUser?.uid;
@@ -82,18 +307,37 @@ class RecommendationService {
           .where('amityVerified', isEqualTo: true)
           .get();
 
-      final profiles = <AmityProfile>[];
-      for (var doc in querySnapshot.docs) {
-        if (doc.id == currentUid) continue; // Skip self
-        final profile = _userService.documentToProfile(doc);
-        if (profile != null) {
-          profiles.add(profile);
-        }
-      }
+      // Filter out self
+      final docs = querySnapshot.docs
+          .where((doc) => doc.id != currentUid)
+          .toList();
 
-      return profiles;
+      // Apply smart match sorting
+      return await _sortProfilesBySmartMatch(docs);
     } catch (e) {
-      throw Exception('Failed to fetch profiles: ${e.toString()}');
+      // Fail-safe: fallback to original behavior
+      try {
+        final currentUid = _authService.currentUser?.uid;
+        if (currentUid == null) return [];
+
+        final querySnapshot = await _firestore
+            .collection('users')
+            .where('gender', isEqualTo: 'female')
+            .where('amityVerified', isEqualTo: true)
+            .get();
+
+        final profiles = <AmityProfile>[];
+        for (var doc in querySnapshot.docs) {
+          if (doc.id == currentUid) continue;
+          final profile = _userService.documentToProfile(doc);
+          if (profile != null) {
+            profiles.add(profile);
+          }
+        }
+        return profiles;
+      } catch (fallbackError) {
+        throw Exception('Failed to fetch profiles: ${e.toString()}');
+      }
     }
   }
 

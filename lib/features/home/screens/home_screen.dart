@@ -656,111 +656,8 @@ class _MaleHomeSectionState extends State<_MaleHomeSection> {
   Future<void> _handleAction(bool liked, AmityProfile profile) async {
     if (!mounted || _isProcessingLike) return;
 
-    if (liked) {
-      setState(() => _isProcessingLike = true);
-      try {
-        // Save like to Firestore
-        await _likeService.handleLike(profile.id);
-        
-        // Check if matched (handleLike already creates match if mutual)
-        final currentUid = _authService.currentUser?.uid ?? '';
-        final matched = await _matchService.areMatched(currentUid, profile.id);
-        
-        // Also update in-memory state for UI consistency
-        socialState.like(profile);
-        if (matched && !socialState.matchedIds.contains(profile.id)) {
-          socialState.like(profile); // Update match state
-        }
-        
-        if (mounted) {
-          if (matched) {
-            // Show match popup (soulmate or normal based on compatibility)
-            final currentUserData = await _userService.getCurrentUserData();
-            final currentUserPhoto = currentUserData?['photoUrl']?.toString() ?? '';
-            final matchedUserPhoto = profile.primaryPhotoUrl;
-            
-            // Check compatibility to determine which popup to show
-            int? compatibility;
-            try {
-              compatibility = await SoulmateService.getCompatibility(
-                currentUid,
-                profile.id,
-              );
-            } catch (e) {
-              // Fail-safe: if compatibility check fails, fallback to normal popup
-              compatibility = null;
-            }
-            
-            // Show soulmate popup if compatibility >= 90%, else normal popup
-            final isSoulmate = compatibility != null && compatibility >= 90;
-            
-            await showDialog(
-              context: context,
-              barrierDismissible: false,
-              builder: (context) => isSoulmate
-                  ? SoulmatePopup(
-                      currentUserPhoto: currentUserPhoto,
-                      matchedUserPhoto: matchedUserPhoto,
-                      matchedUserName: profile.name,
-                      compatibility: compatibility!,
-                      onStartChat: () {
-                        Navigator.of(context).pop(); // Close popup
-                        Navigator.pushNamed(
-                          context,
-                          AppRoutes.chatDetail,
-                          arguments: ChatDetailArgs(profile: profile),
-                        );
-                      },
-                      onContinueBrowsing: () {
-                        Navigator.of(context).pop(); // Close popup
-                      },
-                    )
-                  : MatchPopup(
-                      currentUserPhoto: currentUserPhoto,
-                      matchedUserPhoto: matchedUserPhoto,
-                      matchedUserName: profile.name,
-                      currentUserUid: currentUid,
-                      matchedUserUid: profile.id,
-                      onStartChat: () {
-                        Navigator.of(context).pop(); // Close popup
-                        Navigator.pushNamed(
-                          context,
-                          AppRoutes.chatDetail,
-                          arguments: ChatDetailArgs(profile: profile),
-                        );
-                      },
-                      onContinueBrowsing: () {
-                        Navigator.of(context).pop(); // Close popup
-                      },
-                    ),
-            );
-          } else {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text("Liked"),
-                duration: Duration(milliseconds: 1100),
-              ),
-            );
-          }
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error: ${e.toString()}'),
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-          );
-        }
-      } finally {
-        if (mounted) {
-          setState(() => _isProcessingLike = false);
-        }
-      }
-    } else {
-      socialState.pass(profile);
-    }
-
+    // CRITICAL: Remove card from UI IMMEDIATELY before any async operations
+    // This prevents "dismissed Dismissible widget still in tree" error
     if (_currentIndex < widget.profiles.length - 1) {
       setState(() {
         _currentIndex++;
@@ -769,6 +666,120 @@ class _MaleHomeSectionState extends State<_MaleHomeSection> {
       setState(() {
         _currentIndex = widget.profiles.length;
       });
+    }
+
+    // Now run async operations in background (after UI update)
+    if (liked) {
+      setState(() => _isProcessingLike = true);
+      
+      // Run like logic in background (non-blocking)
+      _processLikeInBackground(profile);
+    } else {
+      // Pass: update in-memory state only (no Firestore call needed)
+      socialState.pass(profile);
+    }
+  }
+
+  /// Process like action in background after card is removed from UI
+  Future<void> _processLikeInBackground(AmityProfile profile) async {
+    try {
+      // Save like to Firestore
+      await _likeService.handleLike(profile.id);
+      
+      // Check if matched (handleLike already creates match if mutual)
+      final currentUid = _authService.currentUser?.uid ?? '';
+      final matched = await _matchService.areMatched(currentUid, profile.id);
+      
+      // Also update in-memory state for UI consistency
+      socialState.like(profile);
+      if (matched && !socialState.matchedIds.contains(profile.id)) {
+        socialState.like(profile); // Update match state
+      }
+      
+      if (mounted) {
+        if (matched) {
+          // Show match popup (soulmate or normal based on compatibility)
+          final currentUserData = await _userService.getCurrentUserData();
+          final currentUserPhoto = currentUserData?['photoUrl']?.toString() ?? '';
+          final matchedUserPhoto = profile.primaryPhotoUrl;
+          
+          // Check compatibility to determine which popup to show
+          int? compatibility;
+          try {
+            compatibility = await SoulmateService.getCompatibility(
+              currentUid,
+              profile.id,
+            );
+          } catch (e) {
+            // Fail-safe: if compatibility check fails, fallback to normal popup
+            compatibility = null;
+          }
+          
+          // Show soulmate popup if compatibility >= 90%, else normal popup
+          final isSoulmate = compatibility != null && compatibility >= 90;
+          
+          await showDialog(
+            context: context,
+            barrierDismissible: false,
+            builder: (context) => isSoulmate
+                ? SoulmatePopup(
+                    currentUserPhoto: currentUserPhoto,
+                    matchedUserPhoto: matchedUserPhoto,
+                    matchedUserName: profile.name,
+                    compatibility: compatibility!,
+                    onStartChat: () {
+                      Navigator.of(context).pop(); // Close popup
+                      Navigator.pushNamed(
+                        context,
+                        AppRoutes.chatDetail,
+                        arguments: ChatDetailArgs(profile: profile),
+                      );
+                    },
+                    onContinueBrowsing: () {
+                      Navigator.of(context).pop(); // Close popup
+                    },
+                  )
+                : MatchPopup(
+                    currentUserPhoto: currentUserPhoto,
+                    matchedUserPhoto: matchedUserPhoto,
+                    matchedUserName: profile.name,
+                    currentUserUid: currentUid,
+                    matchedUserUid: profile.id,
+                    onStartChat: () {
+                      Navigator.of(context).pop(); // Close popup
+                      Navigator.pushNamed(
+                        context,
+                        AppRoutes.chatDetail,
+                        arguments: ChatDetailArgs(profile: profile),
+                      );
+                    },
+                    onContinueBrowsing: () {
+                      Navigator.of(context).pop(); // Close popup
+                    },
+                  ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text("Liked"),
+              duration: Duration(milliseconds: 1100),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: ${e.toString()}'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isProcessingLike = false);
+      }
     }
   }
 
@@ -847,13 +858,35 @@ class _MaleHomeSectionState extends State<_MaleHomeSection> {
                         iconColor: theme.colorScheme.error,
                       ),
                       onDismissed: (direction) {
-                        final liked = direction != DismissDirection.endToStart;
-                        _handleAction(liked, activeProfile);
+                        // onDismissed is called AFTER the widget is dismissed
+                        // So we can safely process the action
+                        try {
+                          final liked = direction != DismissDirection.endToStart;
+                          _handleAction(liked, activeProfile);
+                        } catch (e) {
+                          // Fail-safe: if swipe action fails, ensure UI is updated
+                          if (mounted) {
+                            if (_currentIndex < widget.profiles.length - 1) {
+                              setState(() {
+                                _currentIndex++;
+                              });
+                            } else {
+                              setState(() {
+                                _currentIndex = widget.profiles.length;
+                              });
+                            }
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Error processing swipe: ${e.toString()}'),
+                                backgroundColor: Theme.of(context).colorScheme.error,
+                              ),
+                            );
+                          }
+                        }
                       },
                       child: _SwipeCard(
                         profile: activeProfile,
                         onProfileTap: () => widget.onProfileTap(activeProfile),
-                        currentUserUid: _authService.currentUser?.uid ?? '',
                       ),
                     ),
                   ),
@@ -877,12 +910,10 @@ class _SwipeCard extends StatelessWidget {
   const _SwipeCard({
     required this.profile,
     required this.onProfileTap,
-    required this.currentUserUid,
   });
 
   final AmityProfile profile;
   final VoidCallback onProfileTap;
-  final String currentUserUid;
 
   @override
   Widget build(BuildContext context) {
@@ -976,45 +1007,6 @@ class _SwipeCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    FutureBuilder<int>(
-                      future: SoulmateService.getCompatibility(
-                        currentUserUid,
-                        profile.id,
-                      ),
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState == ConnectionState.waiting) {
-                          return const SizedBox.shrink();
-                        }
-                        final compatibility = snapshot.data;
-                        if (compatibility == null) {
-                          return const SizedBox.shrink();
-                        }
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 20),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 30),
-                                width: 1,
-                              ),
-                            ),
-                            child: Text(
-                              'Match Compatibility: $compatibility%',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
                     Text(
                       profile.bio,
                       maxLines: 2,
