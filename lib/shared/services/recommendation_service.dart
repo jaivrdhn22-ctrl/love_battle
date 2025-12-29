@@ -57,12 +57,13 @@ class RecommendationService {
       final currentUserData = await _userService.getCurrentUserData();
       final currentCampus = currentUserData?['campus']?.toString() ?? '';
 
-      // Get liked user IDs (fetch once for efficiency)
+      // Phase-2: Get liked user IDs (fetch once for efficiency, with limit for performance)
       final likedUserIds = <String>{};
       try {
         final likedSnapshot = await _firestore
             .collection('likes')
             .where('fromUid', isEqualTo: currentUid)
+            .limit(500) // Phase-2: Limit to prevent excessive reads
             .get();
         for (var doc in likedSnapshot.docs) {
           final toUid = doc.data()['toUid']?.toString();
@@ -181,7 +182,49 @@ class RecommendationService {
         return a.randomFactor.compareTo(b.randomFactor);
       });
 
-      // Return sorted profiles
+      // Natural soulmate boost: Move 90%+ compatibility profiles to positions 5-8
+      // This provides subtle visibility without being obvious
+      try {
+        final sortedList = profilesWithMetadata.toList();
+        final soulmates = <_ProfileWithMetadata>[];
+        final nonSoulmates = <_ProfileWithMetadata>[];
+        
+        // Separate soulmates (>=90%) from others
+        for (var profile in sortedList) {
+          if (profile.compatibility >= 90 && !profile.isLiked && !profile.isPassed) {
+            soulmates.add(profile);
+          } else {
+            nonSoulmates.add(profile);
+          }
+        }
+        
+        // If soulmates exist, naturally boost them to positions 5-8
+        if (soulmates.isNotEmpty && nonSoulmates.length >= 4) {
+          // Keep first 4 positions as-is (non-soulmates)
+          final result = <_ProfileWithMetadata>[];
+          result.addAll(nonSoulmates.take(4));
+          
+          // Insert soulmates at positions 5-8 (natural boost)
+          final soulmateCount = soulmates.length.clamp(0, 4); // Max 4 soulmates in boost zone
+          result.addAll(soulmates.take(soulmateCount));
+          
+          // Add remaining non-soulmates
+          result.addAll(nonSoulmates.skip(4));
+          
+          // Add remaining soulmates (if any) after position 8
+          if (soulmates.length > 4) {
+            result.addAll(soulmates.skip(4));
+          }
+          
+          // Return boosted list
+          return result.map((p) => p.profile).toList();
+        }
+      } catch (e) {
+        // Fail-safe: if boost logic fails, return normal sorted list
+        // This ensures we never break the recommendation system
+      }
+
+      // Return sorted profiles (normal order if boost didn't apply)
       return profilesWithMetadata.map((p) => p.profile).toList();
     } catch (e) {
       // Fail-safe: return original order if sorting fails
@@ -249,15 +292,18 @@ class RecommendationService {
 
   /// Get all verified male profiles for female users ("View More")
   /// Uses smart match algorithm to prioritize high compatibility users
+  /// Phase-2: Enhanced with pagination limit for performance (max 200 profiles)
   Future<List<AmityProfile>> getAllVerifiedMales() async {
     try {
       final currentUid = _authService.currentUser?.uid;
       if (currentUid == null) return [];
 
+      // Phase-2: Limit to 200 profiles for performance (handles 500-5000 users efficiently)
       final querySnapshot = await _firestore
           .collection('users')
           .where('gender', isEqualTo: 'male')
           .where('amityVerified', isEqualTo: true)
+          .limit(200)
           .get();
 
       // Filter out self

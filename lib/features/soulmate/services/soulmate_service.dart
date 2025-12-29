@@ -185,5 +185,106 @@ class SoulmateService {
     // Round to nearest integer
     return percentage.round();
   }
+
+  /// Check if soulmate popup has already been shown for this pair
+  /// 
+  /// Parameters:
+  /// - [userA]: UID of first user
+  /// - [userB]: UID of second user
+  /// 
+  /// Returns:
+  /// - true if popup was already shown, false otherwise
+  /// - Returns false on any error (fail-safe: allow showing)
+  static Future<bool> hasSoulmatePopupBeenShown(String userA, String userB) async {
+    return _instance._hasSoulmatePopupBeenShownInternal(userA, userB);
+  }
+
+  /// Internal implementation of soulmate popup history check
+  Future<bool> _hasSoulmatePopupBeenShownInternal(String userA, String userB) async {
+    try {
+      // Create sorted pair ID (same format as match ID)
+      final sortedUids = [userA, userB]..sort();
+      final pairId = '${sortedUids[0]}_${sortedUids[1]}';
+
+      // Check current user's soulmate history
+      final currentUid = userA; // Assuming userA is current user
+      final userDoc = _usersCollection.doc(currentUid);
+      final userData = await userDoc.get();
+
+      if (!userData.exists) {
+        return false; // No history, allow showing
+      }
+
+      final data = userData.data();
+      final soulmateHistory = data?['soulmateHistory'];
+      
+      if (soulmateHistory == null) {
+        return false; // No history, allow showing
+      }
+
+      // Handle both List and Map formats
+      if (soulmateHistory is List) {
+        return soulmateHistory.contains(pairId);
+      } else if (soulmateHistory is Map) {
+        return soulmateHistory.containsKey(pairId);
+      }
+
+      return false; // Invalid format, allow showing
+    } catch (e) {
+      // Fail-safe: on error, allow showing (don't block user experience)
+      return false;
+    }
+  }
+
+  /// Mark soulmate popup as shown for this pair
+  /// 
+  /// Parameters:
+  /// - [userA]: UID of first user (current user)
+  /// - [userB]: UID of second user (matched user)
+  /// 
+  /// This persists the history to prevent showing popup again for same pair
+  static Future<void> markSoulmatePopupAsShown(String userA, String userB) async {
+    await _instance._markSoulmatePopupAsShownInternal(userA, userB);
+  }
+
+  /// Internal implementation of marking soulmate popup as shown
+  Future<void> _markSoulmatePopupAsShownInternal(String userA, String userB) async {
+    try {
+      // Create sorted pair ID (same format as match ID)
+      final sortedUids = [userA, userB]..sort();
+      final pairId = '${sortedUids[0]}_${sortedUids[1]}';
+
+      // Update current user's soulmate history
+      final currentUid = userA; // Assuming userA is current user
+      final userDoc = _usersCollection.doc(currentUid);
+      
+      // Get existing history
+      final userData = await userDoc.get();
+      final existingData = userData.data();
+      final existingHistory = existingData?['soulmateHistory'];
+
+      // Build new history list
+      final List<String> historyList;
+      if (existingHistory is List) {
+        historyList = existingHistory.map((e) => e.toString()).toList();
+      } else {
+        historyList = [];
+      }
+
+      // Add new pair ID if not already present
+      if (!historyList.contains(pairId)) {
+        historyList.add(pairId);
+      }
+
+      // Update Firestore with new history
+      await userDoc.set({
+        'soulmateHistory': historyList,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      // Fail-safe: silently ignore errors to prevent crashes
+      // History will reset, but that's acceptable
+    }
+  }
 }
 

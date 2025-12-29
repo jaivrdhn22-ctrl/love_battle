@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -17,6 +18,8 @@ import '../../profile/models/profile_model.dart';
 import '../../profile/screens/full_profile_screen.dart';
 import '../../chats/screens/chat_detail_screen.dart';
 import '../../soulmate/services/soulmate_service.dart';
+import '../../soulmate/services/soulmate_curiosity_service.dart';
+import '../../soulmate/widgets/curiosity_banner.dart';
 import '../../matches/widgets/soulmate_popup.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -30,10 +33,14 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final RecommendationService _recommendationService = RecommendationService();
+  final SoulmateCuriosityService _curiosityService = SoulmateCuriosityService();
+  final AuthService _authService = AuthService();
   List<AmityProfile> _profiles = [];
   List<AmityProfile> _recommendedProfiles = [];
   bool _isLoading = true;
   String? _errorMessage;
+  bool _showCuriosityBanner = false;
+  Timer? _curiosityCheckTimer;
 
   bool get _isFemale => widget.gender.toLowerCase() == 'female';
 
@@ -46,7 +53,58 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    // Initialize curiosity session
+    _curiosityService.startSession();
     _loadProfiles();
+    _checkCuriosityBanner();
+    
+    // Check banner periodically (every minute) to catch session time threshold
+    _curiosityCheckTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      _checkCuriosityBanner();
+    });
+  }
+
+  @override
+  void dispose() {
+    _curiosityCheckTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Check if curiosity banner should be shown
+  Future<void> _checkCuriosityBanner() async {
+    try {
+      final currentUid = _authService.currentUser?.uid;
+      if (currentUid == null) return;
+
+      final shouldShow = await _curiosityService.shouldShowCuriosityBanner(currentUid);
+      if (mounted) {
+        setState(() {
+          _showCuriosityBanner = shouldShow;
+        });
+        
+        // Mark banner as shown when displayed to start 24-hour cooldown
+        if (shouldShow) {
+          _curiosityService.markBannerAsShown(currentUid);
+        }
+      }
+    } catch (e) {
+      // Fail-safe: don't show banner on error
+      if (mounted) {
+        setState(() {
+          _showCuriosityBanner = false;
+        });
+      }
+    }
+  }
+
+  /// Handle banner dismiss
+  Future<void> _handleBannerDismiss() async {
+    await _curiosityService.dismissBanner();
+    if (mounted) {
+      setState(() {
+        _showCuriosityBanner = false;
+      });
+    }
   }
 
   Future<void> _loadProfiles() async {
@@ -267,6 +325,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
+                    // Curiosity banner (only shows when conditions are met)
+                    if (_showCuriosityBanner)
+                      CuriosityBanner(
+                        onDismiss: _handleBannerDismiss,
+                      ),
                     if (_isLoading)
                       const Center(
                         child: Padding(
@@ -305,6 +368,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       _MaleHomeSection(
                         profiles: _profiles,
                         onProfileTap: (profile) => _openProfile(context, profile),
+                        onSwipe: () {
+                          // Track swipe and recheck banner
+                          _curiosityService.recordSwipe();
+                          _checkCuriosityBanner();
+                        },
                       ),
                   ],
                 ),
@@ -636,10 +704,12 @@ class _MaleHomeSection extends StatefulWidget {
   const _MaleHomeSection({
     required this.profiles,
     required this.onProfileTap,
+    required this.onSwipe,
   });
 
   final List<AmityProfile> profiles;
   final ValueChanged<AmityProfile> onProfileTap;
+  final VoidCallback onSwipe;
 
   @override
   State<_MaleHomeSection> createState() => _MaleHomeSectionState();
@@ -652,9 +722,19 @@ class _MaleHomeSectionState extends State<_MaleHomeSection> {
   final UserService _userService = UserService();
   final AuthService _authService = AuthService();
   bool _isProcessingLike = false;
+  final Set<String> _processedProfiles = {}; // Phase-2: Track processed profiles to prevent double actions
 
   Future<void> _handleAction(bool liked, AmityProfile profile) async {
-    if (!mounted || _isProcessingLike) return;
+    // Phase-2: Prevent double actions
+    if (!mounted || _isProcessingLike || _processedProfiles.contains(profile.id)) {
+      return;
+    }
+
+    // Mark as processing immediately to prevent double actions
+    _processedProfiles.add(profile.id);
+    if (liked) {
+      setState(() => _isProcessingLike = true);
+    }
 
     // CRITICAL: Remove card from UI IMMEDIATELY before any async operations
     // This prevents "dismissed Dismissible widget still in tree" error
@@ -668,22 +748,28 @@ class _MaleHomeSectionState extends State<_MaleHomeSection> {
       });
     }
 
+    // Track swipe for curiosity system
+    widget.onSwipe();
+
     // Now run async operations in background (after UI update)
     if (liked) {
-      setState(() => _isProcessingLike = true);
-      
       // Run like logic in background (non-blocking)
       _processLikeInBackground(profile);
     } else {
       // Pass: update in-memory state only (no Firestore call needed)
       socialState.pass(profile);
+      // Reset processing flag after pass
+      if (mounted) {
+        setState(() => _isProcessingLike = false);
+      }
     }
   }
 
   /// Process like action in background after card is removed from UI
+  /// Phase-2: Enhanced with better error handling and state management
   Future<void> _processLikeInBackground(AmityProfile profile) async {
     try {
-      // Save like to Firestore
+      // Save like to Firestore (with retry logic built-in)
       await _likeService.handleLike(profile.id);
       
       // Check if matched (handleLike already creates match if mutual)
@@ -699,65 +785,128 @@ class _MaleHomeSectionState extends State<_MaleHomeSection> {
       if (mounted) {
         if (matched) {
           // Show match popup (soulmate or normal based on compatibility)
-          final currentUserData = await _userService.getCurrentUserData();
-          final currentUserPhoto = currentUserData?['photoUrl']?.toString() ?? '';
-          final matchedUserPhoto = profile.primaryPhotoUrl;
-          
-          // Check compatibility to determine which popup to show
-          int? compatibility;
+          // Wrap all logic in try-catch to prevent crashes
           try {
-            compatibility = await SoulmateService.getCompatibility(
-              currentUid,
-              profile.id,
-            );
+            final currentUserData = await _userService.getCurrentUserData();
+            final currentUserPhoto = currentUserData?['photoUrl']?.toString() ?? '';
+            final matchedUserPhoto = profile.primaryPhotoUrl;
+            
+            // Check compatibility to determine which popup to show
+            int? compatibility;
+            bool isSoulmate = false;
+            bool shouldShowSoulmatePopup = false;
+            
+            try {
+              final compatValue = await SoulmateService.getCompatibility(
+                currentUid,
+                profile.id,
+              );
+              compatibility = compatValue;
+              
+              // Check if soulmate (>= 90%) and if popup hasn't been shown before
+              if (compatValue >= 90) {
+                isSoulmate = true;
+                // Check if popup was already shown for this pair
+                final alreadyShown = await SoulmateService.hasSoulmatePopupBeenShown(
+                  currentUid,
+                  profile.id,
+                );
+                shouldShowSoulmatePopup = !alreadyShown;
+              }
+            } catch (e) {
+              // Fail-safe: if compatibility check fails, fallback to normal popup
+              compatibility = null;
+              isSoulmate = false;
+              shouldShowSoulmatePopup = false;
+            }
+            
+            // Show soulmate popup only if compatibility >= 90% AND not shown before
+            // Note: isSoulmate is only true when compatibility != null && >= 90
+            if (isSoulmate && shouldShowSoulmatePopup) {
+              // Mark as shown BEFORE displaying to prevent race conditions
+              await SoulmateService.markSoulmatePopupAsShown(currentUid, profile.id);
+              
+              // compatibility is guaranteed to be non-null here because isSoulmate is true
+              final soulmateCompatibility = compatibility ?? 90; // Fallback for safety
+              await showDialog(
+                context: context,
+                barrierDismissible: false,
+                builder: (context) => SoulmatePopup(
+                  currentUserPhoto: currentUserPhoto,
+                  matchedUserPhoto: matchedUserPhoto,
+                  matchedUserName: profile.name,
+                  compatibility: soulmateCompatibility,
+                  onStartChat: () {
+                    Navigator.of(context).pop(); // Close popup
+                    Navigator.pushNamed(
+                      context,
+                      AppRoutes.chatDetail,
+                      arguments: ChatDetailArgs(profile: profile),
+                    );
+                  },
+                  onContinueBrowsing: () {
+                    Navigator.of(context).pop(); // Close popup
+                  },
+                ),
+              );
+            } else {
+              // Show normal match popup (either not soulmate, or soulmate already shown)
+              await showDialog(
+                context: context,
+                barrierDismissible: false,
+                builder: (context) => MatchPopup(
+                  currentUserPhoto: currentUserPhoto,
+                  matchedUserPhoto: matchedUserPhoto,
+                  matchedUserName: profile.name,
+                  currentUserUid: currentUid,
+                  matchedUserUid: profile.id,
+                  onStartChat: () {
+                    Navigator.of(context).pop(); // Close popup
+                    Navigator.pushNamed(
+                      context,
+                      AppRoutes.chatDetail,
+                      arguments: ChatDetailArgs(profile: profile),
+                    );
+                  },
+                  onContinueBrowsing: () {
+                    Navigator.of(context).pop(); // Close popup
+                  },
+                ),
+              );
+            }
           } catch (e) {
-            // Fail-safe: if compatibility check fails, fallback to normal popup
-            compatibility = null;
+            // Fail-safe: if popup logic fails completely, show normal popup
+            try {
+              final currentUserData = await _userService.getCurrentUserData();
+              final currentUserPhoto = currentUserData?['photoUrl']?.toString() ?? '';
+              final matchedUserPhoto = profile.primaryPhotoUrl;
+              
+              await showDialog(
+                context: context,
+                barrierDismissible: false,
+                builder: (context) => MatchPopup(
+                  currentUserPhoto: currentUserPhoto,
+                  matchedUserPhoto: matchedUserPhoto,
+                  matchedUserName: profile.name,
+                  currentUserUid: currentUid,
+                  matchedUserUid: profile.id,
+                  onStartChat: () {
+                    Navigator.of(context).pop();
+                    Navigator.pushNamed(
+                      context,
+                      AppRoutes.chatDetail,
+                      arguments: ChatDetailArgs(profile: profile),
+                    );
+                  },
+                  onContinueBrowsing: () {
+                    Navigator.of(context).pop();
+                  },
+                ),
+              );
+            } catch (fallbackError) {
+              // Ultimate fail-safe: silently ignore to prevent crash
+            }
           }
-          
-          // Show soulmate popup if compatibility >= 90%, else normal popup
-          final isSoulmate = compatibility != null && compatibility >= 90;
-          
-          await showDialog(
-            context: context,
-            barrierDismissible: false,
-            builder: (context) => isSoulmate
-                ? SoulmatePopup(
-                    currentUserPhoto: currentUserPhoto,
-                    matchedUserPhoto: matchedUserPhoto,
-                    matchedUserName: profile.name,
-                    compatibility: compatibility!,
-                    onStartChat: () {
-                      Navigator.of(context).pop(); // Close popup
-                      Navigator.pushNamed(
-                        context,
-                        AppRoutes.chatDetail,
-                        arguments: ChatDetailArgs(profile: profile),
-                      );
-                    },
-                    onContinueBrowsing: () {
-                      Navigator.of(context).pop(); // Close popup
-                    },
-                  )
-                : MatchPopup(
-                    currentUserPhoto: currentUserPhoto,
-                    matchedUserPhoto: matchedUserPhoto,
-                    matchedUserName: profile.name,
-                    currentUserUid: currentUid,
-                    matchedUserUid: profile.id,
-                    onStartChat: () {
-                      Navigator.of(context).pop(); // Close popup
-                      Navigator.pushNamed(
-                        context,
-                        AppRoutes.chatDetail,
-                        arguments: ChatDetailArgs(profile: profile),
-                      );
-                    },
-                    onContinueBrowsing: () {
-                      Navigator.of(context).pop(); // Close popup
-                    },
-                  ),
-          );
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
