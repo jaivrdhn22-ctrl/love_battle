@@ -88,6 +88,19 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
 
   Future<void> _loadGameData() async {
     try {
+      // Phase-2: Check if game is eligible before loading
+      final isEligible = await _guessService.isEligible();
+      if (!isEligible) {
+        // Game not eligible (permanently revealed or in cooldown) - show graceful error card
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+            _gameProfiles = null; // Signal that game failed to load
+          });
+        }
+        return;
+      }
+
       final profiles = await _guessService.prepareGameData();
       if (profiles == null || profiles.length != 5) {
         // No game data available - show graceful error card and return
@@ -136,12 +149,14 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
     _guessService.markGameAsPlayed();
 
     if (isCorrect) {
-      // Correct guess - show celebration
+      // Correct guess - save state and show celebration
+      await _guessService.handleCorrectGuess();
       _celebrationController.forward();
       await Future.delayed(const Duration(milliseconds: 600));
       _revealController.forward();
     } else {
-      // Wrong guess - show emotional popup
+      // Wrong guess - save state with cooldown and show emotional popup
+      await _guessService.handleWrongGuess();
       await Future.delayed(const Duration(milliseconds: 500));
       if (mounted) {
         await _showWrongGuessPopup();
@@ -167,7 +182,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
             ),
             const SizedBox(height: 16),
             Text(
-              'Missed it 😩',
+              'Wrong guess 😩',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -175,7 +190,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
             ),
             const SizedBox(height: 8),
             Text(
-              'But destiny works mysteriously.\nKeep swiping… the right person will reveal themselves ❤️',
+              'Try again later. You can play again after 24 hours.\nKeep swiping… the right person will reveal themselves ❤️',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: AppColors.textSecondary,
                     height: 1.5,

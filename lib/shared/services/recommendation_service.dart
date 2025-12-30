@@ -1,7 +1,9 @@
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import '../../features/profile/models/profile_model.dart';
 import '../../features/soulmate/services/soulmate_service.dart';
+import '../../features/soulmate/services/soulmate_guess_service.dart';
 import 'auth_service.dart';
 import 'user_service.dart';
 
@@ -30,13 +32,21 @@ class _ProfileWithMetadata {
 
 /// Service for fetching recommended profiles based on Phase-1 logic
 class RecommendationService {
-  static final RecommendationService _instance = RecommendationService._internal();
-  factory RecommendationService() => _instance;
-  RecommendationService._internal();
-
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final AuthService _authService = AuthService();
-  final UserService _userService = UserService();
+  // Safe singleton pattern - no factory recursion
+  RecommendationService._();
+  static final RecommendationService instance = RecommendationService._();
+  
+  // Factory constructor returns the instance (safe, no recursion)
+  factory RecommendationService() => instance;
+  
+  // Static Firestore instance - created once, safe from recursion
+  static final FirebaseFirestore _db = FirebaseFirestore.instance;
+  
+  // Lazy initialization - get instances only when needed, not in constructor
+  // This prevents circular dependency with SoulmateGuessService
+  AuthService get _authService => AuthService();
+  UserService get _userService => UserService();
+  SoulmateGuessService get _soulmateGuessService => SoulmateGuessService.instance;
   final Random _random = Random();
 
   /// Smart match algorithm: Sort profiles by compatibility and priority factors
@@ -60,7 +70,7 @@ class RecommendationService {
       // Phase-2: Get liked user IDs (fetch once for efficiency, with limit for performance)
       final likedUserIds = <String>{};
       try {
-        final likedSnapshot = await _firestore
+        final likedSnapshot = await _db
             .collection('likes')
             .where('fromUid', isEqualTo: currentUid)
             .limit(500) // Phase-2: Limit to prevent excessive reads
@@ -137,6 +147,15 @@ class RecommendationService {
       // Wait for all compatibility calculations to complete
       final results = await Future.wait(compatibilityFutures);
       profilesWithMetadata.addAll(results);
+
+      // Phase-2: Filter out soulmate if exists and not permanently revealed
+      final soulmateUid = await _soulmateGuessService.getSoulmateUid();
+      if (soulmateUid != null) {
+        profilesWithMetadata.removeWhere((p) => p.profile.id == soulmateUid);
+        if (kDebugMode) {
+          debugPrint('[RecommendationService] Filtered out soulmate UID: $soulmateUid');
+        }
+      }
 
       // Sort by priority factors
       final now = DateTime.now();
@@ -245,20 +264,26 @@ class RecommendationService {
 
       // Fetch verified male profiles (fetch more to allow smart sorting)
       // We'll fetch 2x the limit to have better pool for sorting
-      final querySnapshot = await _firestore
+      final querySnapshot = await _db
           .collection('users')
           .where('gender', isEqualTo: 'male')
           .where('amityVerified', isEqualTo: true)
           .limit(limit * 2)
           .get();
 
-      // Filter out self and convert to profiles
+      // Filter out self
       final docs = querySnapshot.docs
           .where((doc) => doc.id != currentUid)
           .toList();
 
+      // Phase-2: Filter out soulmate if exists and not permanently revealed
+      final soulmateUid = await _soulmateGuessService.getSoulmateUid();
+      final filteredDocs = soulmateUid != null
+          ? docs.where((doc) => doc.id != soulmateUid).toList()
+          : docs;
+
       // Apply smart match sorting
-      final sortedProfiles = await _sortProfilesBySmartMatch(docs);
+      final sortedProfiles = await _sortProfilesBySmartMatch(filteredDocs);
 
       // Return top N profiles
       return sortedProfiles.take(limit).toList();
@@ -268,16 +293,19 @@ class RecommendationService {
         final currentUid = _authService.currentUser?.uid;
         if (currentUid == null) return [];
 
-        final querySnapshot = await _firestore
+        final querySnapshot = await _db
             .collection('users')
             .where('gender', isEqualTo: 'male')
             .where('amityVerified', isEqualTo: true)
             .limit(limit)
             .get();
 
+        // Phase-2: Filter out soulmate in fallback too
+        final soulmateUid = await _soulmateGuessService.getSoulmateUid();
         final profiles = <AmityProfile>[];
         for (var doc in querySnapshot.docs) {
           if (doc.id == currentUid) continue;
+          if (soulmateUid != null && doc.id == soulmateUid) continue;
           final profile = _userService.documentToProfile(doc);
           if (profile != null) {
             profiles.add(profile);
@@ -299,7 +327,7 @@ class RecommendationService {
       if (currentUid == null) return [];
 
       // Phase-2: Limit to 200 profiles for performance (handles 500-5000 users efficiently)
-      final querySnapshot = await _firestore
+      final querySnapshot = await _db
           .collection('users')
           .where('gender', isEqualTo: 'male')
           .where('amityVerified', isEqualTo: true)
@@ -311,23 +339,32 @@ class RecommendationService {
           .where((doc) => doc.id != currentUid)
           .toList();
 
+      // Phase-2: Filter out soulmate if exists and not permanently revealed
+      final soulmateUid = await _soulmateGuessService.getSoulmateUid();
+      final filteredDocs = soulmateUid != null
+          ? docs.where((doc) => doc.id != soulmateUid).toList()
+          : docs;
+
       // Apply smart match sorting
-      return await _sortProfilesBySmartMatch(docs);
+      return await _sortProfilesBySmartMatch(filteredDocs);
     } catch (e) {
       // Fail-safe: fallback to original behavior
       try {
         final currentUid = _authService.currentUser?.uid;
         if (currentUid == null) return [];
 
-        final querySnapshot = await _firestore
+        final querySnapshot = await _db
             .collection('users')
             .where('gender', isEqualTo: 'male')
             .where('amityVerified', isEqualTo: true)
             .get();
 
+        // Phase-2: Filter out soulmate in fallback too
+        final soulmateUid = await _soulmateGuessService.getSoulmateUid();
         final profiles = <AmityProfile>[];
         for (var doc in querySnapshot.docs) {
           if (doc.id == currentUid) continue;
+          if (soulmateUid != null && doc.id == soulmateUid) continue;
           final profile = _userService.documentToProfile(doc);
           if (profile != null) {
             profiles.add(profile);
@@ -347,7 +384,7 @@ class RecommendationService {
       final currentUid = _authService.currentUser?.uid;
       if (currentUid == null) return [];
 
-      final querySnapshot = await _firestore
+      final querySnapshot = await _db
           .collection('users')
           .where('gender', isEqualTo: 'female')
           .where('amityVerified', isEqualTo: true)
@@ -358,23 +395,32 @@ class RecommendationService {
           .where((doc) => doc.id != currentUid)
           .toList();
 
+      // Phase-2: Filter out soulmate if exists and not permanently revealed
+      final soulmateUid = await _soulmateGuessService.getSoulmateUid();
+      final filteredDocs = soulmateUid != null
+          ? docs.where((doc) => doc.id != soulmateUid).toList()
+          : docs;
+
       // Apply smart match sorting
-      return await _sortProfilesBySmartMatch(docs);
+      return await _sortProfilesBySmartMatch(filteredDocs);
     } catch (e) {
       // Fail-safe: fallback to original behavior
       try {
         final currentUid = _authService.currentUser?.uid;
         if (currentUid == null) return [];
 
-        final querySnapshot = await _firestore
+        final querySnapshot = await _db
             .collection('users')
             .where('gender', isEqualTo: 'female')
             .where('amityVerified', isEqualTo: true)
             .get();
 
+        // Phase-2: Filter out soulmate in fallback too
+        final soulmateUid = await _soulmateGuessService.getSoulmateUid();
         final profiles = <AmityProfile>[];
         for (var doc in querySnapshot.docs) {
           if (doc.id == currentUid) continue;
+          if (soulmateUid != null && doc.id == soulmateUid) continue;
           final profile = _userService.documentToProfile(doc);
           if (profile != null) {
             profiles.add(profile);
@@ -396,13 +442,13 @@ class RecommendationService {
       return Stream.value([]);
     }
 
-    return _firestore
+    return _db
         .collection('users')
         .where('amityVerified', isEqualTo: true)
         .snapshots()
         .asyncMap((snapshot) async {
       // Get current user data to determine opposite gender and preferences
-      final currentUserDoc = await _firestore.collection('users').doc(currentUid).get();
+      final currentUserDoc = await _db.collection('users').doc(currentUid).get();
       if (!currentUserDoc.exists) return <AmityProfile>[];
 
       final currentUserData = currentUserDoc.data()!;
@@ -421,8 +467,14 @@ class RecommendationService {
       final sameYearProfiles = <AmityProfile>[];
       final otherProfiles = <AmityProfile>[];
 
+      // Phase-2: Get soulmate UID to filter out
+      final soulmateUid = await _soulmateGuessService.getSoulmateUid();
+
       for (var doc in snapshot.docs) {
         if (doc.id == currentUid) continue; // Skip self
+        
+        // Phase-2: Skip soulmate if exists and not permanently revealed
+        if (soulmateUid != null && doc.id == soulmateUid) continue;
 
         final data = doc.data();
         final gender = data['gender']?.toString().toLowerCase() ?? '';
