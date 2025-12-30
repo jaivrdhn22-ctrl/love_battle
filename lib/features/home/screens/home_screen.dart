@@ -18,8 +18,8 @@ import '../../profile/models/profile_model.dart';
 import '../../profile/screens/full_profile_screen.dart';
 import '../../chats/screens/chat_detail_screen.dart';
 import '../../soulmate/services/soulmate_service.dart';
-import '../../soulmate/services/soulmate_curiosity_service.dart';
-import '../../soulmate/widgets/curiosity_banner.dart';
+import '../../soulmate/services/soulmate_guess_service.dart';
+import '../../soulmate/widgets/soulmate_game_card.dart';
 import '../../matches/widgets/soulmate_popup.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -33,14 +33,13 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final RecommendationService _recommendationService = RecommendationService();
-  final SoulmateCuriosityService _curiosityService = SoulmateCuriosityService();
-  final AuthService _authService = AuthService();
+  final SoulmateGuessService _guessService = SoulmateGuessService();
   List<AmityProfile> _profiles = [];
   List<AmityProfile> _recommendedProfiles = [];
   bool _isLoading = true;
   String? _errorMessage;
-  bool _showCuriosityBanner = false;
-  Timer? _curiosityCheckTimer;
+  bool _showGameCard = false;
+  Timer? _gameCheckTimer;
 
   bool get _isFemale => widget.gender.toLowerCase() == 'female';
 
@@ -53,56 +52,58 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    // Initialize curiosity session
-    _curiosityService.startSession();
+    // Initialize guess game session
+    _guessService.startSession();
     _loadProfiles();
-    _checkCuriosityBanner();
+    _checkGameEligibility();
     
-    // Check banner periodically (every minute) to catch session time threshold
-    _curiosityCheckTimer = Timer.periodic(const Duration(minutes: 1), (_) {
-      _checkCuriosityBanner();
+    // Check eligibility periodically (every 30 seconds) to catch browse threshold
+    _gameCheckTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      _checkGameEligibility();
     });
   }
 
   @override
   void dispose() {
-    _curiosityCheckTimer?.cancel();
+    _gameCheckTimer?.cancel();
     super.dispose();
   }
 
-  /// Check if curiosity banner should be shown
-  Future<void> _checkCuriosityBanner() async {
+  /// Check if game card should be shown
+  Future<void> _checkGameEligibility() async {
     try {
-      final currentUid = _authService.currentUser?.uid;
-      if (currentUid == null) return;
-
-      final shouldShow = await _curiosityService.shouldShowCuriosityBanner(currentUid);
+      final isEligible = await _guessService.isEligible();
       if (mounted) {
         setState(() {
-          _showCuriosityBanner = shouldShow;
+          _showGameCard = isEligible;
         });
-        
-        // Mark banner as shown when displayed to start 24-hour cooldown
-        if (shouldShow) {
-          _curiosityService.markBannerAsShown(currentUid);
-        }
       }
     } catch (e) {
-      // Fail-safe: don't show banner on error
+      // Fail-safe: don't show game card on error
       if (mounted) {
         setState(() {
-          _showCuriosityBanner = false;
+          _showGameCard = false;
         });
       }
     }
   }
 
-  /// Handle banner dismiss
-  Future<void> _handleBannerDismiss() async {
-    await _curiosityService.dismissBanner();
+  /// Handle game card play action
+  void _handlePlayGame() {
+    Navigator.pushNamed(context, AppRoutes.soulmateGuessGame);
+    // Hide card after navigation
     if (mounted) {
       setState(() {
-        _showCuriosityBanner = false;
+        _showGameCard = false;
+      });
+    }
+  }
+
+  /// Handle game card dismiss
+  void _handleGameCardDismiss() {
+    if (mounted) {
+      setState(() {
+        _showGameCard = false;
       });
     }
   }
@@ -325,10 +326,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
-                    // Curiosity banner (only shows when conditions are met)
-                    if (_showCuriosityBanner)
-                      CuriosityBanner(
-                        onDismiss: _handleBannerDismiss,
+                    // Soulmate Guess Game card (only shows when conditions are met)
+                    if (_showGameCard)
+                      SoulmateGameCard(
+                        onPlay: _handlePlayGame,
+                        onDismiss: _handleGameCardDismiss,
                       ),
                     if (_isLoading)
                       const Center(
@@ -362,16 +364,21 @@ class _HomeScreenState extends State<HomeScreen> {
                       _FemaleHomeSection(
                         recommendedProfiles: _recommendedProfiles,
                         allProfiles: _profiles,
-                        onProfileTap: (profile) => _openProfile(context, profile),
+                        onProfileTap: (profile) {
+                          // Track browse for female users (viewing profile counts as browse)
+                          _guessService.recordBrowse();
+                          _checkGameEligibility();
+                          _openProfile(context, profile);
+                        },
                       )
                     else
                       _MaleHomeSection(
                         profiles: _profiles,
                         onProfileTap: (profile) => _openProfile(context, profile),
                         onSwipe: () {
-                          // Track swipe and recheck banner
-                          _curiosityService.recordSwipe();
-                          _checkCuriosityBanner();
+                          // Track browse and recheck game eligibility
+                          _guessService.recordBrowse();
+                          _checkGameEligibility();
                         },
                       ),
                   ],
