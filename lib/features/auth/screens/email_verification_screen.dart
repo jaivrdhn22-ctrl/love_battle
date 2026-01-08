@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
-import '../../../core/constants/app_ui.dart';
+import '../../../core/theme/theme.dart';
 import '../../../shared/services/user_service.dart';
-import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/buttons.dart';
+import '../../../shared/widgets/app_textfield.dart';
 
+/// Email Verification Screen Polish
+/// Enlarge illustration to 28–32% width
+/// Tighter text block max 3 lines
+/// Input fields radius 16 border 1.2
 class EmailVerificationScreen extends StatefulWidget {
   const EmailVerificationScreen({super.key});
 
@@ -46,7 +50,6 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
       return;
     }
 
-    // SUCCESS 🎉
     setState(() {
       _errorMessage = null;
       _isLoading = true;
@@ -85,20 +88,21 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final screenWidth = MediaQuery.of(context).size.width;
     
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppThemeKit.background,
       appBar: AppBar(
         elevation: 0,
         centerTitle: true,
         title: const Text('Verify Email'),
+        backgroundColor: AppThemeKit.background,
       ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: AppUI.lg),
+              padding: const EdgeInsets.symmetric(horizontal: AppThemeKit.spacingXL),
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
                 child: Column(
@@ -106,88 +110,80 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SizedBox(height: 24),
+                    // Enlarge illustration to 28–32% width
                     Icon(
                       Icons.email_outlined,
-                      size: 64,
-                      color: theme.colorScheme.primary,
+                      size: screenWidth * 0.30, // 30% width
+                      color: AppThemeKit.rosePink,
                     ),
                     const SizedBox(height: 24),
+                    // Tighter text block max 3 lines
                     Text(
                       'Verify Your Amity Email',
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                      style: AppThemeKit.headlineSmall.copyWith(
+                        fontWeight: FontWeight.w600,
                       ),
+                      maxLines: 1,
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'We need to verify that you\'re an Amity University student.\n'
-                      'Please enter your Amity email address.',
+                      'We need to verify that you\'re an Amity University student.',
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textSecondary,
+                      style: AppThemeKit.bodyMedium.copyWith(
+                        color: AppThemeKit.textSecondary,
                       ),
+                      maxLines: 2,
                     ),
                     const SizedBox(height: 32),
-                    TextField(
+                    // Input field with radius 16, border 1.2
+                    AppTextField(
                       controller: _emailController,
+                      labelText: 'Amity Email',
+                      hintText: 'student@amity.edu',
                       keyboardType: TextInputType.emailAddress,
                       textCapitalization: TextCapitalization.none,
-                      autocorrect: false,
-                      decoration: InputDecoration(
-                        labelText: 'Amity Email',
-                        hintText: 'student@amity.edu',
-                        prefixIcon: const Icon(Icons.email_rounded),
-                        errorText: _errorMessage,
-                        errorMaxLines: 3,
-                      ),
-                      onSubmitted: (_) => _verifyEmail(),
+                      validator: _errorMessage != null
+                          ? (_) => _errorMessage
+                          : null,
                     ),
                     const SizedBox(height: 16),
                     if (_errorMessage != null)
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.errorContainer,
-                          borderRadius: BorderRadius.circular(12),
+                          color: AppThemeKit.error.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(AppThemeKit.radius16),
                         ),
                         child: Row(
                           children: [
                             Icon(
                               Icons.error_outline,
-                              color: theme.colorScheme.onErrorContainer,
+                              color: AppThemeKit.error,
                               size: 20,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 _errorMessage!,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onErrorContainer,
-                                ),
+                                style: AppThemeKit.errorText,
                               ),
                             ),
                           ],
                         ),
                       ),
                     const SizedBox(height: 24),
-                    AppButton(
+                    PremiumCTAButton(
                       label: _isLoading ? 'Verifying...' : AppText.continueText,
                       expanded: true,
                       onPressed: _isLoading ? null : _verifyEmail,
                     ),
                     const SizedBox(height: 16),
-                    TextButton(
+                    SecondaryTextButton(
+                      label: AppText.cancel,
                       onPressed: () {
                         Navigator.pop(context);
                       },
-                      child: Text(
-                        AppText.cancel,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
                     ),
                     const SizedBox(height: 24),
                   ],

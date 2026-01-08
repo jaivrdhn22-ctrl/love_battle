@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_ui.dart';
+import '../../../core/theme/theme.dart';
 import '../../../shared/services/chat_service.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/widgets/app_empty_state.dart';
@@ -155,12 +156,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                       final fromMe = m.from == currentUid;
                       final align =
                           fromMe ? Alignment.centerRight : Alignment.centerLeft;
+                      // Plain white bubbles, no gradient overload
                       final bg = fromMe
-                          ? theme.colorScheme.primaryContainer
-                          : theme.colorScheme.surfaceContainerHighest;
+                          ? AppThemeKit.rosePink
+                          : AppThemeKit.surface;
                       final fg = fromMe
-                          ? theme.colorScheme.onPrimaryContainer
-                          : theme.colorScheme.onSurface;
+                          ? AppThemeKit.onPrimary
+                          : AppThemeKit.textPrimary;
                       final maxBubbleWidth =
                           (MediaQuery.sizeOf(context).width * 0.78)
                               .clamp(220, 360)
@@ -179,10 +181,17 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                             decoration: BoxDecoration(
                               color: bg,
                               borderRadius: BorderRadius.circular(16),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.05),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
                             ),
                             child: Text(
                               m.text,
-                              style: theme.textTheme.bodyMedium?.copyWith(
+                              style: AppThemeKit.bodyMedium.copyWith(
                                 color: fg,
                               ),
                             ),
@@ -211,18 +220,35 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     ),
                   ),
                   const SizedBox(width: 10),
+                  // Call CTA with lavender tint
+                  IconButton(
+                    onPressed: () {
+                      // TODO: Implement call functionality
+                    },
+                    icon: const Icon(Icons.call_rounded),
+                    color: AppThemeKit.lavender,
+                    style: IconButton.styleFrom(
+                      backgroundColor: AppThemeKit.lavenderLight,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
                   ValueListenableBuilder<TextEditingValue>(
                     valueListenable: _composer,
                     builder: (context, value, _) {
                       final canSend = value.text.trim().isNotEmpty && !_isSending;
                       return FilledButton(
                         onPressed: canSend ? _send : null,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppThemeKit.rosePink,
+                          foregroundColor: AppThemeKit.onPrimary,
+                        ),
                         child: _isSending
                             ? const SizedBox(
                                 width: 20,
                                 height: 20,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
+                                  color: AppThemeKit.onPrimary,
                                 ),
                               )
                             : const Icon(Icons.send_rounded),

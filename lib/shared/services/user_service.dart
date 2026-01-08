@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../features/profile/models/profile_model.dart';
+import '../../features/soulmate/services/soulmate_service.dart';
 import 'auth_service.dart';
 
 /// Service for managing user data in Firestore
@@ -76,17 +77,37 @@ class UserService {
       // Check if document exists
       final docSnapshot = await userDoc.get();
       if (!docSnapshot.exists) {
-        // New user - set createdAt
+        // New user - set createdAt and default flags
         userData['createdAt'] = FieldValue.serverTimestamp();
         userData['lastActiveAt'] = FieldValue.serverTimestamp();
+        userData['q_completed'] = false;
+        userData['home_seen'] = false;
+        userData['game_unlocked'] = false;
+        userData['soulmateLinkedCount'] = 0;
         // If gender wasn't provided, set defaults for new users
         if (gender == null) {
           userData['amityVerified'] = true; // Always set to true for Phase-1 testing
           userData['campus'] = 'Amity'; // Always set to "Amity" as default
         }
       } else {
-        // Existing user - update lastActiveAt
+        // Existing user - update lastActiveAt and ensure flags exist
         userData['lastActiveAt'] = FieldValue.serverTimestamp();
+        // Ensure flags exist with defaults if missing
+        final existingData = docSnapshot.data();
+        if (existingData != null) {
+          if (!existingData.containsKey('q_completed')) {
+            userData['q_completed'] = false;
+          }
+          if (!existingData.containsKey('home_seen')) {
+            userData['home_seen'] = false;
+          }
+          if (!existingData.containsKey('game_unlocked')) {
+            userData['game_unlocked'] = false;
+          }
+          if (!existingData.containsKey('soulmateLinkedCount')) {
+            userData['soulmateLinkedCount'] = 0;
+          }
+        }
       }
 
       await userDoc.set(userData, SetOptions(merge: true));
@@ -110,7 +131,43 @@ class UserService {
   Future<Map<String, dynamic>?> getCurrentUserData() async {
     final uid = _authService.currentUser?.uid;
     if (uid == null) return null;
-    return getUserData(uid);
+    final data = await getUserData(uid);
+    
+    // Ensure all required flags exist (merge true, default values)
+    if (data != null) {
+      final userDoc = currentUserDoc;
+      if (userDoc != null) {
+        final updates = <String, dynamic>{};
+        bool needsUpdate = false;
+        
+        if (!data.containsKey('q_completed')) {
+          updates['q_completed'] = false;
+          data['q_completed'] = false;
+          needsUpdate = true;
+        }
+        if (!data.containsKey('home_seen')) {
+          updates['home_seen'] = false;
+          data['home_seen'] = false;
+          needsUpdate = true;
+        }
+        if (!data.containsKey('game_unlocked')) {
+          updates['game_unlocked'] = false;
+          data['game_unlocked'] = false;
+          needsUpdate = true;
+        }
+        if (!data.containsKey('soulmateLinkedCount')) {
+          updates['soulmateLinkedCount'] = 0;
+          data['soulmateLinkedCount'] = 0;
+          needsUpdate = true;
+        }
+        
+        if (needsUpdate) {
+          await userDoc.set(updates, SetOptions(merge: true));
+        }
+      }
+    }
+    
+    return data;
   }
 
   /// Get stream of current user's Firestore document
@@ -264,6 +321,27 @@ class UserService {
       final docSnapshot = await userDoc.get();
       if (!docSnapshot.exists) {
         userData["createdAt"] = FieldValue.serverTimestamp();
+        userData['q_completed'] = false;
+        userData['home_seen'] = false;
+        userData['game_unlocked'] = false;
+        userData['soulmateLinkedCount'] = 0;
+      } else {
+        // Ensure flags exist with defaults if missing
+        final existingData = docSnapshot.data();
+        if (existingData != null) {
+          if (!existingData.containsKey('q_completed')) {
+            userData['q_completed'] = false;
+          }
+          if (!existingData.containsKey('home_seen')) {
+            userData['home_seen'] = false;
+          }
+          if (!existingData.containsKey('game_unlocked')) {
+            userData['game_unlocked'] = false;
+          }
+          if (!existingData.containsKey('soulmateLinkedCount')) {
+            userData['soulmateLinkedCount'] = 0;
+          }
+        }
       }
 
       await userDoc.set(userData, SetOptions(merge: true));
@@ -326,8 +404,28 @@ class UserService {
       if (!docSnapshot.exists) {
         userData['createdAt'] = FieldValue.serverTimestamp();
         userData['lastActiveAt'] = FieldValue.serverTimestamp();
+        userData['q_completed'] = false;
+        userData['home_seen'] = false;
+        userData['game_unlocked'] = false;
+        userData['soulmateLinkedCount'] = 0;
       } else {
         userData['lastActiveAt'] = FieldValue.serverTimestamp();
+        // Ensure flags exist with defaults if missing
+        final existingData = docSnapshot.data();
+        if (existingData != null) {
+          if (!existingData.containsKey('q_completed')) {
+            userData['q_completed'] = false;
+          }
+          if (!existingData.containsKey('home_seen')) {
+            userData['home_seen'] = false;
+          }
+          if (!existingData.containsKey('game_unlocked')) {
+            userData['game_unlocked'] = false;
+          }
+          if (!existingData.containsKey('soulmateLinkedCount')) {
+            userData['soulmateLinkedCount'] = 0;
+          }
+        }
       }
 
       await userDoc.set(userData, SetOptions(merge: true));
@@ -384,6 +482,116 @@ class UserService {
     } catch (e) {
       // Fail-safe: if any check fails, default to onboarding
       return false;
+    }
+  }
+
+  /// Derive and update soulmateLinkedCount from existing soulmateData.completed == true
+  /// Counts ALL users with >= 90% compatibility (not just matches)
+  /// Called on every login and after onboarding
+  /// Detects new soulmates and unlocks game if count increases
+  Future<void> updateSoulmateLinkedCount() async {
+    try {
+      final uid = _authService.currentUser?.uid;
+      if (uid == null) return;
+
+      final userData = await getCurrentUserData();
+      if (userData == null) return;
+
+      // Check if user has completed soulmateData
+      final soulmateData = userData['soulmateData'];
+      if (soulmateData == null || soulmateData is! Map) {
+        // No soulmate data - set count to 0
+        final userDoc = currentUserDoc;
+        if (userDoc != null) {
+          await userDoc.set({
+            'soulmateLinkedCount': 0,
+          }, SetOptions(merge: true));
+        }
+        return;
+      }
+
+      final soulmateCompleted = soulmateData['completed'] == true;
+      if (!soulmateCompleted) {
+        // Not completed - set count to 0
+        final userDoc = currentUserDoc;
+        if (userDoc != null) {
+          await userDoc.set({
+            'soulmateLinkedCount': 0,
+          }, SetOptions(merge: true));
+        }
+        return;
+      }
+
+      // Get current count before update
+      final oldCount = userData['soulmateLinkedCount'] as int? ?? 0;
+
+      // Get current user's gender to filter opposite gender users
+      final currentGender = userData['gender']?.toString().toLowerCase() ?? '';
+      if (currentGender.isEmpty) {
+        // No gender set - set count to 0
+        final userDoc = currentUserDoc;
+        if (userDoc != null) {
+          await userDoc.set({
+            'soulmateLinkedCount': 0,
+          }, SetOptions(merge: true));
+        }
+        return;
+      }
+
+      // Determine opposite gender
+      final oppositeGender = currentGender == 'female' ? 'male' : 'female';
+
+      // Fetch ALL verified users of opposite gender (not just matches)
+      final querySnapshot = await _usersCollection
+          .where('gender', isEqualTo: oppositeGender)
+          .where('amityVerified', isEqualTo: true)
+          .limit(500) // Limit for performance
+          .get();
+
+      // Calculate compatibility for all users in parallel
+      int count = 0;
+      final compatibilityFutures = <Future<void>>[];
+
+      for (var doc in querySnapshot.docs) {
+        if (doc.id == uid) continue; // Skip self
+
+        final future = SoulmateService.getCompatibility(uid, doc.id)
+            .then((compatibility) {
+          if (compatibility >= 90) {
+            count++;
+          }
+        }).catchError((_) {
+          // Skip on error
+        });
+
+        compatibilityFutures.add(future);
+      }
+
+      // Wait for all compatibility calculations to complete
+      await Future.wait(compatibilityFutures);
+
+      // Check if new soulmate was added (count increased)
+      final newSoulmateAdded = count > oldCount;
+
+      // Update user document with derived count
+      final userDoc = currentUserDoc;
+      if (userDoc != null) {
+        final updates = <String, dynamic>{
+          'soulmateLinkedCount': count,
+        };
+
+        // If new soulmate added and user has seen Home, unlock game
+        if (newSoulmateAdded) {
+          final homeSeen = userData['home_seen'] as bool? ?? false;
+          if (homeSeen) {
+            updates['game_unlocked'] = true;
+          }
+        }
+
+        await userDoc.set(updates, SetOptions(merge: true));
+      }
+    } catch (e) {
+      // Fail-safe: silently ignore errors
     }
   }
 }

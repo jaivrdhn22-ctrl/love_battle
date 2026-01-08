@@ -1,18 +1,24 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
-import '../../../core/constants/app_text.dart';
-import '../../../core/constants/app_ui.dart';
-import '../../../core/data/dummy_data.dart';
-import '../../../core/state/user_state.dart';
+import '../../../core/state/social_state.dart';
+import '../../../core/theme/theme.dart';
+import '../../../features/chats/screens/chat_detail_screen.dart';
+import '../../../features/matches/widgets/soulmate_popup.dart';
+import '../../../features/profile/models/profile_model.dart';
+import '../../../features/profile/screens/full_profile_screen.dart';
+import '../../../features/soulmate/services/soulmate_guess_service.dart';
+import '../../../features/soulmate/services/soulmate_service.dart';
+import '../../../shared/services/auth_service.dart';
+import '../../../shared/services/like_service.dart';
+import '../../../shared/services/match_service.dart';
 import '../../../shared/services/recommendation_service.dart';
-import '../../../shared/widgets/swipe_engine.dart';
-import '../../profile/models/profile_model.dart';
-import '../../profile/screens/full_profile_screen.dart';
-import '../../soulmate/services/soulmate_guess_service.dart';
-import '../../soulmate/widgets/soulmate_game_card.dart';
+import '../../../shared/services/user_service.dart';
+import '../../../shared/widgets/match_popup.dart';
+import '../../../shared/widgets/card.dart';
+import '../../../shared/widgets/banners.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.gender});
@@ -30,74 +36,72 @@ class _HomeScreenState extends State<HomeScreen> {
   List<AmityProfile> _recommendedProfiles = [];
   bool _isLoading = true;
   String? _errorMessage;
-  bool _showGameCard = false;
   Timer? _gameCheckTimer;
+  bool _gameAvailable = false;
 
   bool get _isFemale => widget.gender.toLowerCase() == 'female';
-
-  String get _formattedGender {
-    if (widget.gender.isEmpty) return 'Unknown';
-    final lower = widget.gender.toLowerCase();
-    return '${lower[0].toUpperCase()}${lower.substring(1)}';
-  }
 
   @override
   void initState() {
     super.initState();
-    // Initialize guess game session
     _guessService.startSession();
     _loadProfiles();
-    _checkGameEligibility();
+    _markHomeAsSeen();
     
-    // Check eligibility periodically (every 30 seconds) to catch browse threshold
-    _gameCheckTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      _checkGameEligibility();
+    _gameCheckTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted) {
+        _checkGameAvailability();
+      }
     });
+    
+    // Initial check
+    _checkGameAvailability();
+  }
+
+  Future<void> _checkGameAvailability() async {
+    try {
+      final available = await _guessService.gameAvailable;
+      if (mounted && _gameAvailable != available) {
+        setState(() {
+          _gameAvailable = available;
+        });
+      }
+    } catch (_) {
+      // Fail-safe: silently ignore errors
+    }
+  }
+
+  /// Mark home_seen flag on first visit
+  Future<void> _markHomeAsSeen() async {
+    try {
+      final userService = UserService();
+      final userData = await userService.getCurrentUserData();
+      final homeSeen = userData?['home_seen'] ?? false;
+      
+      if (!homeSeen) {
+        // First time seeing Home - set flags
+        final userDoc = userService.currentUserDoc;
+        if (userDoc != null) {
+          await userDoc.set({
+            'home_seen': true,
+            'q_completed': true, // Ensure it's marked as completed
+            'game_unlocked': true, // Unlock game after first Home visit
+          }, SetOptions(merge: true));
+          
+          // DO NOT write soulmate count to Firestore - it's a derived, read-only UI value
+          // Count is calculated on-the-fly using SoulmateGameAvailabilityService.getSoulmateCount()
+        }
+      }
+      // DO NOT write soulmate count to Firestore - it's a derived, read-only UI value
+    } catch (e) {
+      // Fail-safe: silently ignore errors
+    }
   }
 
   @override
   void dispose() {
     _gameCheckTimer?.cancel();
     super.dispose();
-  }
-
-  /// Check if game card should be shown
-  Future<void> _checkGameEligibility() async {
-    try {
-      final isEligible = await _guessService.isEligible();
-      if (mounted) {
-        setState(() {
-          _showGameCard = isEligible;
-        });
-      }
-    } catch (e) {
-      // Fail-safe: don't show game card on error
-      if (mounted) {
-        setState(() {
-          _showGameCard = false;
-        });
-      }
-    }
-  }
-
-  /// Handle game card play action
-  void _handlePlayGame() {
-    Navigator.pushNamed(context, AppRoutes.soulmateGuessGame);
-    // Hide card after navigation
-    if (mounted) {
-      setState(() {
-        _showGameCard = false;
-      });
-    }
-  }
-
-  /// Handle game card dismiss
-  void _handleGameCardDismiss() {
-    if (mounted) {
-      setState(() {
-        _showGameCard = false;
-      });
-    }
   }
 
   Future<void> _loadProfiles() async {
@@ -108,11 +112,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
     try {
       if (_isFemale) {
-        // Female users: Get recommended (6) and all verified males
         final recommended = await _recommendationService.getRecommendedForFemale(limit: 6);
         final allProfiles = await _recommendationService.getAllVerifiedMales();
         
-        // Remove recommended from all profiles
         final recommendedIds = recommended.map((p) => p.id).toSet();
         final others = allProfiles.where((p) => !recommendedIds.contains(p.id)).toList();
         
@@ -122,7 +124,6 @@ class _HomeScreenState extends State<HomeScreen> {
           _isLoading = false;
         });
       } else {
-        // Male users: Get verified females for swipe feed
         final profiles = await _recommendationService.getVerifiedFemales();
         setState(() {
           _profiles = profiles;
@@ -133,11 +134,6 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _errorMessage = e.toString();
         _isLoading = false;
-        // Fallback to dummy data on error
-        _profiles = _isFemale ? kMaleProfiles : kFemaleProfiles;
-        _recommendedProfiles = _isFemale 
-            ? kMaleProfiles.where((p) => p.isRecommended).toList()
-            : [];
       });
     }
   }
@@ -159,225 +155,396 @@ class _HomeScreenState extends State<HomeScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(AppText.home),
-        centerTitle: true,
-        actions: [
-          ValueListenableBuilder<AmityProfile>(
-            valueListenable: userProfileNotifier,
-            builder: (context, profile, _) {
-              final avatarUrl = profile.primaryPhotoUrl.trim();
-              return Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: InkWell(
-                  onTap: () => _openMyProfile(context),
-                  borderRadius: BorderRadius.circular(24),
-                  child: CircleAvatar(
-                    radius: 18,
-                    backgroundColor: AppColors.primaryLight,
-                    backgroundImage:
-                        avatarUrl.isEmpty ? null : NetworkImage(avatarUrl),
-                    child:
-                        avatarUrl.isEmpty ? const Icon(Icons.person) : null,
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+        child: Stack(
+          children: [
+            // Full screen swipe card view
+            if (_isLoading)
+              const Center(child: CircularProgressIndicator())
+            else if (_errorMessage != null)
+              Center(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    ValueListenableBuilder<AmityProfile>(
-                      valueListenable: userProfileNotifier,
-                      builder: (context, profile, _) {
-                        final avatarUrl = profile.primaryPhotoUrl.trim();
-                        return Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.surface,
-                            borderRadius: BorderRadius.circular(AppUI.r24),
-                            border: Border.all(color: theme.colorScheme.outlineVariant),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 3),
-                                blurRadius: 11,
-                                offset: const Offset(0, 5),
-                              ),
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 2.5),
-                                blurRadius: 4,
-                                offset: const Offset(0, 1),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            children: [
-                              GestureDetector(
-                                onTap: () => _openMyProfile(context),
-                                child: CircleAvatar(
-                                  radius: 26,
-                                  backgroundColor: AppColors.primaryLight,
-                                  backgroundImage: avatarUrl.isEmpty
-                                      ? null
-                                      : NetworkImage(avatarUrl),
-                                  child: avatarUrl.isEmpty
-                                      ? const Icon(Icons.person)
-                                      : null,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      profile.name.isNotEmpty
-                                          ? profile.name
-                                          : 'Your profile',
-                                      style:
-                                          theme.textTheme.titleMedium?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '${profile.branch} • ${profile.year}',
-                                      style: theme.textTheme.bodySmall?.copyWith(
-                                        color: AppColors.textSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.primary.withValues(alpha: 14),
-                                  borderRadius: BorderRadius.circular(AppUI.r16),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      _isFemale ? Icons.female : Icons.male,
-                                      size: 16,
-                                      color: theme.colorScheme.primary,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      _formattedGender,
-                                      style: theme.textTheme.labelMedium?.copyWith(
-                                        color: theme.colorScheme.primary,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
+                    Text(
+                      'Error loading profiles',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.error,
+                      ),
                     ),
                     const SizedBox(height: 16),
-                    Text(
-                      'Amor · Amity University',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
+                    TextButton(
+                      onPressed: _loadProfiles,
+                      child: const Text('Retry'),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Hi $_formattedGender,',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Swipe through verified Amity profiles. Chat unlocks after a mutual match.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    // Soulmate Guess Game card (only shows when conditions are met)
-                    if (_showGameCard)
-                      SoulmateGameCard(
-                        onPlay: _handlePlayGame,
-                        onDismiss: _handleGameCardDismiss,
-                      ),
-                    if (_isLoading)
-                      const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(32.0),
-                          child: CircularProgressIndicator(),
-                        ),
-                      )
-                    else if (_errorMessage != null)
-                      Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(32.0),
-                          child: Column(
-                            children: [
-                              Text(
-                                'Error loading profiles',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.error,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              TextButton(
-                                onPressed: _loadProfiles,
-                                child: const Text('Retry'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    else
-                      // Use SwipeEngine for both male and female users
-                      SwipeEngine(
-                        profiles: _isFemale
-                            ? [
-                                // For females: recommended profiles first, then others
-                                ..._recommendedProfiles,
-                                ..._profiles,
-                              ]
-                            : _profiles,
-                        onProfileTap: (profile) => _openProfile(context, profile),
-                        onSwipe: () {
-                          // Track browse and recheck game eligibility for both genders
-                          _guessService.recordBrowse();
-                          _checkGameEligibility();
-                        },
-                        title: _isFemale ? 'Discover' : 'Discover',
-                        subtitle: _isFemale
-                            ? 'Swipe right to Like, left to Pass. Mutual matches unlock chat.'
-                            : 'Swipe right to Like, left to Pass. Mutual matches unlock chat.',
-                      ),
                   ],
                 ),
+              )
+            else
+              _FullScreenSwipeView(
+                profiles: _isFemale
+                    ? [..._recommendedProfiles, ..._profiles]
+                    : _profiles,
+                onProfileTap: (profile) => _openProfile(context, profile),
+                onSwipe: () {
+                  // Check game availability (no swipe count requirement)
+                  _checkGameAvailability();
+                },
               ),
-            );
-          },
+            
+            // Blurred top bar with verified strip and profile icon
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: 40),
+                      Colors.black.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+                child: SafeArea(
+                  child: Column(
+                    children: [
+                      // Verified Amity strip at top
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+                        child: VerifiedAmityBanner(),
+                      ),
+                      // App name and profile icon
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            // App name or logo
+                            Text(
+                              'amor',
+                              style: AppThemeKit.headlineSmall.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            // Profile menu icon (circle minimal)
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white.withOpacity(0.2),
+                                border: Border.all(
+                                  color: Colors.white.withOpacity(0.3),
+                                  width: 1,
+                                ),
+                              ),
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  onTap: () => _openMyProfile(context),
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: Icon(
+                                    Icons.person_rounded,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
+
+/// Full-screen swipe card view with Bumble-like design
+class _FullScreenSwipeView extends StatefulWidget {
+  const _FullScreenSwipeView({
+    required this.profiles,
+    required this.onProfileTap,
+    required this.onSwipe,
+  });
+
+  final List<AmityProfile> profiles;
+  final ValueChanged<AmityProfile> onProfileTap;
+  final VoidCallback onSwipe;
+
+  @override
+  State<_FullScreenSwipeView> createState() => _FullScreenSwipeViewState();
+}
+
+class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
+  int _currentIndex = 0;
+  final LikeService _likeService = LikeService();
+  final MatchService _matchService = MatchService();
+  final UserService _userService = UserService();
+  final AuthService _authService = AuthService();
+  bool _isProcessingLike = false;
+  final Set<String> _processedProfiles = {};
+
+  Future<void> _handleAction(bool liked, AmityProfile profile) async {
+    if (!mounted || _isProcessingLike || _processedProfiles.contains(profile.id)) {
+      return;
+    }
+
+    _processedProfiles.add(profile.id);
+    if (liked) {
+      setState(() => _isProcessingLike = true);
+    }
+
+    if (_currentIndex < widget.profiles.length - 1) {
+      setState(() {
+        _currentIndex++;
+      });
+    } else {
+      setState(() {
+        _currentIndex = widget.profiles.length;
+      });
+    }
+
+    widget.onSwipe();
+
+    if (liked) {
+      _processLikeInBackground(profile);
+    } else {
+      socialState.pass(profile);
+      if (mounted) {
+        setState(() => _isProcessingLike = false);
+      }
+    }
+  }
+
+  Future<void> _processLikeInBackground(AmityProfile profile) async {
+    try {
+      await _likeService.handleLike(profile.id);
+
+      final currentUid = _authService.currentUser?.uid ?? '';
+      final matched = await _matchService.areMatched(currentUid, profile.id);
+
+      socialState.like(profile);
+      if (matched && !socialState.matchedIds.contains(profile.id)) {
+        socialState.like(profile);
+      }
+
+      if (mounted) {
+        if (matched) {
+          try {
+            final currentUserData = await _userService.getCurrentUserData();
+            final currentUserPhoto = currentUserData?['photoUrl']?.toString() ?? '';
+            final matchedUserPhoto = profile.primaryPhotoUrl;
+
+            int? compatibility;
+            bool isSoulmate = false;
+            bool shouldShowSoulmatePopup = false;
+
+            try {
+              final compatValue = await SoulmateService.getCompatibility(
+                currentUid,
+                profile.id,
+              );
+              compatibility = compatValue;
+
+              if (compatValue >= 90) {
+                isSoulmate = true;
+                final alreadyShown =
+                    await SoulmateService.hasSoulmatePopupBeenShown(
+                  currentUid,
+                  profile.id,
+                );
+                shouldShowSoulmatePopup = !alreadyShown;
+              }
+            } catch (_) {
+              compatibility = null;
+              isSoulmate = false;
+              shouldShowSoulmatePopup = false;
+            }
+
+            if (isSoulmate && shouldShowSoulmatePopup) {
+              await SoulmateService.markSoulmatePopupAsShown(
+                  currentUid, profile.id);
+
+              final soulmateCompatibility = compatibility ?? 90;
+
+              await showDialog(
+                context: context,
+                barrierDismissible: false,
+                builder: (context) => SoulmatePopup(
+                  currentUserPhoto: currentUserPhoto,
+                  matchedUserPhoto: matchedUserPhoto,
+                  matchedUserName: profile.name,
+                  compatibility: soulmateCompatibility,
+                  onStartChat: () {
+                    Navigator.of(context).pop();
+                    Navigator.pushNamed(
+                      context,
+                      AppRoutes.chatDetail,
+                      arguments: ChatDetailArgs(profile: profile),
+                    );
+                  },
+                  onContinueBrowsing: () {
+                    Navigator.of(context).pop();
+                  },
+                ),
+              );
+            } else {
+              await showDialog(
+                context: context,
+                barrierDismissible: false,
+                builder: (context) => MatchPopup(
+                  currentUserPhoto: currentUserPhoto,
+                  matchedUserPhoto: matchedUserPhoto,
+                  matchedUserName: profile.name,
+                  currentUserUid: currentUid,
+                  matchedUserUid: profile.id,
+                  onStartChat: () {
+                    Navigator.of(context).pop();
+                    Navigator.pushNamed(
+                      context,
+                      AppRoutes.chatDetail,
+                      arguments: ChatDetailArgs(profile: profile),
+                    );
+                  },
+                  onContinueBrowsing: () {
+                    Navigator.of(context).pop();
+                  },
+                ),
+              );
+            }
+          } catch (_) {}
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text("Liked"),
+              duration: Duration(milliseconds: 1100),
+            ),
+          );
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _isProcessingLike = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    if (widget.profiles.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppThemeKit.spacingXL),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.people_outline_rounded,
+                size: 64,
+                color: AppThemeKit.textSecondary,
+              ),
+              const SizedBox(height: AppThemeKit.spacingMD),
+              Text(
+                'Profiles will appear here once verified.',
+                textAlign: TextAlign.center,
+                style: AppThemeKit.bodyMedium.copyWith(
+                  color: AppThemeKit.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final hasMore = _currentIndex < widget.profiles.length;
+    final AmityProfile? activeProfile =
+        hasMore ? widget.profiles[_currentIndex] : null;
+
+    return hasMore && activeProfile != null
+        ? GestureDetector(
+            onDoubleTap: () => widget.onProfileTap(activeProfile),
+            child: Dismissible(
+              key: ValueKey(activeProfile.id),
+              direction: DismissDirection.horizontal,
+              background: Container(
+                color: theme.colorScheme.primary.withValues(alpha: 16),
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.only(left: 32),
+                child: Icon(
+                  Icons.favorite_rounded,
+                  color: theme.colorScheme.primary,
+                  size: 48,
+                ),
+              ),
+              secondaryBackground: Container(
+                color: theme.colorScheme.error.withValues(alpha: 12),
+                alignment: Alignment.centerRight,
+                padding: const EdgeInsets.only(right: 32),
+                child: Icon(
+                  Icons.close_rounded,
+                  color: theme.colorScheme.error,
+                  size: 48,
+                ),
+              ),
+              onDismissed: (direction) {
+                try {
+                  final liked = direction != DismissDirection.endToStart;
+                  _handleAction(liked, activeProfile);
+                } catch (_) {
+                  if (mounted) {
+                    if (_currentIndex < widget.profiles.length - 1) {
+                      setState(() {
+                        _currentIndex++;
+                      });
+                    } else {
+                      setState(() {
+                        _currentIndex = widget.profiles.length;
+                      });
+                    }
+                  }
+                }
+              },
+              child: PremiumProfileCard(
+                profile: activeProfile,
+                onTap: () => widget.onProfileTap(activeProfile),
+              ),
+            ),
+          )
+        : Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppThemeKit.spacingXL),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.favorite_border_rounded,
+                    size: 64,
+                    color: AppThemeKit.textSecondary,
+                  ),
+                  const SizedBox(height: AppThemeKit.spacingMD),
+                  Text(
+                    "You've seen all profiles for now.\nNew drops arrive soon.",
+                    textAlign: TextAlign.center,
+                    style: AppThemeKit.bodyMedium.copyWith(
+                      color: AppThemeKit.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+  }
+}
+

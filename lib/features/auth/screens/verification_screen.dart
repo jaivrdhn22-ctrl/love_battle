@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
-import '../../../core/constants/app_ui.dart';
+import '../../../core/theme/theme.dart';
 import '../../../shared/services/auth_service.dart';
-import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/buttons.dart';
+import '../../../shared/widgets/app_textfield.dart';
 
+/// Phone Flow Polish
+/// Phone number entry: labels above input, thin border 1.2, radius 16
+/// Lavender 40% only on Continue focus ring
+/// OTP screen: digit cards radius 16, resend link weight 300, only fade & scale motions
 class VerificationScreen extends StatefulWidget {
   const VerificationScreen({super.key});
 
@@ -40,7 +44,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
   String get _otpCode => _otpControllers.map((c) => c.text).join();
 
   Future<void> _handlePhoneSubmit() async {
-    if (_phoneController.text.length < 10) return;
+    if (_phoneController.text.length != 10) return;
 
     setState(() {
       _isLoading = true;
@@ -140,26 +144,26 @@ class _VerificationScreenState extends State<VerificationScreen> {
           });
         }
       }
-    } else if (!_showOTP && _phoneController.text.length >= 10) {
+    } else if (!_showOTP && _phoneController.text.length == 10) {
       await _handlePhoneSubmit();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppThemeKit.background,
       appBar: AppBar(
         elevation: 0,
         centerTitle: true,
         title: const Text(AppText.verification),
+        backgroundColor: AppThemeKit.background,
       ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: AppUI.lg),
+              padding: const EdgeInsets.symmetric(horizontal: AppThemeKit.spacingXL),
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
                 child: Column(
@@ -171,65 +175,58 @@ class _VerificationScreenState extends State<VerificationScreen> {
                       Text(
                         AppText.enterPhoneNumber,
                         textAlign: TextAlign.center,
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
+                        style: AppThemeKit.headlineSmall.copyWith(
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 8),
                       Text(
                         'We\'ll send you a verification code',
                         textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: AppColors.textSecondary,
+                        style: AppThemeKit.bodyMedium.copyWith(
+                          color: AppThemeKit.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 32),
-                      TextField(
+                      // Phone number input with label above, +91 prefix, phone icon, 10 digits max
+                      AppTextField(
                         controller: _phoneController,
+                        labelText: AppText.phoneNumber,
+                        hintText: '9876543210',
                         keyboardType: TextInputType.phone,
-                        enabled: !_isLoading,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(10),
-                        ],
-                        decoration: InputDecoration(
-                          labelText: AppText.phoneNumber,
-                          hintText: '9876543210',
-                          prefixIcon: const Icon(Icons.phone_rounded),
-                          prefixText: '+91 ',
-                          errorText: _errorMessage,
-                        ),
-                        onSubmitted: (_) => _handlePhoneSubmit(),
+                        validator: _errorMessage != null && !_showOTP
+                            ? (_) => _errorMessage
+                            : null,
+                        prefixText: '+91 ',
+                        prefixIcon: const Icon(Icons.phone_rounded, color: AppThemeKit.textSecondary),
+                        maxLength: 10,
                       ),
                       if (_errorMessage != null && !_showOTP)
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
                           child: Text(
                             _errorMessage!,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.error,
-                            ),
+                            style: AppThemeKit.errorText,
                           ),
                         ),
                     ] else ...[
                       Text(
                         AppText.enterOTP,
                         textAlign: TextAlign.center,
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
+                        style: AppThemeKit.headlineSmall.copyWith(
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 8),
                       Text(
                         'Enter the 6-digit code sent to\n+91 ${_phoneController.text}',
                         textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: AppColors.textSecondary,
+                        style: AppThemeKit.bodyMedium.copyWith(
+                          color: AppThemeKit.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 32),
+                      // OTP digit cards with radius 16
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: List.generate(6, (index) {
@@ -248,30 +245,32 @@ class _VerificationScreenState extends State<VerificationScreen> {
                               inputFormatters: [
                                 FilteringTextInputFormatter.digitsOnly,
                               ],
-                              style: theme.textTheme.headlineMedium?.copyWith(
+                              style: AppThemeKit.headlineMedium.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                               decoration: InputDecoration(
                                 counterText: '',
                                 filled: true,
-                                fillColor: theme.colorScheme.surface,
+                                fillColor: AppThemeKit.surface,
                                 border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(AppThemeKit.radius16),
                                   borderSide: BorderSide(
-                                    color: theme.colorScheme.outlineVariant,
+                                    color: AppThemeKit.border,
+                                    width: AppThemeKit.borderWidth,
                                   ),
                                 ),
                                 enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(AppThemeKit.radius16),
                                   borderSide: BorderSide(
-                                    color: theme.colorScheme.outlineVariant,
+                                    color: AppThemeKit.border,
+                                    width: AppThemeKit.borderWidth,
                                   ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(AppThemeKit.radius16),
                                   borderSide: BorderSide(
-                                    color: theme.colorScheme.primary,
-                                    width: 2,
+                                    color: AppThemeKit.lavender, // Lavender 40% on focus
+                                    width: AppThemeKit.borderWidth,
                                   ),
                                 ),
                               ),
@@ -287,16 +286,6 @@ class _VerificationScreenState extends State<VerificationScreen> {
                                   TextPosition(offset: _otpControllers[index].text.length),
                                 );
                               },
-                              onSubmitted: (_) {
-                                if (index < 5) {
-                                  _otpFocusNodes[index + 1].requestFocus();
-                                }
-                              },
-                              onEditingComplete: () {
-                                if (index < 5 && _otpControllers[index].text.isNotEmpty) {
-                                  _otpFocusNodes[index + 1].requestFocus();
-                                }
-                              },
                             ),
                           );
                         }),
@@ -308,23 +297,23 @@ class _VerificationScreenState extends State<VerificationScreen> {
                           child: Text(
                             _errorMessage!,
                             textAlign: TextAlign.center,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.error,
-                            ),
+                            style: AppThemeKit.errorText,
                           ),
                         ),
+                      // Resend link weight 300
                       TextButton(
                         onPressed: _isResending ? null : _handleResendOTP,
                         child: Text(
                           _isResending ? 'Sending...' : AppText.resendOTP,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.primary,
-                            fontWeight: FontWeight.w600,
+                          style: AppThemeKit.bodyMedium.copyWith(
+                            color: AppThemeKit.rosePink,
+                            fontWeight: FontWeight.w300, // Weight 300
                           ),
                         ),
                       ),
                     ],
                     const SizedBox(height: 32),
+                    // Continue button with lavender focus ring
                     Builder(
                       builder: (context) {
                         if (_showOTP) {
@@ -332,7 +321,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
                             listenable: Listenable.merge(_otpControllers),
                             builder: (context, _) {
                               final isValid = _otpCode.length == 6;
-                              return AppButton(
+                              return PremiumCTAButton(
                                 label: _isLoading ? 'Verifying...' : AppText.continueText,
                                 expanded: true,
                                 onPressed: (isValid && !_isLoading) ? _handleContinue : null,
@@ -343,8 +332,8 @@ class _VerificationScreenState extends State<VerificationScreen> {
                           return ValueListenableBuilder<TextEditingValue>(
                             valueListenable: _phoneController,
                             builder: (context, value, child) {
-                              final isValid = value.text.length >= 10;
-                              return AppButton(
+                              final isValid = value.text.length == 10;
+                              return PremiumCTAButton(
                                 label: _isLoading ? 'Sending...' : AppText.continueText,
                                 expanded: true,
                                 onPressed: (isValid && !_isLoading) ? _handleContinue : null,
@@ -356,16 +345,11 @@ class _VerificationScreenState extends State<VerificationScreen> {
                     ),
                     const SizedBox(height: 16),
                     if (!_showOTP)
-                      TextButton(
+                      SecondaryTextButton(
+                        label: AppText.cancel,
                         onPressed: () {
                           Navigator.pop(context);
                         },
-                        child: Text(
-                          AppText.cancel,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
                       ),
                     const SizedBox(height: 24),
                   ],
@@ -378,4 +362,3 @@ class _VerificationScreenState extends State<VerificationScreen> {
     );
   }
 }
-

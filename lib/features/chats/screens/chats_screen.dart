@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
+import '../../../core/theme/theme.dart';
+import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/chat_service.dart';
+import '../../../shared/services/match_service.dart';
 import '../../../shared/services/user_service.dart';
-import '../../profile/models/profile_model.dart';
-import 'chat_detail_screen.dart';
 import '../../../shared/widgets/app_empty_state.dart';
+import 'chat_detail_screen.dart';
 
 class ChatsScreen extends StatelessWidget {
   const ChatsScreen({super.key});
@@ -16,10 +19,12 @@ class ChatsScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final chatService = ChatService();
     final userService = UserService();
+    final matchService = MatchService();
+    final authService = AuthService();
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Chats'),
+        title: const Text('Chat'),
       ),
       body: SafeArea(
         child: StreamBuilder<List<Map<String, dynamic>>>(
@@ -40,7 +45,7 @@ class ChatsScreen extends StatelessWidget {
                         color: theme.colorScheme.error,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 16),
                     TextButton(
                       onPressed: () {},
                       child: const Text('Retry'),
@@ -62,9 +67,9 @@ class ChatsScreen extends StatelessWidget {
             }
 
             return ListView.separated(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
               itemCount: chats.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final chat = chats[index];
                 final otherUserId = chat['otherUserId'] as String;
@@ -77,10 +82,17 @@ class ChatsScreen extends StatelessWidget {
                       .get(),
                   builder: (context, userSnapshot) {
                     if (userSnapshot.connectionState == ConnectionState.waiting) {
-                      return const Card(
-                        child: ListTile(
-                          leading: CircularProgressIndicator(),
+                      return Container(
+                        height: 80,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surface,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: theme.colorScheme.outlineVariant,
+                            width: 1,
+                          ),
                         ),
+                        child: const Center(child: CircularProgressIndicator()),
                       );
                     }
 
@@ -94,35 +106,112 @@ class ChatsScreen extends StatelessWidget {
                     }
 
                     final avatarUrl = profile.primaryPhotoUrl.trim();
-                    return Card(
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          radius: 22,
-                          backgroundImage:
-                              avatarUrl.isEmpty ? null : NetworkImage(avatarUrl),
-                          child: avatarUrl.isEmpty
-                              ? const Icon(Icons.person_rounded)
-                              : null,
-                        ),
-                        title: Text(
-                          profile.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          lastMessage.isNotEmpty ? lastMessage : 'Tap to start chatting',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () {
-                          Navigator.pushNamed(
-                            context,
-                            AppRoutes.chatDetail,
-                            arguments: ChatDetailArgs(profile: profile),
-                          );
-                        },
+                    return FutureBuilder<bool>(
+                      future: matchService.areMatched(
+                        authService.currentUser?.uid ?? '',
+                        otherUserId,
                       ),
+                      builder: (context, matchSnapshot) {
+                        final isMatched = matchSnapshot.data ?? false;
+                        
+                        return InkWell(
+                          onTap: () {
+                            Navigator.pushNamed(
+                              context,
+                              AppRoutes.chatDetail,
+                              arguments: ChatDetailArgs(profile: profile),
+                            );
+                          },
+                          borderRadius: BorderRadius.circular(20),
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surface,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: theme.colorScheme.outlineVariant,
+                                width: 1,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                // Photo
+                                Container(
+                                  width: 56,
+                                  height: 56,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    image: avatarUrl.isNotEmpty
+                                        ? DecorationImage(
+                                            image: NetworkImage(avatarUrl),
+                                            fit: BoxFit.cover,
+                                          )
+                                        : null,
+                                    color: avatarUrl.isEmpty
+                                        ? theme.colorScheme.surfaceContainerHighest
+                                        : null,
+                                  ),
+                                  child: avatarUrl.isEmpty
+                                      ? Icon(
+                                          Icons.person_rounded,
+                                          color: theme.colorScheme.onSurfaceVariant,
+                                        )
+                                      : null,
+                                ),
+                                const SizedBox(width: 16),
+                                // Name + last message
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        profile.name,
+                                        style: theme.textTheme.titleMedium?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        lastMessage.isNotEmpty
+                                            ? lastMessage
+                                            : 'Tap to start chatting',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodySmall?.copyWith(
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                // Video call button after match (lavender tint only on call icon)
+                                if (isMatched)
+                                  Container(
+                                    margin: const EdgeInsets.only(left: 12),
+                                    child: Material(
+                                      color: AppThemeKit.lavenderLight,
+                                      borderRadius: BorderRadius.circular(20),
+                                      child: InkWell(
+                                        onTap: () {
+                                          // TODO: Implement video call
+                                        },
+                                        borderRadius: BorderRadius.circular(20),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(10),
+                                          child: Icon(
+                                            Icons.videocam_rounded,
+                                            color: AppThemeKit.lavender, // Lavender tint
+                                            size: 20,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
                     );
                   },
                 );
@@ -134,5 +223,3 @@ class ChatsScreen extends StatelessWidget {
     );
   }
 }
-
-

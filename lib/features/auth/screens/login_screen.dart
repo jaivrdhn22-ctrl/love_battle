@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
-import '../../../core/constants/app_ui.dart';
+import '../../../core/theme/theme.dart';
 import '../../../core/state/user_state.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/app_textfield.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, required this.gender});
@@ -43,7 +44,7 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      final userData = await _userService.getCurrentUserData();
+      await _userService.getCurrentUserData();
       // User data loaded, can be used to populate profile if needed
     } catch (e) {
       // Handle error silently for now
@@ -122,32 +123,15 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(AppUI.r20),
-                        boxShadow: AppUI.softShadow(Colors.black),
-                      ),
-                      child: Card(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppUI.r20),
-                          side: BorderSide(color: theme.colorScheme.outlineVariant),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-                          child: TextField(
-                            controller: _phoneController,
-                            keyboardType: TextInputType.phone,
-                            decoration: const InputDecoration(
-                              labelText: 'Phone number',
-                              hintText: 'Enter your phone number',
-                              prefixIcon: Icon(Icons.phone_rounded),
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                            ),
-                          ),
-                        ),
-                      ),
+                    // Phone number input with +91 prefix, phone icon, 10 digits max
+                    AppTextField(
+                      controller: _phoneController,
+                      labelText: 'Phone number',
+                      hintText: '9876543210',
+                      keyboardType: TextInputType.phone,
+                      prefixText: '+91 ',
+                      prefixIcon: const Icon(Icons.phone_rounded, color: AppThemeKit.textSecondary),
+                      maxLength: 10,
                     ),
                     const SizedBox(height: 24),
                     AppButton(

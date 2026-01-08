@@ -39,7 +39,7 @@ class MatchPopup extends StatelessWidget {
           children: [
             // Match title
             Text(
-              "It's a Match! 🎉",
+              "It's a Match",
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w800,
                 color: theme.colorScheme.primary,

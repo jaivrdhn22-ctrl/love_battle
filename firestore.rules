@@ -83,6 +83,27 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll(['chatId', 'from', 'to', 'text', 'createdAt']);
       allow update, delete: if false; // Prevent updates/deletes for Phase-2
     }
+
+    // ============================================
+    // Track state: authenticated users can read their own track state
+    // ============================================
+    match /users/{uid}/track/{trackId} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // ============================================
+    // LoveGame state: authenticated users can read their own game state
+    // ============================================
+    match /users/{uid}/soulmateGame/state {
+      allow read: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // ============================================
+    // Pick-1-among-5 state: authenticated users can read their own game state
+    // ============================================
+    match /users/{uid}/pick-1-among-5/{gameId} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+    }
  }
 }
 

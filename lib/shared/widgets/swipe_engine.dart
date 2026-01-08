@@ -3,13 +3,13 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_routes.dart';
 import '../../core/constants/app_ui.dart';
+import '../../core/theme/theme.dart';
 import '../../core/state/social_state.dart';
 import '../../features/chats/screens/chat_detail_screen.dart';
 import '../../features/matches/widgets/soulmate_popup.dart';
 import '../../features/profile/models/profile_model.dart';
 import '../../features/soulmate/services/soulmate_service.dart';
 import '../../shared/services/auth_service.dart';
-import '../../shared/services/chat_service.dart';
 import '../../shared/services/like_service.dart';
 import '../../shared/services/match_service.dart';
 import '../../shared/services/user_service.dart';
@@ -362,57 +362,85 @@ class _SwipeCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Positioned.fill(
+              // Overlay bottom 20% of the PHOTO with gradient
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: (MediaQuery.sizeOf(context).height * 0.56 * 0.20).clamp(60, 120).toDouble(),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        Colors.black.withValues(alpha: 0),
-                        Colors.black.withValues(alpha: 0),
-                        Colors.black.withValues(alpha: 90),
+                        Colors.transparent,
+                        Colors.black.withOpacity(0.7),
                       ],
-                      stops: const [0.0, 0.7, 1.0],
                     ),
                   ),
                 ),
               ),
+              // Text overlay on bottom 20% of photo
               Positioned(
-                left: 18,
-                right: 18,
-                bottom: 18,
+                left: AppThemeKit.spacingMD,
+                right: AppThemeKit.spacingMD,
+                bottom: AppThemeKit.spacingMD,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
+                    // Name (weight 600)
                     Text(
                       profile.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.headlineSmall?.copyWith(
+                      style: AppThemeKit.headlineSmall.copyWith(
                         color: Colors.white,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 4),
+                    // Course + year (weight 300)
                     Text(
                       '${profile.branch} • ${profile.year}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: Colors.white.withValues(alpha: 235),
-                        fontWeight: FontWeight.w600,
+                      style: AppThemeKit.subtitle.copyWith(
+                        color: Colors.white.withOpacity(0.9),
+                        fontWeight: FontWeight.w300,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      profile.bio,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: Colors.white.withValues(alpha: 235),
+                    const SizedBox(height: 6),
+                    // 2 interests chips grey default
+                    if (profile.interests.isNotEmpty)
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: profile.interests.take(2).map((interest) {
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: Colors.white.withOpacity(0.3),
+                                width: 1,
+                              ),
+                            ),
+                            child: Text(
+                              interest,
+                              style: AppThemeKit.caption.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w300,
+                              ),
+                            ),
+                          );
+                        }).toList(),
                       ),
-                    ),
                   ],
                 ),
               ),

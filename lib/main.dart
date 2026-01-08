@@ -34,7 +34,7 @@ class AmorApp extends StatelessWidget {
       title: 'Amor',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      initialRoute: AppRoutes.welcome,
+      initialRoute: AppRoutes.brandPriming,
       onGenerateRoute: AppRoutes.onGenerateRoute,
     );
   }

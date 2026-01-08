@@ -63,7 +63,7 @@ class SoulmatePopup extends StatelessWidget {
           children: [
             // Big emotional headline
             Text(
-              "🔥 Your Soulmate Is Here ❤️",
+              "Your Soulmate Is Here",
               style: theme.textTheme.headlineMedium?.copyWith(
                 fontWeight: FontWeight.w900,
                 color: pinkPrimary,

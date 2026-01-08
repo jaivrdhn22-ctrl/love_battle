@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
@@ -20,11 +22,54 @@ class _SoulmateQuestionsScreenState extends State<SoulmateQuestionsScreen> {
   int _currentQuestionIndex = 0;
   final Map<String, int> _answers = {};
   bool _isSaving = false;
+  bool _isChecking = true;
 
   List<SoulmateQuestion> get _questions => SoulmateQuestions.questions;
   SoulmateQuestion get _currentQuestion => _questions[_currentQuestionIndex];
   bool get _isLastQuestion => _currentQuestionIndex == _questions.length - 1;
   double get _progress => (_currentQuestionIndex + 1) / _questions.length;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkIfAlreadyCompleted();
+  }
+
+  /// Check if questionnaire is already completed
+  /// If completed, redirect to home immediately
+  Future<void> _checkIfAlreadyCompleted() async {
+    try {
+      final userData = await _userService.getCurrentUserData();
+      if (userData != null) {
+        final qCompleted = userData['q_completed'] == true;
+        final homeSeen = userData['home_seen'] == true;
+        
+        // If questionnaire is completed OR home has been seen, redirect to home
+        if (qCompleted || homeSeen) {
+          if (mounted) {
+            final gender = userData['gender']?.toString() ?? 'female';
+            Navigator.pushReplacementNamed(
+              context,
+              AppRoutes.home,
+              arguments: gender,
+            );
+            return;
+          }
+        }
+      }
+    } catch (e) {
+      // Fail-safe: continue showing questionnaire on error
+      if (kDebugMode) {
+        debugPrint('[SoulmateQuestionsScreen] Error checking completion: $e');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isChecking = false;
+        });
+      }
+    }
+  }
 
   Future<void> _handleAnswer(int answer) async {
     // Record answer (0 for optionA, 1 for optionB)
@@ -55,9 +100,22 @@ class _SoulmateQuestionsScreenState extends State<SoulmateQuestionsScreen> {
 
     try {
       await _userService.saveSoulmateAnswers(user.uid, _answers);
+      
+      // Mark questionnaire as completed and set flags for first Home visit
+      final userDoc = _userService.currentUserDoc;
+      if (userDoc != null) {
+        await userDoc.set({
+          'q_completed': true,
+          'home_seen': false, // Will be set to true on first Home visit
+          'game_unlocked': false, // Will be set to true on first Home visit
+        }, SetOptions(merge: true));
+      }
+
+      // DO NOT write soulmate count to Firestore - it's a derived, read-only UI value
+      // Count is calculated on-the-fly using SoulmateGameAvailabilityService.getSoulmateCount()
 
       if (mounted) {
-        // Navigate to home with user's gender
+        // Navigate to home with user's gender (first time)
         final userData = await _userService.getCurrentUserData();
         final gender = userData?['gender']?.toString() ?? 'female';
         
@@ -91,6 +149,14 @@ class _SoulmateQuestionsScreenState extends State<SoulmateQuestionsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
+    // Show loading while checking if already completed
+    if (_isChecking) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,

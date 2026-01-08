@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../features/auth/screens/brand_priming_screen.dart';
 import '../../features/auth/screens/email_verification_screen.dart';
 import '../../features/auth/screens/gender_selection_screen.dart';
+import '../../features/auth/screens/honest_priming_screen.dart';
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/profile_setup_screen.dart';
+import '../../features/auth/screens/universe_screen.dart';
 import '../../features/auth/screens/verification_screen.dart';
 import '../../features/home/screens/main_tabs_screen.dart';
 import '../../features/chats/screens/chat_detail_screen.dart';
@@ -17,11 +20,14 @@ import '../../screens/welcome_screen.dart';
 class AppRoutes {
   AppRoutes._();
 
+  static const String brandPriming = '/brand-priming';
   static const String welcome = '/';
   static const String verification = '/verification';
   static const String emailVerification = '/email-verification';
   static const String genderSelection = '/gender-selection';
   static const String profileSetup = '/profile-setup';
+  static const String universe = '/universe';
+  static const String honestPriming = '/honest-priming';
   static const String login = '/login';
   static const String home = '/home';
   static const String myProfile = '/my-profile';
@@ -36,6 +42,11 @@ class AppRoutes {
     final args = settings.arguments;
 
     switch (name) {
+      case brandPriming:
+        return MaterialPageRoute(
+          builder: (_) => const BrandPrimingScreen(),
+          settings: settings,
+        );
       case welcome:
         return MaterialPageRoute(
           builder: (_) => const WelcomeScreen(),
@@ -91,6 +102,16 @@ class AppRoutes {
             var offsetAnimation = animation.drive(tween);
             return SlideTransition(position: offsetAnimation, child: child);
           },
+          settings: settings,
+        );
+      case universe:
+        return MaterialPageRoute(
+          builder: (_) => const UniverseScreen(),
+          settings: settings,
+        );
+      case honestPriming:
+        return MaterialPageRoute(
+          builder: (_) => const HonestPrimingScreen(),
           settings: settings,
         );
       case login:
@@ -177,9 +198,9 @@ class AppRoutes {
           settings: settings,
         );
       default:
-        // Fallback to welcome for any unknown route.
+        // Fallback to brand priming for any unknown route.
         return MaterialPageRoute(
-          builder: (_) => const WelcomeScreen(),
+          builder: (_) => const BrandPrimingScreen(),
           settings: settings,
         );
     }

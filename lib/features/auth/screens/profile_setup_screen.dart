@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
@@ -7,7 +8,8 @@ import '../../../core/constants/app_ui.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/storage_service.dart';
 import '../../../shared/services/user_service.dart';
-import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/app_textfield.dart';
+import '../../../shared/widgets/buttons.dart';
 
 class ProfileSetupScreen extends StatefulWidget {
   const ProfileSetupScreen({super.key});
@@ -311,11 +313,30 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       );
 
       if (mounted) {
-        // Navigate to soulmate questions after profile setup
-        Navigator.pushReplacementNamed(
-          context,
-          AppRoutes.soulmateQuestions,
-        );
+        // Check if questionnaire needs to be shown (for new users)
+        final userData = await _userService.getCurrentUserData();
+        final homeSeen = userData?['home_seen'] ?? false;
+        
+        if (homeSeen == false) {
+          // New user: navigate to questionnaire
+          // Set q_completed=false to ensure questionnaire shows
+          final userDoc = _userService.currentUserDoc;
+          if (userDoc != null) {
+            await userDoc.set({
+              'q_completed': false,
+            }, SetOptions(merge: true));
+          }
+          Navigator.pushReplacementNamed(
+            context,
+            AppRoutes.soulmateQuestions,
+          );
+        } else {
+          // Returning user: navigate to universe page
+          Navigator.pushReplacementNamed(
+            context,
+            AppRoutes.universe,
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -359,12 +380,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 const SizedBox(height: AppUI.xl),
 
                 // Name (Editable)
-                TextFormField(
+                AppTextField(
                   controller: _nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Name *',
-                    hintText: 'Enter your name',
-                  ),
+                  labelText: 'Name *',
+                  hintText: 'Enter your name',
                   textCapitalization: TextCapitalization.words,
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
@@ -376,12 +395,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 const SizedBox(height: AppUI.lg),
 
                 // Course
-                TextFormField(
+                AppTextField(
                   controller: _courseController,
-                  decoration: const InputDecoration(
-                    labelText: 'Course *',
-                    hintText: 'e.g., B.Tech, MBA, BBA',
-                  ),
+                  labelText: 'Course *',
+                  hintText: 'e.g., B.Tech, MBA, BBA',
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
                       return 'Course is required';
@@ -392,12 +409,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 const SizedBox(height: AppUI.md),
 
                 // Branch
-                TextFormField(
+                AppTextField(
                   controller: _branchController,
-                  decoration: const InputDecoration(
-                    labelText: 'Branch *',
-                    hintText: 'e.g., CSE, ECE, MBA',
-                  ),
+                  labelText: 'Branch *',
+                  hintText: 'e.g., CSE, ECE, MBA',
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
                       return 'Branch is required';
@@ -408,12 +423,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 const SizedBox(height: AppUI.md),
 
                 // Year
-                TextFormField(
+                AppTextField(
                   controller: _yearController,
-                  decoration: const InputDecoration(
-                    labelText: 'Year *',
-                    hintText: 'e.g., 1st Year, 2nd Year, 3rd Year',
-                  ),
+                  labelText: 'Year *',
+                  hintText: 'e.g., 1st Year, 2nd Year, 3rd Year',
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
                       return 'Year is required';
@@ -424,12 +437,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 const SizedBox(height: AppUI.md),
 
                 // Age
-                TextFormField(
+                AppTextField(
                   controller: _ageController,
-                  decoration: const InputDecoration(
-                    labelText: 'Age *',
-                    hintText: 'e.g., 20',
-                  ),
+                  labelText: 'Age *',
+                  hintText: 'e.g., 20',
                   keyboardType: TextInputType.number,
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
@@ -445,12 +456,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 const SizedBox(height: AppUI.md),
 
                 // About Me
-                TextFormField(
+                AppTextField(
                   controller: _aboutController,
-                  decoration: const InputDecoration(
-                    labelText: 'About Me',
-                    hintText: 'Tell us about yourself (optional)',
-                  ),
+                  labelText: 'About Me',
+                  hintText: 'Tell us about yourself (optional)',
                   maxLines: 4,
                 ),
                 const SizedBox(height: AppUI.lg),
@@ -460,11 +469,12 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 const SizedBox(height: AppUI.xl),
 
                 // Save Button
-                AppButton(
+                PremiumCTAButton(
                   label: _isLoading || _isUploading
                       ? (_isUploading ? 'Uploading photos...' : 'Saving...')
                       : 'Complete Profile',
                   onPressed: (_isLoading || _isUploading) ? null : _saveProfile,
+                  showGradient: true,
                 ),
                 const SizedBox(height: AppUI.lg),
               ],

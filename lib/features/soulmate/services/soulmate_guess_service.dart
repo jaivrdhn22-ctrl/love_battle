@@ -16,6 +16,8 @@ class SoulmateGameState {
   final DateTime? lastAttemptAt;
   final DateTime? cooldownUntil;
   final bool permanentlyRevealed;
+  final DateTime? lastPlayedAt;
+  final String? lastSoulmateHash;
 
   SoulmateGameState({
     this.soulmateUid,
@@ -25,6 +27,8 @@ class SoulmateGameState {
     this.lastAttemptAt,
     this.cooldownUntil,
     this.permanentlyRevealed = false,
+    this.lastPlayedAt,
+    this.lastSoulmateHash,
   });
 
   factory SoulmateGameState.fromFirestore(Map<String, dynamic>? data) {
@@ -42,6 +46,11 @@ class SoulmateGameState {
       cooldownUntil = (data['cooldownUntil'] as Timestamp).toDate();
     }
 
+    DateTime? lastPlayedAt;
+    if (data['lastPlayedAt'] is Timestamp) {
+      lastPlayedAt = (data['lastPlayedAt'] as Timestamp).toDate();
+    }
+
     return SoulmateGameState(
       soulmateUid: data['soulmateUid']?.toString(),
       gameUnlocked: data['gameUnlocked'] == true,
@@ -50,6 +59,8 @@ class SoulmateGameState {
       lastAttemptAt: lastAttemptAt,
       cooldownUntil: cooldownUntil,
       permanentlyRevealed: data['permanentlyRevealed'] == true,
+      lastPlayedAt: lastPlayedAt,
+      lastSoulmateHash: data['lastSoulmateHash']?.toString(),
     );
   }
 
@@ -62,6 +73,8 @@ class SoulmateGameState {
       if (lastAttemptAt != null) 'lastAttemptAt': Timestamp.fromDate(lastAttemptAt!),
       if (cooldownUntil != null) 'cooldownUntil': Timestamp.fromDate(cooldownUntil!),
       'permanentlyRevealed': permanentlyRevealed,
+      if (lastPlayedAt != null) 'lastPlayedAt': Timestamp.fromDate(lastPlayedAt!),
+      if (lastSoulmateHash != null) 'lastSoulmateHash': lastSoulmateHash,
     };
   }
 }
@@ -92,8 +105,6 @@ class SoulmateGuessService {
   final Random _random = Random();
 
   // Session tracking (in-memory only, resets on app restart)
-  int _browseCount = 0; // Count of profiles liked or passed
-  bool _gamePlayedThisSession = false;
   AmityProfile? _cachedSoulmateCandidate;
   List<AmityProfile>? _cachedDecoys;
   
@@ -101,10 +112,7 @@ class SoulmateGuessService {
   SoulmateGameState? _cachedGameState;
 
   /// Minimum compatibility threshold for game eligibility
-  static const int _minCompatibilityThreshold = 88;
-
-  /// Minimum profiles browsed (liked or passed) to trigger game
-  static const int _minBrowseCount = 4;
+  static const int _minCompatibilityThreshold = 90;
 
   /// Get Firestore reference for game state
   DocumentReference<Map<String, dynamic>> _getGameStateRef(String uid) {
@@ -171,26 +179,17 @@ class SoulmateGuessService {
 
   /// Initialize session tracking
   void startSession() {
-    _browseCount = 0;
-    _gamePlayedThisSession = false;
     _cachedSoulmateCandidate = null;
     _cachedDecoys = null;
     // Clear cached game state to force refresh
     _cachedGameState = null;
   }
 
-  /// Record a browse action (like or pass)
-  void recordBrowse() {
-    _browseCount++;
-  }
-
   /// Check if user is eligible to play the game
   /// Returns true only if:
-  /// - Compatibility >= 88% with at least one candidate
-  /// - User has browsed (liked or passed) at least 4 profiles in this session
-  /// - Game hasn't been played this session
+  /// - Compatibility >= 90% with at least one candidate
   /// - Game is not permanently revealed
-  /// - Not in cooldown period
+  /// - Game has not been played for the current soulmate set
   /// 
   /// Error Handling:
   /// - Logs errors internally for debugging
@@ -209,51 +208,72 @@ class SoulmateGuessService {
         return false;
       }
 
-      // Check if in cooldown period
-      if (gameState.cooldownUntil != null) {
-        final now = DateTime.now();
-        if (now.isBefore(gameState.cooldownUntil!)) {
+      // Calculate current soulmate hash (hash of all eligible soulmate UIDs)
+      final currentSoulmateHash = await calculateSoulmateHash();
+      
+      // Check if game was already played for this soulmate set
+      if (gameState.lastSoulmateHash != null && 
+          gameState.lastSoulmateHash == currentSoulmateHash &&
+          gameState.lastPlayedAt != null) {
+        if (kDebugMode) {
+          debugPrint('[SoulmateGuessService] Not eligible: Game already played for current soulmate set');
+        }
+        return false;
+      }
+
+      // Prefer stored soulmate UID to prevent filtering loops
+      // Only find a new one if stored soulmate is invalid or doesn't exist
+      AmityProfile? candidate;
+      if (gameState.soulmateUid != null) {
+        // Verify stored soulmate still exists and has >= 90% compatibility
+        final currentUid = _authService.currentUser?.uid;
+        if (currentUid != null) {
+          try {
+            final compatibility = await SoulmateService.getCompatibility(
+              currentUid,
+              gameState.soulmateUid!,
+            );
+            if (compatibility >= _minCompatibilityThreshold) {
+              // Stored soulmate is still valid - use it
+              try {
+                final soulmateDoc = await _db.collection('users').doc(gameState.soulmateUid!).get();
+                if (soulmateDoc.exists) {
+                  candidate = _userService.documentToProfile(soulmateDoc);
+                }
+              } catch (e) {
+                if (kDebugMode) {
+                  debugPrint('[SoulmateGuessService] Error loading stored soulmate: $e');
+                }
+              }
+            }
+          } catch (e) {
+            if (kDebugMode) {
+              debugPrint('[SoulmateGuessService] Error checking stored soulmate compatibility: $e');
+            }
+          }
+        }
+      }
+
+      // If stored soulmate is invalid or doesn't exist, find a new one
+      if (candidate == null) {
+        candidate = await _findSoulmateCandidate();
+        if (candidate == null) {
           if (kDebugMode) {
-            debugPrint('[SoulmateGuessService] Not eligible: In cooldown period until ${gameState.cooldownUntil}');
+            debugPrint('[SoulmateGuessService] Not eligible: No soulmate candidate found (>= 90% compatibility)');
           }
           return false;
         }
       }
 
-      // Don't show if already played this session
-      if (_gamePlayedThisSession) {
-        if (kDebugMode) {
-          debugPrint('[SoulmateGuessService] Not eligible: Game already played this session');
-        }
-        return false;
-      }
-
-      // Check browse count
-      if (_browseCount < _minBrowseCount) {
-        if (kDebugMode) {
-          debugPrint('[SoulmateGuessService] Not eligible: Browse count ($_browseCount) < minimum ($_minBrowseCount)');
-        }
-        return false;
-      }
-
-      // Check if soulmate candidate exists (>= 88% compatibility)
-      final candidate = await _findSoulmateCandidate();
-      if (candidate == null) {
-        if (kDebugMode) {
-          debugPrint('[SoulmateGuessService] Not eligible: No soulmate candidate found (>= 88% compatibility)');
-        }
-        return false;
-      }
-
-      // If game state exists but soulmate UID doesn't match, update it
-      if (gameState.soulmateUid != null && gameState.soulmateUid != candidate.id) {
-        // Soulmate changed, update state
+      // Update game state if soulmate UID changed or is new
+      if (gameState.soulmateUid != candidate.id) {
         await _saveGameState(SoulmateGameState(
           soulmateUid: candidate.id,
           gameUnlocked: true,
           guessed: false,
           correct: false,
           permanentlyRevealed: false,
+          lastSoulmateHash: currentSoulmateHash,
         ));
       } else if (gameState.soulmateUid == null) {
         // First time finding soulmate, save it
@@ -263,6 +283,7 @@ class SoulmateGuessService {
           guessed: false,
           correct: false,
           permanentlyRevealed: false,
+          lastSoulmateHash: currentSoulmateHash,
         ));
       }
 
@@ -280,8 +301,61 @@ class SoulmateGuessService {
     }
   }
 
-  /// Find a soulmate candidate with >= 88% compatibility
+  /// Calculate hash of all eligible soulmates (>= 90% compatibility)
+  /// This hash changes when a new soulmate appears or an existing one disappears
+  Future<String> calculateSoulmateHash() async {
+    try {
+      final currentUid = _authService.currentUser?.uid;
+      if (currentUid == null) return '';
+
+      final userData = await _userService.getCurrentUserData();
+      if (userData == null) return '';
+
+      final currentGender = userData['gender']?.toString().toLowerCase() ?? '';
+      if (currentGender.isEmpty) return '';
+
+      // Get all verified profiles of opposite gender
+      List<AmityProfile> allProfiles;
+      if (currentGender == 'female') {
+        allProfiles = await _recommendationService.getAllVerifiedMales();
+      } else {
+        allProfiles = await _recommendationService.getVerifiedFemales();
+      }
+
+      // Find all soulmates (>= 90% compatibility)
+      final soulmateUids = <String>[];
+      final checkLimit = allProfiles.length.clamp(0, 50);
+      for (var i = 0; i < checkLimit; i++) {
+        final profile = allProfiles[i];
+        try {
+          final compatibility = await SoulmateService.getCompatibility(
+            currentUid,
+            profile.id,
+          );
+          if (compatibility >= 90) {
+            soulmateUids.add(profile.id);
+          }
+        } catch (_) {
+          // Skip on error
+        }
+      }
+
+      // Sort UIDs for consistent hashing
+      soulmateUids.sort();
+      
+      // Create hash from sorted UIDs
+      return soulmateUids.join(',').hashCode.toString();
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('[SoulmateGuessService] Error calculating soulmate hash: $e');
+      }
+      return '';
+    }
+  }
+
+  /// Find a soulmate candidate with >= 90% compatibility
   /// Respects all current filters (gender, campus, verified, etc.)
+  /// Does NOT filter out liked profiles - soulmates must always be findable regardless of swipes
   /// 
   /// Error Handling:
   /// - Logs errors internally for debugging
@@ -332,30 +406,10 @@ class SoulmateGuessService {
         return null;
       }
 
-      // Filter out already liked/passed profiles
-      final likedUserIds = <String>{};
-      try {
-        final likedSnapshot = await _db
-            .collection('likes')
-            .where('fromUid', isEqualTo: currentUid)
-            .limit(500)
-            .get();
-        for (var doc in likedSnapshot.docs) {
-          final toUid = doc.data()['toUid']?.toString();
-          if (toUid != null) {
-            likedUserIds.add(toUid);
-          }
-        }
-      } catch (e) {
-        // Fail-safe: continue without liked filter if query fails
-        if (kDebugMode) {
-          debugPrint('[SoulmateGuessService] _findSoulmateCandidate: Failed to fetch liked profiles, continuing without filter: $e');
-        }
-      }
-
-      // Filter out liked profiles and self
+      // Filter out only self - do NOT filter out liked profiles
+      // Soulmates must always be findable regardless of swipes/likes
       candidatePool = candidatePool
-          .where((profile) => profile.id != currentUid && !likedUserIds.contains(profile.id))
+          .where((profile) => profile.id != currentUid)
           .toList();
 
       if (candidatePool.isEmpty) {
@@ -396,7 +450,7 @@ class SoulmateGuessService {
       // Wait for all compatibility checks
       final results = await Future.wait(compatibilityChecks);
 
-      // Find first profile with >= 88% compatibility
+      // Find first profile with >= 90% compatibility
       for (var entry in results) {
         if (entry.value >= _minCompatibilityThreshold) {
           if (kDebugMode) {
@@ -428,9 +482,10 @@ class SoulmateGuessService {
     return hash.abs() % 5;
   }
 
-  /// Prepare game data: soulmate candidate + 4 decoys
-  /// Returns list of 5 profiles (1 soulmate + 4 decoys) with soulmate at constant position
-  /// Returns null if soulmate candidate or decoys cannot be found
+  /// Prepare game data: soulmate candidate + 0-4 decoys
+  /// Returns list of 5 profiles (1 soulmate + 0-4 decoys + placeholders) with soulmate at constant position
+  /// Decoys are optional - game can run with 0-3 decoys, missing slots filled with placeholders
+  /// Returns null only if soulmate candidate cannot be found
   /// 
   /// Error Handling:
   /// - Logs errors internally for debugging
@@ -454,7 +509,7 @@ class SoulmateGuessService {
         soulmateUid = soulmateCandidate.id;
         _cachedSoulmateCandidate = soulmateCandidate;
       } else {
-        // Load soulmate profile from UID
+        // Load soulmate profile from stored UID and verify it still has >= 90% compatibility
         final currentUid = _authService.currentUser?.uid;
         if (currentUid == null) return null;
 
@@ -462,16 +517,54 @@ class SoulmateGuessService {
           final soulmateDoc = await _db.collection('users').doc(soulmateUid).get();
           if (!soulmateDoc.exists) {
             if (kDebugMode) {
-              debugPrint('[SoulmateGuessService] prepareGameData: Soulmate UID not found in Firestore');
+              debugPrint('[SoulmateGuessService] prepareGameData: Stored soulmate UID not found in Firestore, finding new one');
             }
-            return null;
-          }
-          _cachedSoulmateCandidate = _userService.documentToProfile(soulmateDoc);
-          if (_cachedSoulmateCandidate == null) {
-            if (kDebugMode) {
-              debugPrint('[SoulmateGuessService] prepareGameData: Failed to convert soulmate document to profile');
+            // Stored soulmate doesn't exist - find a new one
+            final soulmateCandidate = await _findSoulmateCandidate();
+            if (soulmateCandidate == null) {
+              return null;
             }
-            return null;
+            soulmateUid = soulmateCandidate.id;
+            _cachedSoulmateCandidate = soulmateCandidate;
+          } else {
+            _cachedSoulmateCandidate = _userService.documentToProfile(soulmateDoc);
+            if (_cachedSoulmateCandidate == null) {
+              if (kDebugMode) {
+                debugPrint('[SoulmateGuessService] prepareGameData: Failed to convert soulmate document to profile');
+              }
+              return null;
+            }
+            
+            // Verify stored soulmate still has >= 90% compatibility
+            try {
+              final compatibility = await SoulmateService.getCompatibility(
+                currentUid,
+                soulmateUid,
+              );
+              if (compatibility < _minCompatibilityThreshold) {
+                if (kDebugMode) {
+                  debugPrint('[SoulmateGuessService] prepareGameData: Stored soulmate no longer has >= 90% compatibility, finding new one');
+                }
+                // Stored soulmate no longer meets criteria - find a new one
+                final soulmateCandidate = await _findSoulmateCandidate();
+                if (soulmateCandidate == null) {
+                  return null;
+                }
+                soulmateUid = soulmateCandidate.id;
+                _cachedSoulmateCandidate = soulmateCandidate;
+              }
+            } catch (e) {
+              if (kDebugMode) {
+                debugPrint('[SoulmateGuessService] prepareGameData: Error checking stored soulmate compatibility: $e');
+              }
+              // On error, try to find a new soulmate
+              final soulmateCandidate = await _findSoulmateCandidate();
+              if (soulmateCandidate == null) {
+                return null;
+              }
+              soulmateUid = soulmateCandidate.id;
+              _cachedSoulmateCandidate = soulmateCandidate;
+            }
           }
         } catch (e) {
           if (kDebugMode) {
@@ -483,20 +576,11 @@ class SoulmateGuessService {
 
       // Use cached decoys if available
       if (_cachedDecoys == null || _cachedDecoys!.length < 4) {
-        // Get decoys (4 profiles with lower compatibility, not already liked)
+        // Get decoys (0-4 profiles with lower compatibility, not already liked)
+        // Decoys are optional - game can run with 0-3 decoys
         final decoys = await _getDecoys(soulmateUid);
-        if (decoys.length < 4) {
-          // Not enough decoys - game cannot be played
-          if (kDebugMode) {
-            debugPrint('[SoulmateGuessService] prepareGameData: Not enough decoys (${decoys.length} < 4)');
-          }
-          // Clear cache so next attempt will try again
-          _cachedSoulmateCandidate = null;
-          _cachedDecoys = null;
-          return null;
-        }
-
-        // Cache decoys
+        
+        // Cache decoys (take up to 4, but allow fewer)
         _cachedDecoys = decoys.take(4).toList();
       }
 
@@ -504,6 +588,7 @@ class SoulmateGuessService {
       final soulmatePosition = _getSoulmatePosition(soulmateUid);
 
       // Create list with soulmate at constant position
+      // Fill missing decoy slots with placeholders if needed
       final allProfiles = <AmityProfile>[];
       int decoyIndex = 0;
       for (int i = 0; i < 5; i++) {
@@ -513,6 +598,9 @@ class SoulmateGuessService {
           if (decoyIndex < _cachedDecoys!.length) {
             allProfiles.add(_cachedDecoys![decoyIndex]);
             decoyIndex++;
+          } else {
+            // Fill missing decoy slot with placeholder
+            allProfiles.add(_createPlaceholderProfile(decoyIndex));
           }
         }
       }
@@ -534,7 +622,8 @@ class SoulmateGuessService {
     }
   }
 
-  /// Get 4 decoy profiles (lower compatibility, not already liked)
+  /// Get 0-4 decoy profiles (lower compatibility, not already liked)
+  /// Decoys are optional - returns as many as available (0-4)
   /// 
   /// Error Handling:
   /// - Logs errors internally for debugging
@@ -635,6 +724,23 @@ class SoulmateGuessService {
     }
   }
 
+  /// Create a placeholder profile for missing decoy slots
+  /// Placeholders are UI-only and will never match the soulmate
+  AmityProfile _createPlaceholderProfile(int index) {
+    return AmityProfile(
+      id: 'placeholder_${DateTime.now().millisecondsSinceEpoch}_$index',
+      name: 'Placeholder',
+      branch: '',
+      year: '',
+      imageUrl: '',
+      bio: '',
+      photoUrls: const [],
+      interests: const [],
+      isRecommended: false,
+      isSelf: false,
+    );
+  }
+
   /// Check if selected profile is the soulmate candidate
   bool isCorrectGuess(AmityProfile selectedProfile) {
     return _cachedSoulmateCandidate?.id == selectedProfile.id;
@@ -654,16 +760,18 @@ class SoulmateGuessService {
       }
 
       final now = DateTime.now();
+      final soulmateHash = await calculateSoulmateHash();
+      
       await _saveGameState(SoulmateGameState(
         soulmateUid: _cachedSoulmateCandidate!.id,
         gameUnlocked: true,
         guessed: true,
         correct: true,
         lastAttemptAt: now,
+        lastPlayedAt: now,
+        lastSoulmateHash: soulmateHash,
         permanentlyRevealed: true,
       ));
-
-      _gamePlayedThisSession = true;
     } catch (e) {
       if (kDebugMode) {
         debugPrint('[SoulmateGuessService] Error handling correct guess: $e');
@@ -671,7 +779,7 @@ class SoulmateGuessService {
     }
   }
 
-  /// Handle wrong guess - save state with cooldown
+  /// Handle wrong guess - save state and lock game
   Future<void> handleWrongGuess() async {
     try {
       final currentUid = _authService.currentUser?.uid;
@@ -680,7 +788,7 @@ class SoulmateGuessService {
       }
 
       final now = DateTime.now();
-      final cooldownUntil = now.add(const Duration(hours: 24));
+      final soulmateHash = await calculateSoulmateHash();
 
       await _saveGameState(SoulmateGameState(
         soulmateUid: _cachedSoulmateCandidate!.id,
@@ -688,11 +796,10 @@ class SoulmateGuessService {
         guessed: false, // Not guessed correctly
         correct: false,
         lastAttemptAt: now,
-        cooldownUntil: cooldownUntil,
+        lastPlayedAt: now,
+        lastSoulmateHash: soulmateHash,
         permanentlyRevealed: false,
       ));
-
-      _gamePlayedThisSession = true;
     } catch (e) {
       if (kDebugMode) {
         debugPrint('[SoulmateGuessService] Error handling wrong guess: $e');
@@ -700,17 +807,36 @@ class SoulmateGuessService {
     }
   }
 
-  /// Mark game as played for this session
-  void markGameAsPlayed() {
-    _gamePlayedThisSession = true;
-  }
-
-  /// Get current browse count (for debugging/testing)
-  int get browseCount => _browseCount;
-
   /// Reset session (useful for testing)
   void resetSession() {
     startSession();
+  }
+
+  /// Global flag: gameAvailable
+  /// Returns true only if all unlock conditions are fulfilled:
+  /// - Soulmate candidate exists (>= 90% compatibility)
+  /// - Game not permanently revealed
+  /// - Game has not been played for current soulmate set
+  Future<bool> get gameAvailable async {
+    // Evaluate eligibility
+    return await isEligible();
+  }
+
+  /// Check if game is truly prepared (can prepare 5 profiles)
+  /// Returns true if prepareGameData can successfully return 5 profiles (with placeholders if needed)
+  /// Decoys are optional, so this returns true if soulmate exists and game is eligible
+  /// This is equivalent to gameAvailable since decoys no longer block game availability
+  Future<bool> isGamePrepared() async {
+    try {
+      // Game is prepared if soulmate exists and game is eligible
+      // Decoys are optional and don't affect availability
+      return await isEligible();
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('[SoulmateGuessService] isGamePrepared: Error checking game preparation: $e');
+      }
+      return false;
+    }
   }
 }
 

@@ -27,9 +27,9 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
     super.initState();
     _tabs = <Widget>[
       HomeScreen(gender: widget.gender),
-      const ChatsScreen(),
-      const InterestsScreen(),
       const MatchesScreen(),
+      const InterestsScreen(),
+      const ChatsScreen(),
     ];
     _controller = PageController(initialPage: _currentIndex);
     
@@ -83,12 +83,12 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
                   NavigationDestination(
                     icon: Icon(Icons.home_outlined),
                     selectedIcon: Icon(Icons.home_rounded),
-                    label: 'Home',
+                    label: 'Discover',
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.chat_bubble_outline_rounded),
-                    selectedIcon: Icon(Icons.chat_bubble_rounded),
-                    label: 'Chat',
+                    icon: Icon(Icons.auto_awesome_outlined),
+                    selectedIcon: Icon(Icons.auto_awesome_rounded),
+                    label: 'Soulmate',
                   ),
                   NavigationDestination(
                     icon: Icon(Icons.favorite_border_rounded),
@@ -96,9 +96,9 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
                     label: 'Interest',
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.auto_awesome_outlined),
-                    selectedIcon: Icon(Icons.auto_awesome_rounded),
-                    label: 'Match',
+                    icon: Icon(Icons.chat_bubble_outline_rounded),
+                    selectedIcon: Icon(Icons.chat_bubble_rounded),
+                    label: 'Chat',
                   ),
                 ],
               ),

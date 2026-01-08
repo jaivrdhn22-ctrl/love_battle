@@ -100,7 +100,7 @@ class _CuriosityBannerState extends State<CuriosityBanner>
               // Message
               Expanded(
                 child: Text(
-                  '✨ Someone extremely compatible may be here…',
+                  'Someone extremely compatible may be here.',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurface,
                     fontWeight: FontWeight.w600,

@@ -55,10 +55,21 @@ void startProfileStreamListener() {
   }
 
   _profileStreamSubscription = stream.listen(
-    (snapshot) {
+    (snapshot) async {
       if (!snapshot.exists) {
         // Document doesn't exist yet, keep current value
         return;
+      }
+
+      // Ensure q_completed field exists (merge true, default false)
+      final data = snapshot.data();
+      if (data != null && !data.containsKey('q_completed')) {
+        final userDoc = userService.currentUserDoc;
+        if (userDoc != null) {
+          await userDoc.set({
+            'q_completed': false,
+          }, SetOptions(merge: true));
+        }
       }
 
       // Convert Firestore document to AmityProfile

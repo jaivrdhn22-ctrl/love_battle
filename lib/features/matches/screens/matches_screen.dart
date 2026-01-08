@@ -1,42 +1,283 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
+import '../../../core/theme/theme.dart' show AppThemeKit;
 import '../../../shared/services/match_service.dart';
 import '../../../shared/services/user_service.dart';
-import '../../../shared/services/chat_service.dart';
+import '../../../shared/widgets/banners.dart';
+import '../../soulmate/widgets/soulmate_game_card_interest.dart';
+import '../../soulmate/services/soulmate_service.dart';
+import '../../soulmate/services/soulmate_guess_service.dart';
+import '../../soulmate/services/soulmate_game_availability_service.dart';
 import '../../chats/screens/chat_detail_screen.dart';
-import '../../../shared/widgets/app_empty_state.dart';
-import '../../profile/models/profile_model.dart';
 
-class MatchesScreen extends StatelessWidget {
+class MatchesScreen extends StatefulWidget {
   const MatchesScreen({super.key});
+
+  @override
+  State<MatchesScreen> createState() => _MatchesScreenState();
+}
+
+class _MatchesScreenState extends State<MatchesScreen> {
+  final MatchService _matchService = MatchService();
+  final UserService _userService = UserService();
+  final SoulmateGuessService _guessService = SoulmateGuessService();
+  final SoulmateGameAvailabilityService _availabilityService = SoulmateGameAvailabilityService();
+  
+  int _soulmateCount = 0;
+  bool _gamePrepared = false;
+  bool _isLoadingGameState = true;
+  bool _gamePlayed = false;
+  
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _usersListener;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserFlags();
+    _startNewUserListener();
+    _loadGameState();
+    
+    // Periodically check game state
+    Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted) {
+        _loadGameState();
+      }
+    });
+  }
+
+  Future<void> _loadGameState() async {
+    try {
+      // SOURCE OF TRUTH: Soulmate count is independent of game readiness
+      // Count all users with compatibility >= 90%
+      final soulmateCount = await _availabilityService.getSoulmateCount();
+      
+      // Game readiness: Check if prepareGameData() can succeed
+      // This is separate from soulmate eligibility
+      bool gamePrepared = false;
+      if (soulmateCount > 0) {
+        // Only check game preparation if soulmates exist
+        // Try to prepare game data to see if it succeeds
+        final gameData = await _guessService.prepareGameData();
+        gamePrepared = gameData != null && gameData.length == 5;
+      }
+      
+      // Check if game was already played for current soulmate set
+      bool gamePlayed = false;
+      if (soulmateCount > 0) {
+        try {
+          // Check if game is eligible to play
+          // If soulmates exist but game is not eligible, it means game was already played
+          final isEligible = await _guessService.isEligible();
+          gamePlayed = !isEligible;
+        } catch (_) {
+          // Fail-safe: assume not played
+          gamePlayed = false;
+        }
+      }
+      
+      if (mounted) {
+        setState(() {
+          _soulmateCount = soulmateCount;
+          _gamePrepared = gamePrepared;
+          _gamePlayed = gamePlayed;
+          _isLoadingGameState = false;
+        });
+      }
+    } catch (e) {
+      // On error, keep soulmate count but reset game state
+      // Soulmate count should remain stable even if game prep fails
+      if (mounted) {
+        setState(() {
+          // Don't reset soulmate count on error - it's independent
+          _gamePrepared = false;
+          _gamePlayed = false;
+          _isLoadingGameState = false;
+        });
+      }
+    }
+  }
+
+  void _handleGameCardTap() {
+    // CTA VISIBILITY RULES (STRICT):
+    // - If X == 0: NO CTA (should not reach here, but fail-safe)
+    // - If X > 0 AND prepareGameData() == true: show ONLY purple CTA -> open game
+    // - If X > 0 AND prepareGameData() == false: show ONLY pink CTA -> show message
+    
+    final hasSoulmates = _soulmateCount > 0;
+    final isGamePrepared = _gamePrepared;
+    final isGameAvailable = hasSoulmates && isGamePrepared && !_gamePlayed;
+    
+    if (isGameAvailable) {
+      // STATE 1: Purple CTA - Direct navigation to game
+      Navigator.pushNamed(context, AppRoutes.soulmateGuessGame);
+    } else if (hasSoulmates) {
+      // STATE 2: Pink CTA - Game not ready, show message
+      // Pink CTA must NEVER open a game
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          content: Text(
+            'No rare destiny found — keep swiping.',
+            style: Theme.of(context).textTheme.bodyMedium,
+            textAlign: TextAlign.center,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    }
+    // If hasSoulmates == false, no CTA should be shown (handled in UI)
+  }
+
+  @override
+  void dispose() {
+    _usersListener?.cancel();
+    super.dispose();
+  }
+
+  /// Listen for new user joins to detect new 90%+ compatible users
+  /// When a new user with >= 90% compatibility joins, refresh soulmate count
+  /// DO NOT write soulmate count to Firestore - it's a derived, read-only value
+  void _startNewUserListener() async {
+    try {
+      final userData = await _userService.getCurrentUserData();
+      if (userData == null) return;
+
+      final currentGender = userData['gender']?.toString().toLowerCase() ?? '';
+      if (currentGender.isEmpty) return;
+
+      // Determine opposite gender
+      final oppositeGender = currentGender == 'female' ? 'male' : 'female';
+
+      // Listen to users collection filtered by opposite gender and verified
+      _usersListener = FirebaseFirestore.instance
+          .collection('users')
+          .where('gender', isEqualTo: oppositeGender)
+          .where('amityVerified', isEqualTo: true)
+          .snapshots()
+          .listen((snapshot) async {
+        // Only process new documents (added)
+        for (var change in snapshot.docChanges) {
+          if (change.type == DocumentChangeType.added) {
+            final newUserDoc = change.doc;
+            final newUserUid = newUserDoc.id;
+            
+            // Get current user UID
+            final currentUid = _userService.currentUserDoc?.id;
+            if (currentUid == null || newUserUid == currentUid) continue;
+
+            // Check if user has completed soulmate quiz
+            final userData = await _userService.getCurrentUserData();
+            if (userData == null) continue;
+
+            final soulmateData = userData['soulmateData'];
+            if (soulmateData == null || soulmateData is! Map) continue;
+            if (soulmateData['completed'] != true) continue;
+
+            // Check compatibility with new user
+            try {
+              final compatibility = await SoulmateService.getCompatibility(
+                currentUid,
+                newUserUid,
+              );
+
+              if (compatibility >= 90) {
+                // New 90%+ compatible user joined - refresh soulmate count
+                // DO NOT write to Firestore - count is derived, read-only
+                // Reload game state to refresh count and check game readiness
+                if (mounted) {
+                  _loadGameState();
+                }
+              }
+            } catch (_) {
+              // Skip on error
+            }
+          }
+        }
+      });
+    } catch (_) {
+      // Fail-safe: silently ignore errors
+    }
+  }
+
+  Future<void> _loadUserFlags() async {
+    try {
+      // DO NOT call updateSoulmateLinkedCount() - soulmate count is derived, read-only
+      // Game state will be loaded by _loadGameState() which calculates count independently
+    } catch (_) {
+      // Fail-safe: keep defaults
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final matchService = MatchService();
-    final userService = UserService();
-    final chatService = ChatService();
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Matches'),
+        title: const Text('Soulmate'),
+        backgroundColor: AppThemeKit.background,
       ),
       body: SafeArea(
-        child: StreamBuilder<List<Map<String, dynamic>>>(
-          stream: matchService.getMatchedUsersWithTimestamp(),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppThemeKit.spacingMD),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Verified Amity strip at top of this tab
+              const VerifiedAmityBanner(),
+              const SizedBox(height: AppThemeKit.spacingMD),
+              
+              // PART 1: MATCH SEGMENT
+              _buildMatchSegment(context, theme),
+              
+              const SizedBox(height: AppThemeKit.spacingLG),
+              
+              // PART 2: TRACK SEGMENT
+              _buildTrackSegment(context, theme),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMatchSegment(BuildContext context, ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Matches',
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 16),
+        StreamBuilder<List<Map<String, dynamic>>>(
+          stream: _matchService.getMatchedUsersWithTimestamp(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(32),
+                  child: CircularProgressIndicator(),
+                ),
+              );
             }
 
             if (snapshot.hasError) {
-              // Fail safe: fallback to current UI without crash
-              try {
-                return Center(
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(32),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
                         'Error loading matches',
@@ -51,27 +292,48 @@ class MatchesScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                );
-              } catch (e) {
-                return const Center(child: Text('Unable to load matches'));
-              }
+                ),
+              );
             }
 
             final matches = snapshot.data ?? [];
 
             if (matches.isEmpty) {
-              return const AppEmptyState(
-                icon: Icons.auto_awesome_rounded,
-                title: "No matches yet",
-                subtitle:
-                    "When you and someone like each other, chat unlocks here.",
+              return Container(
+                padding: const EdgeInsets.all(32),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: theme.colorScheme.outlineVariant,
+                    width: 1,
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 48,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'You have no matches – keep exploring.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
               );
             }
 
             return ListView.separated(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
               itemCount: matches.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final match = matches[index];
                 final matchedUid = match['userId'] as String?;
@@ -87,10 +349,17 @@ class MatchesScreen extends StatelessWidget {
                       .get(),
                   builder: (context, userSnapshot) {
                     if (userSnapshot.connectionState == ConnectionState.waiting) {
-                      return const Card(
-                        child: ListTile(
-                          leading: CircularProgressIndicator(),
+                      return Container(
+                        height: 80,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surface,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: theme.colorScheme.outlineVariant,
+                            width: 1,
+                          ),
                         ),
+                        child: const Center(child: CircularProgressIndicator()),
                       );
                     }
 
@@ -98,68 +367,82 @@ class MatchesScreen extends StatelessWidget {
                       return const SizedBox.shrink();
                     }
 
-                    final profile =
-                        userService.documentToProfile(userSnapshot.data!);
+                    final profile = _userService.documentToProfile(userSnapshot.data!);
                     if (profile == null) {
                       return const SizedBox.shrink();
                     }
 
                     final avatarUrl = profile.primaryPhotoUrl.trim();
-                    return Card(
-                      child: StreamBuilder<String?>(
-                        stream: chatService.getLastMessage(matchedUid),
-                        builder: (context, messageSnapshot) {
-                          final lastMessage = messageSnapshot.data;
-                          final hasChat = lastMessage != null && lastMessage.isNotEmpty;
-
-                          return ListTile(
-                            leading: CircleAvatar(
-                              radius: 22,
-                              backgroundImage:
-                                  avatarUrl.isEmpty ? null : NetworkImage(avatarUrl),
+                    return InkWell(
+                      onTap: () {
+                        Navigator.pushNamed(
+                          context,
+                          AppRoutes.chatDetail,
+                          arguments: ChatDetailArgs(profile: profile),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surface,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: theme.colorScheme.outlineVariant,
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 64,
+                              height: 64,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                image: avatarUrl.isNotEmpty
+                                    ? DecorationImage(
+                                        image: NetworkImage(avatarUrl),
+                                        fit: BoxFit.cover,
+                                      )
+                                    : null,
+                                color: avatarUrl.isEmpty
+                                    ? theme.colorScheme.surfaceContainerHighest
+                                    : null,
+                              ),
                               child: avatarUrl.isEmpty
-                                  ? const Icon(Icons.person_rounded)
+                                  ? Icon(
+                                      Icons.person_rounded,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    )
                                   : null,
                             ),
-                            title: Text(
-                              profile.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: hasChat
-                                ? Text(
-                                    lastMessage,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: theme.colorScheme.onSurfaceVariant,
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    profile.name,
+                                    style: theme.textTheme.titleMedium?.copyWith(
+                                      fontWeight: FontWeight.w600,
                                     ),
-                                  )
-                                : null,
-                            trailing: StreamBuilder<bool>(
-                              stream: chatService.hasSayHiBeenSent(matchedUid),
-                              builder: (context, sayHiSnapshot) {
-                                final hasSayHi = sayHiSnapshot.data ?? false;
-                                
-                                if (hasChat || hasSayHi) {
-                                  return const Icon(Icons.chevron_right_rounded);
-                                }
-                                
-                                return _SayHiButton(
-                                  matchedUid: matchedUid,
-                                  profile: profile,
-                                );
-                              },
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${profile.branch} • ${profile.year}',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                            onTap: () {
-                              Navigator.pushNamed(
-                                context,
-                                AppRoutes.chatDetail,
-                                arguments: ChatDetailArgs(profile: profile),
-                              );
-                            },
-                          );
-                        },
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
                       ),
                     );
                   },
@@ -168,109 +451,99 @@ class MatchesScreen extends StatelessWidget {
             );
           },
         ),
-      ),
+      ],
     );
   }
-}
 
-/// Say Hi button widget
-/// Sends auto message "Hey 👋 nice to match with you!" on tap
-/// Prevents spam, updates UI after sending
-class _SayHiButton extends StatefulWidget {
-  const _SayHiButton({
-    required this.matchedUid,
-    required this.profile,
-  });
-
-  final String matchedUid;
-  final AmityProfile profile;
-
-  @override
-  State<_SayHiButton> createState() => _SayHiButtonState();
-}
-
-class _SayHiButtonState extends State<_SayHiButton> {
-  final ChatService _chatService = ChatService();
-  bool _isSending = false;
-  bool _hasSent = false;
-
-  /// Phase-2: Enhanced Say Hi with retry logic and better error handling
-  Future<void> _handleSayHi() async {
-    if (_isSending || _hasSent) return;
-
-    setState(() {
-      _isSending = true;
-    });
-
-    // Retry logic: attempt up to 2 times with exponential backoff
-    int attempts = 0;
-    const maxAttempts = 2;
-    bool success = false;
-
-    while (attempts < maxAttempts && !success) {
-      try {
-        success = await _chatService.sendSayHi(widget.matchedUid)
-            .timeout(const Duration(seconds: 10), onTimeout: () => false);
-        
-        if (success) {
-          break; // Success, exit retry loop
-        }
-      } catch (e) {
-        // Continue to retry on error
-      }
-      
-      attempts++;
-      if (attempts < maxAttempts) {
-        // Exponential backoff: wait 500ms, 1000ms
-        await Future.delayed(Duration(milliseconds: 500 * attempts));
-      }
-    }
-
-    if (mounted) {
-      setState(() {
-        _hasSent = success;
-        _isSending = false;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_hasSent) {
-      return Chip(
-        label: const Text('Hi Sent ✓'),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 8,
-          vertical: 4,
-        ),
-        visualDensity: VisualDensity.compact,
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+  Widget _buildTrackSegment(BuildContext context, ThemeData theme) {
+    if (_isLoadingGameState) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Track',
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Center(child: CircularProgressIndicator()),
+        ],
       );
     }
 
-    return InkWell(
-      onTap: _isSending ? null : _handleSayHi,
-      borderRadius: BorderRadius.circular(20),
-      child: Chip(
-        label: _isSending
-            ? const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                ),
-              )
-            : const Text('Say Hi 👋'),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 8,
-          vertical: 4,
+    // Display dynamic count
+    final displayCount = _soulmateCount;
+    
+    // Check ALL conditions for purple CTA:
+    // 1. X > 0 (soulmateCount > 0)
+    // 2. gamePrepared == true
+    // 3. Game not already played for current soulmate set
+    final hasSoulmates = _soulmateCount > 0;
+    final isGamePrepared = _gamePrepared;
+    final isGameAvailable = hasSoulmates && isGamePrepared && !_gamePlayed;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Track',
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
         ),
-        visualDensity: VisualDensity.compact,
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
+        const SizedBox(height: 16),
+        
+        // Soulmates count text (always show)
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: theme.colorScheme.outlineVariant,
+              width: 1,
+            ),
+          ),
+          child: Text(
+            'Soulmates available for you: $displayCount',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        
+        const SizedBox(height: 16),
+        
+        // CTA VISIBILITY RULES (STRICT):
+        // - If X == 0: show NO CTA (neither pink nor purple)
+        // - If X > 0 AND prepareGameData() == true: show ONLY purple CTA
+        // - If X > 0 AND prepareGameData() == false: show ONLY pink CTA
+        if (hasSoulmates && isGameAvailable)
+          // Purple CTA - only show when X > 0 AND game is prepared AND not played
+          SoulmateGameCardInterest(
+            isGameAvailable: true,
+            onTap: _handleGameCardTap,
+          )
+        else if (hasSoulmates)
+          // Pink CTA - show when X > 0 BUT game is NOT prepared
+          SoulmateGameCardInterest(
+            isGameAvailable: false,
+            onTap: _handleGameCardTap,
+          ),
+        // If hasSoulmates == false, no CTA is shown (X == 0)
+        
+        const SizedBox(height: 16),
+        
+        // Trust microcopy
+        Text(
+          'This game returns whenever a new soulmate joins your universe.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ],
     );
   }
+
 }
-
-

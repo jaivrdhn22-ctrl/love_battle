@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/constants/app_routes.dart';
+import '../../../core/theme/theme.dart';
 import '../../../features/profile/models/profile_model.dart';
-import '../../../features/profile/screens/full_profile_screen.dart';
 import '../../../shared/services/like_service.dart';
 import '../../../shared/services/match_service.dart';
 import '../../../shared/services/auth_service.dart';
@@ -16,6 +16,8 @@ import '../../matches/widgets/soulmate_popup.dart';
 import '../../chats/screens/chat_detail_screen.dart';
 import '../services/soulmate_guess_service.dart';
 import '../services/soulmate_service.dart';
+import '../widgets/wrong_selection_banner.dart';
+import '../widgets/success_selection_banner.dart';
 
 /// Soulmate Guess Game Screen
 /// Shows 5 blurred profile cards, user has 1 free guess to find the soulmate
@@ -43,7 +45,6 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
   late AnimationController _celebrationController;
   late AnimationController _revealController;
   late Animation<double> _celebrationScale;
-  late Animation<double> _celebrationRotation;
   late Animation<double> _revealOpacity;
 
   @override
@@ -71,13 +72,6 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
       ),
     );
 
-    _celebrationRotation = Tween<double>(begin: 0.0, end: 2 * pi).animate(
-      CurvedAnimation(
-        parent: _celebrationController,
-        curve: Curves.easeOut,
-      ),
-    );
-
     _revealOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(
         parent: _revealController,
@@ -88,19 +82,6 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
 
   Future<void> _loadGameData() async {
     try {
-      // Phase-2: Check if game is eligible before loading
-      final isEligible = await _guessService.isEligible();
-      if (!isEligible) {
-        // Game not eligible (permanently revealed or in cooldown) - show graceful error card
-        if (mounted) {
-          setState(() {
-            _isLoading = false;
-            _gameProfiles = null; // Signal that game failed to load
-          });
-        }
-        return;
-      }
-
       final profiles = await _guessService.prepareGameData();
       if (profiles == null || profiles.length != 5) {
         // No game data available - show graceful error card and return
@@ -145,9 +126,6 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
       _selectedIndex = index;
     });
 
-    // Mark game as played
-    _guessService.markGameAsPlayed();
-
     if (isCorrect) {
       // Correct guess - save state and show celebration
       await _guessService.handleCorrectGuess();
@@ -155,60 +133,25 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
       await Future.delayed(const Duration(milliseconds: 600));
       _revealController.forward();
     } else {
-      // Wrong guess - save state with cooldown and show emotional popup
+      // Wrong guess - save state and lock game
+      // Banner will be shown automatically in UI when _hasGuessed && !_isCorrectGuess
       await _guessService.handleWrongGuess();
-      await Future.delayed(const Duration(milliseconds: 500));
-      if (mounted) {
-        await _showWrongGuessPopup();
-      }
     }
   }
 
-  Future<void> _showWrongGuessPopup() async {
-    await showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppUI.r24),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.favorite_outline_rounded,
-              size: 48,
-              color: Theme.of(context).colorScheme.error.withValues(alpha: 200),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Wrong guess 😩',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Try again later. You can play again after 24 hours.\nKeep swiping… the right person will reveal themselves ❤️',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
-                    height: 1.5,
-                  ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop(); // Close popup
-              Navigator.of(context).pop(); // Return to home
-            },
-            child: const Text('Continue'),
-          ),
-        ],
-      ),
+  Future<void> _navigateToHome() async {
+    // Navigate to Discover/Home after banner completes (2 seconds)
+    if (!mounted) return;
+    
+    final userData = await _userService.getCurrentUserData();
+    final gender = userData?['gender']?.toString() ?? 'female';
+    
+    // Pop game screen and return to Discover (Home screen)
+    Navigator.of(context).pop();
+    Navigator.pushReplacementNamed(
+      context,
+      AppRoutes.home,
+      arguments: gender,
     );
   }
 
@@ -367,13 +310,6 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
     }
   }
 
-  void _openProfile(AmityProfile profile) {
-    Navigator.pushNamed(
-      context,
-      AppRoutes.profile,
-      arguments: FullProfileArgs(profile: profile),
-    );
-  }
 
   /// Builds a soft, subtle error card when game fails to load
   /// Replaces ugly black SnackBar with premium UI
@@ -417,7 +353,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
               ),
               const SizedBox(height: 16),
               Text(
-                'No rare destiny detected right now ❤️',
+                'No rare destiny detected right now.',
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: theme.colorScheme.onSurface,
@@ -465,7 +401,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Soulmate Guess Game'),
+        title: const Text('Soulmate Game'),
         centerTitle: true,
       ),
       body: SafeArea(
@@ -480,7 +416,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
                       children: [
                         // Instructions
                         Text(
-                          'Find your soulmate among these 5 profiles',
+                          'Pick 1 among 5',
                           style: theme.textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -488,141 +424,129 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'You have 1 free guess. Tap a card to reveal your destiny.',
+                          'You have 1 free guess. Tap a profile to reveal your destiny.',
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: AppColors.textSecondary,
                           ),
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 32),
-                        // Game cards grid
-                        GridView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            mainAxisSpacing: 16,
-                            crossAxisSpacing: 16,
-                            childAspectRatio: 0.75,
+                        // Circular layout for 5 profiles
+                        _buildCircularLayout(theme),
+                        // Wrong selection banner (shown during wrong guess)
+                        if (_hasGuessed && !_isCorrectGuess) ...[
+                          const SizedBox(height: 32),
+                          WrongSelectionBanner(
+                            onComplete: _navigateToHome,
                           ),
-                          itemCount: _gameProfiles!.length,
-                          itemBuilder: (context, index) {
-                            final profile = _gameProfiles![index];
-                            final isSelected = _selectedIndex == index;
-                            final isRevealed = _hasGuessed && isSelected && _isCorrectGuess;
-                            final isWrong = _hasGuessed && isSelected && !_isCorrectGuess;
-
-                            return _GameCard(
-                              profile: profile,
-                              isBlurred: !isRevealed && _hasGuessed,
-                              isSelected: isSelected,
-                              isCorrect: isRevealed,
-                              isWrong: isWrong,
-                              celebrationScale: _celebrationScale,
-                              celebrationRotation: _celebrationRotation,
-                              revealOpacity: _revealOpacity,
-                              onTap: _hasGuessed ? null : () => _handleGuess(index),
-                            );
-                          },
-                        ),
-                        // Success message and actions (shown after correct guess)
+                        ],
+                        // Success banner (shown after correct guess)
                         if (_hasGuessed && _isCorrectGuess && _soulmateCandidate != null) ...[
                           const SizedBox(height: 32),
                           FadeTransition(
                             opacity: _revealOpacity,
-                            child: Column(
-                              children: [
-                                Text(
-                                  'Fate chose you well ❤️',
-                                  style: theme.textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                  textAlign: TextAlign.center,
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'This rare connection is real.',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: AppColors.textSecondary,
-                                  ),
-                                  textAlign: TextAlign.center,
-                                ),
-                                const SizedBox(height: 24),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    FilledButton.icon(
-                                      onPressed: () => _openProfile(_soulmateCandidate!),
-                                      icon: const Icon(Icons.person_outline_rounded),
-                                      label: const Text('Open Profile'),
-                                      style: FilledButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 20,
-                                          vertical: 12,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    FilledButton.icon(
-                                      onPressed: () => _handleLike(_soulmateCandidate!),
-                                      icon: const Icon(Icons.favorite_rounded),
-                                      label: const Text('Like'),
-                                      style: FilledButton.styleFrom(
-                                        backgroundColor: theme.colorScheme.primary,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 20,
-                                          vertical: 12,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    OutlinedButton.icon(
-                                      onPressed: () => _handlePass(_soulmateCandidate!),
-                                      icon: const Icon(Icons.close_rounded),
-                                      label: const Text('Pass'),
-                                      style: OutlinedButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 20,
-                                          vertical: 12,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                            child: SuccessSelectionBanner(
+                              profile: _soulmateCandidate!,
+                              onLike: () => _handleLike(_soulmateCandidate!),
+                              onPass: () => _handlePass(_soulmateCandidate!),
                             ),
                           ),
                         ],
+                        const SizedBox(height: 24),
+                        // Trust microcopy
+                        Text(
+                          'This game returns whenever a new soulmate joins your universe.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
                       ],
                     ),
                   ),
       ),
     );
   }
+
+  /// Build circular layout for 5 profiles
+  Widget _buildCircularLayout(ThemeData theme) {
+    return Container(
+      height: 400,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // Outer circle border (simple border when active, no glow)
+          if (_hasGuessed && _isCorrectGuess)
+            Container(
+              width: 380,
+              height: 380,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: AppThemeKit.lavender.withOpacity(0.3),
+                  width: 1.5,
+                ),
+              ),
+            ),
+          // Profile options arranged in circle
+          ...List.generate(_gameProfiles!.length, (index) {
+            final profile = _gameProfiles![index];
+            final isSelected = _selectedIndex == index;
+            final isRevealed = _hasGuessed && isSelected && _isCorrectGuess;
+            final isWrong = _hasGuessed && isSelected && !_isCorrectGuess;
+            final isBlurred = !isRevealed && _hasGuessed;
+
+            // Calculate position in circle (evenly spaced, spacing 16 between options)
+            // For 5 cards with 100px width and 16px spacing:
+            // chord = 100 + 16 = 116px
+            // radius = chord / (2 * sin(36°)) ≈ 98.6px
+            final angle = (index * 2 * pi / 5) - (pi / 2); // Start from top
+            final radius = 98.6; // Calculated for 16px spacing between 100px containers
+            final x = radius * cos(angle);
+            final y = radius * sin(angle);
+
+            return Positioned(
+              left: 200 + x - 50, // Center at 200, offset by half width (50)
+              top: 200 + y - 50,  // Center at 200, offset by half height (50)
+              child: _CircularProfileOption(
+                profile: profile,
+                isSelected: isSelected,
+                isRevealed: isRevealed,
+                isWrong: isWrong,
+                isBlurred: isBlurred,
+                celebrationScale: _celebrationScale,
+                revealOpacity: _revealOpacity,
+                onTap: _hasGuessed ? null : () => _handleGuess(index),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
 }
 
-/// Game card widget with blur effect
-class _GameCard extends StatelessWidget {
-  const _GameCard({
+/// Circular profile option widget
+/// Rounded photo (radius 20), name (weight 600), year (weight 300)
+/// Spacing 16 between options
+class _CircularProfileOption extends StatelessWidget {
+  const _CircularProfileOption({
     required this.profile,
-    required this.isBlurred,
     required this.isSelected,
-    required this.isCorrect,
+    required this.isRevealed,
     required this.isWrong,
+    required this.isBlurred,
     required this.celebrationScale,
-    required this.celebrationRotation,
     required this.revealOpacity,
     this.onTap,
   });
 
   final AmityProfile profile;
-  final bool isBlurred;
   final bool isSelected;
-  final bool isCorrect;
+  final bool isRevealed;
   final bool isWrong;
+  final bool isBlurred;
   final Animation<double> celebrationScale;
-  final Animation<double> celebrationRotation;
   final Animation<double> revealOpacity;
   final VoidCallback? onTap;
 
@@ -633,147 +557,126 @@ class _GameCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: AnimatedBuilder(
-        animation: Listenable.merge([celebrationScale, celebrationRotation, revealOpacity]),
+        animation: Listenable.merge([celebrationScale, revealOpacity]),
         builder: (context, child) {
           return Transform.scale(
-            scale: isCorrect ? celebrationScale.value : 1.0,
-            child: Transform.rotate(
-              angle: isCorrect ? celebrationRotation.value : 0.0,
-              child: Opacity(
-                opacity: isWrong ? 0.5 : 1.0,
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppUI.r24),
-                    border: Border.all(
-                      color: isCorrect
-                          ? theme.colorScheme.primary
-                          : isWrong
-                              ? theme.colorScheme.error
+            scale: isRevealed ? celebrationScale.value : 1.0,
+            child: Opacity(
+              opacity: isWrong ? 0.5 : 1.0,
+              child: Container(
+                width: 100,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Rounded photo container (radius 20, no glow effects)
+                    Container(
+                      width: 100,
+                      height: 100,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: isSelected && isRevealed
+                              ? AppThemeKit.lavender.withOpacity(0.3)
                               : theme.colorScheme.outlineVariant,
-                      width: isSelected ? 3 : 1.5,
-                    ),
-                    boxShadow: [
-                      if (isCorrect)
-                        BoxShadow(
-                          color: theme.colorScheme.primary.withValues(alpha: 40),
-                          blurRadius: 16,
-                          spreadRadius: 2,
+                          width: isSelected ? 1.5 : 1,
                         ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppUI.r24),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        // Profile image
-                        Image.network(
-                          profile.primaryPhotoUrl,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                            color: theme.colorScheme.surfaceContainerHighest,
-                            alignment: Alignment.center,
-                            child: Icon(
-                              Icons.person_rounded,
-                              size: 40,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                        // Blur overlay
-                        if (isBlurred)
-                          Positioned.fill(
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 20),
-                              ),
-                              child: BackdropFilter(
-                                filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                                child: Container(
-                                  color: Colors.transparent,
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            // Profile image
+                            Image.network(
+                              profile.primaryPhotoUrl,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(
+                                color: theme.colorScheme.surfaceContainerHighest,
+                                alignment: Alignment.center,
+                                child: Icon(
+                                  Icons.person_rounded,
+                                  size: 40,
+                                  color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
                             ),
-                          ),
-                        // Gradient overlay
-                        Positioned.fill(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  Colors.black.withValues(alpha: 0),
-                                  Colors.black.withValues(alpha: 0),
-                                  Colors.black.withValues(alpha: isBlurred ? 40 : 75),
-                                ],
-                                stops: const [0.0, 0.7, 1.0],
+                            // Blur overlay
+                            if (isBlurred)
+                              Positioned.fill(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 20),
+                                  ),
+                                  child: BackdropFilter(
+                                    filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                                    child: Container(
+                                      color: Colors.transparent,
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
+                            // Status indicator (no glow, simple overlay)
+                            if (isRevealed)
+                              Positioned.fill(
+                                child: Container(
+                                  color: AppThemeKit.lavender.withOpacity(0.15),
+                                  alignment: Alignment.center,
+                                  child: Icon(
+                                    Icons.favorite_rounded,
+                                    size: 32,
+                                    color: AppThemeKit.lavender,
+                                  ),
+                                ),
+                              ),
+                            if (isWrong)
+                              Positioned.fill(
+                                child: Container(
+                                  color: theme.colorScheme.error.withOpacity(0.1),
+                                  alignment: Alignment.center,
+                                  child: Icon(
+                                    Icons.close_rounded,
+                                    size: 32,
+                                    color: theme.colorScheme.error,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                        // Status indicator
-                        if (isCorrect)
-                          Positioned.fill(
-                            child: Container(
-                              color: theme.colorScheme.primary.withValues(alpha: 20),
-                              alignment: Alignment.center,
-                              child: Icon(
-                                Icons.favorite_rounded,
-                                size: 48,
-                                color: theme.colorScheme.primary,
-                              ),
-                            ),
-                          ),
-                        if (isWrong)
-                          Positioned.fill(
-                            child: Container(
-                              color: theme.colorScheme.error.withValues(alpha: 10),
-                              alignment: Alignment.center,
-                              child: Icon(
-                                Icons.close_rounded,
-                                size: 48,
-                                color: theme.colorScheme.error,
-                              ),
-                            ),
-                          ),
-                        // Profile info (only shown when revealed)
-                        if (!isBlurred)
-                          Positioned(
-                            left: 12,
-                            right: 12,
-                            bottom: 12,
-                            child: FadeTransition(
-                              opacity: revealOpacity,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    profile.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.titleMedium?.copyWith(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    '${profile.branch} • ${profile.year}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: Colors.white.withValues(alpha: 235),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                      ],
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 8),
+                    // Name (weight 600)
+                    if (!isBlurred)
+                      FadeTransition(
+                        opacity: revealOpacity,
+                        child: Text(
+                          profile.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    const SizedBox(height: 2),
+                    // Year (weight 300)
+                    if (!isBlurred)
+                      FadeTransition(
+                        opacity: revealOpacity,
+                        child: Text(
+                          profile.year,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w300,
+                            color: AppColors.textSecondary,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
