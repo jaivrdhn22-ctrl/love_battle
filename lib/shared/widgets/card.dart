@@ -26,39 +26,40 @@ class PremiumProfileCard extends StatelessWidget {
         width: screenWidth,
         height: screenHeight,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppThemeKit.radius20),
+          borderRadius: BorderRadius.circular(20),
           color: AppThemeKit.surface,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppThemeKit.radius20),
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
           child: Stack(
             children: [
-              // Photo dominant area (75% of card)
+              // Image with AspectRatio 3/4, but fill screen for full-screen card
               Positioned.fill(
-                child: FractionallySizedBox(
-                  heightFactor: 0.75,
-                  child: Image.network(
-                    profile.primaryPhotoUrl,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      color: AppThemeKit.surfaceVariant,
-                      alignment: Alignment.center,
-                      child: Icon(
-                        Icons.person_rounded,
-                        size: 64,
-                        color: AppThemeKit.textSecondary,
-                      ),
+                child: Image.network(
+                  profile.primaryPhotoUrl,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    color: AppThemeKit.surfaceVariant,
+                    alignment: Alignment.center,
+                    child: Icon(
+                      Icons.person_rounded,
+                      size: 64,
+                      color: AppThemeKit.textSecondary,
                     ),
                   ),
                 ),
               ),
-              // Text block below image (25% of card)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: screenHeight * 0.25,
-                child: Container(
+              // Gradient overlay
+              Positioned.fill(
+                child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
@@ -69,34 +70,44 @@ class PremiumProfileCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  padding: const EdgeInsets.fromLTRB(
-                    AppThemeKit.spacingMD,
-                    AppThemeKit.spacingLG,
-                    AppThemeKit.spacingMD,
-                    AppThemeKit.spacingMD,
-                  ),
+                ),
+              ),
+              // Footer with name and year
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Name only (weight 600)
+                      // Name (weight 600)
                       Text(
                         profile.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        softWrap: true,
                         style: AppThemeKit.headlineMedium.copyWith(
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(height: 4),
                       // Year only (weight 300)
-                      if (profile.year.isNotEmpty)
+                      if (profile.year.isNotEmpty) ...[
+                        const SizedBox(height: 4),
                         Text(
                           profile.year,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          softWrap: true,
                           style: AppThemeKit.bodyMedium.copyWith(
                             color: Colors.white.withOpacity(0.9),
                             fontWeight: FontWeight.w300,
                           ),
                         ),
+                      ],
                     ],
                   ),
                 ),

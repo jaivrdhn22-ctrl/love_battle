@@ -319,29 +319,25 @@ class _SwipeCard extends StatelessWidget {
     final heroTag = 'profile-photo-${profile.id}';
 
     return InkWell(
-      borderRadius: BorderRadius.circular(AppUI.r28),
+      borderRadius: BorderRadius.circular(20),
       onTap: onProfileTap,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppUI.r28),
+          borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 3),
-              blurRadius: 11,
-              offset: const Offset(0, 5),
-            ),
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 2.5),
-              blurRadius: 4,
-              offset: const Offset(0, 1),
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
         child: Card(
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppUI.r28),
+            borderRadius: BorderRadius.circular(20),
             side: BorderSide(color: theme.colorScheme.outlineVariant),
           ),
+          clipBehavior: Clip.antiAlias,
           child: Stack(
             children: [
               Positioned.fill(
@@ -362,12 +358,8 @@ class _SwipeCard extends StatelessWidget {
                   ),
                 ),
               ),
-              // Overlay bottom 20% of the PHOTO with gradient
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: (MediaQuery.sizeOf(context).height * 0.56 * 0.20).clamp(60, 120).toDouble(),
+              // Gradient overlay
+              Positioned.fill(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -381,67 +373,78 @@ class _SwipeCard extends StatelessWidget {
                   ),
                 ),
               ),
-              // Text overlay on bottom 20% of photo
+              // Footer with name and year
               Positioned(
-                left: AppThemeKit.spacingMD,
-                right: AppThemeKit.spacingMD,
-                bottom: AppThemeKit.spacingMD,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Name (weight 600)
-                    Text(
-                      profile.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppThemeKit.headlineSmall.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  constraints: const BoxConstraints(
+                    minHeight: 0,
+                    maxHeight: double.infinity,
+                  ),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Name (weight 600)
+                      Text(
+                        profile.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        softWrap: false,
+                        style: AppThemeKit.headlineSmall.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    // Course + year (weight 300)
-                    Text(
-                      '${profile.branch} • ${profile.year}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppThemeKit.subtitle.copyWith(
-                        color: Colors.white.withOpacity(0.9),
-                        fontWeight: FontWeight.w300,
+                      const SizedBox(height: 4),
+                      // Course + year (weight 300)
+                      Text(
+                        '${profile.branch} • ${profile.year}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        softWrap: false,
+                        style: AppThemeKit.subtitle.copyWith(
+                          color: Colors.white.withOpacity(0.9),
+                          fontWeight: FontWeight.w300,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    // 2 interests chips grey default
-                    if (profile.interests.isNotEmpty)
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        children: profile.interests.take(2).map((interest) {
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: Colors.white.withOpacity(0.3),
-                                width: 1,
+                      const SizedBox(height: 6),
+                      // 2 interests chips grey default
+                      if (profile.interests.isNotEmpty)
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: profile.interests.take(2).map((interest) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
                               ),
-                            ),
-                            child: Text(
-                              interest,
-                              style: AppThemeKit.caption.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w300,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.2),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: Colors.white.withOpacity(0.3),
+                                  width: 1,
+                                ),
                               ),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                  ],
+                              child: Text(
+                                interest,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppThemeKit.caption.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w300,
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -476,7 +479,7 @@ class _SwipeBackground extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 22),
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(AppUI.r28),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
       child: Row(

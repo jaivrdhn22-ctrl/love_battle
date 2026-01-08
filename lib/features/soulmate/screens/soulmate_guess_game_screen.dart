@@ -653,6 +653,7 @@ class _CircularProfileOption extends StatelessWidget {
                           profile.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
+                          softWrap: true,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                             color: theme.colorScheme.onSurface,
@@ -669,6 +670,7 @@ class _CircularProfileOption extends StatelessWidget {
                           profile.year,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
+                          softWrap: true,
                           style: theme.textTheme.bodySmall?.copyWith(
                             fontWeight: FontWeight.w300,
                             color: AppColors.textSecondary,

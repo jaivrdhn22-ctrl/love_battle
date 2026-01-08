@@ -39,73 +39,73 @@ class AppTheme {
       displayLarge: TextStyle(
         color: AppColors.textPrimary,
         fontSize: 57,
-        fontWeight: FontWeight.w400,
+        fontWeight: FontWeight.w600,
         height: 1.05,
       ),
       displayMedium: TextStyle(
         color: AppColors.textPrimary,
         fontSize: 45,
-        fontWeight: FontWeight.w400,
+        fontWeight: FontWeight.w600,
         height: 1.08,
       ),
       displaySmall: TextStyle(
         color: AppColors.textPrimary,
         fontSize: 34,
-        fontWeight: FontWeight.w400,
+        fontWeight: FontWeight.w600,
         height: 1.12,
       ),
       headlineLarge: TextStyle(
         color: AppColors.textPrimary,
         fontSize: 30,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         height: 1.15,
       ),
       headlineMedium: TextStyle(
         color: AppColors.textPrimary,
         fontSize: 26,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         height: 1.18,
       ),
       headlineSmall: TextStyle(
         color: AppColors.textPrimary,
         fontSize: 22,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         height: 1.2,
       ),
       titleLarge: TextStyle(
         color: AppColors.textPrimary,
         fontSize: 20,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         height: 1.2,
       ),
       titleMedium: TextStyle(
         color: AppColors.textPrimary,
         fontSize: 16,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         height: 1.25,
       ),
       titleSmall: TextStyle(
         color: AppColors.textPrimary,
         fontSize: 14,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         height: 1.25,
       ),
       bodyLarge: TextStyle(
         color: AppColors.textPrimary,
         fontSize: 16,
-        fontWeight: FontWeight.w400,
+        fontWeight: FontWeight.w500,
         height: 1.35,
       ),
       bodyMedium: TextStyle(
         color: AppColors.textPrimary,
         fontSize: 14,
-        fontWeight: FontWeight.w400,
+        fontWeight: FontWeight.w500,
         height: 1.35,
       ),
       bodySmall: TextStyle(
         color: AppColors.textSecondary,
         fontSize: 12,
-        fontWeight: FontWeight.w400,
+        fontWeight: FontWeight.w300,
         height: 1.3,
       ),
       labelLarge: TextStyle(
@@ -151,11 +151,11 @@ class AppTheme {
       ),
       cardTheme: CardThemeData(
         color: colorScheme.surface,
-        shadowColor: Colors.black.withValues(alpha: 9), // Reduced by ~50%
+        shadowColor: Colors.black.withValues(alpha: 6),
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppUI.r20),
-          side: BorderSide(color: colorScheme.outlineVariant),
+          side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 80)),
         ),
         clipBehavior: Clip.antiAlias,
       ),
@@ -209,9 +209,9 @@ class AppTheme {
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.onPrimary,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppUI.r16),
+            borderRadius: BorderRadius.circular(999),
           ),
           textStyle: const TextStyle(
             fontSize: 16,
@@ -223,9 +223,9 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primary,
           side: BorderSide(color: AppColors.primary, width: 1.5),
-          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppUI.r16),
+            borderRadius: BorderRadius.circular(999),
           ),
           textStyle: const TextStyle(
             fontSize: 16,
@@ -245,28 +245,28 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: colorScheme.surface,
+        fillColor: colorScheme.surfaceVariant,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppUI.r16),
+          borderRadius: BorderRadius.circular(AppUI.r20),
           borderSide: BorderSide(color: AppColors.border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppUI.r16),
+          borderRadius: BorderRadius.circular(AppUI.r20),
           borderSide: BorderSide(color: AppColors.border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppUI.r16),
+          borderRadius: BorderRadius.circular(AppUI.r20),
           borderSide: BorderSide(color: AppColors.primary, width: 2),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppUI.r16),
+          borderRadius: BorderRadius.circular(AppUI.r20),
           borderSide: BorderSide(color: AppColors.error),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppUI.r16),
+          borderRadius: BorderRadius.circular(AppUI.r20),
           borderSide: BorderSide(color: AppColors.error, width: 2),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: <TargetPlatform, PageTransitionsBuilder>{

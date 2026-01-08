@@ -53,7 +53,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     end: Alignment.bottomRight,
                     colors: [
                       AppThemeKit.rosePinkLight,
-                      AppThemeKit.lavenderLight,
+                      Colors.white,
                     ],
                   ),
                 ),
@@ -61,7 +61,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   child: Text(
                     'amor',
                     style: AppThemeKit.headlineLarge.copyWith(
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       color: AppThemeKit.rosePink,
                       letterSpacing: -1.2,
                     ),
@@ -84,11 +84,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       textAlign: TextAlign.center,
                       style: AppThemeKit.bodyMedium.copyWith(
                         color: AppThemeKit.textSecondary,
-                        fontWeight: FontWeight.w400,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
 
-                    const SizedBox(height: AppThemeKit.spacingXL),
+                    const SizedBox(height: AppThemeKit.spacingLG),
 
                     // Primary CTA: pill stadium button
                     // Rose 60% + lavender 40% only on CTA border/focus

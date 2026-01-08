@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../features/soulmate/services/soulmate_service.dart';
+import '../../core/theme/theme.dart';
 
-class MatchPopup extends StatelessWidget {
+class MatchPopup extends StatefulWidget {
   const MatchPopup({
     super.key,
     required this.currentUserPhoto,
@@ -22,18 +23,61 @@ class MatchPopup extends StatelessWidget {
   final VoidCallback onContinueBrowsing;
 
   @override
+  State<MatchPopup> createState() => _MatchPopupState();
+}
+
+class _MatchPopupState extends State<MatchPopup> with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      duration: const Duration(milliseconds: 300),
+      vsync: this,
+    );
+    _scaleAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+    );
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.all(24),
-      child: Container(
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(24),
-        ),
-        padding: const EdgeInsets.all(24),
+      child: ScaleTransition(
+        scale: _scaleAnimation,
+        child: Container(
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: AppThemeKit.lavender.withOpacity(0.25),
+                blurRadius: 24,
+                spreadRadius: 2,
+                offset: const Offset(0, 8),
+              ),
+              BoxShadow(
+                color: Colors.black.withOpacity(0.1),
+                blurRadius: 16,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.fromLTRB(32, 32, 32, 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -53,7 +97,7 @@ class MatchPopup extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 _ProfilePhotoCircle(
-                  photoUrl: currentUserPhoto,
+                  photoUrl: widget.currentUserPhoto,
                   size: 80,
                 ),
                 const SizedBox(width: 16),
@@ -64,7 +108,7 @@ class MatchPopup extends StatelessWidget {
                 ),
                 const SizedBox(width: 16),
                 _ProfilePhotoCircle(
-                  photoUrl: matchedUserPhoto,
+                  photoUrl: widget.matchedUserPhoto,
                   size: 80,
                 ),
               ],
@@ -73,7 +117,7 @@ class MatchPopup extends StatelessWidget {
             
             // Compatibility percentage
             FutureBuilder<int>(
-              future: SoulmateService.getCompatibility(currentUserUid, matchedUserUid),
+              future: SoulmateService.getCompatibility(widget.currentUserUid, widget.matchedUserUid),
               builder: (context, snapshot) {
                 // Show loading or fallback
                 final compatibility = snapshot.data ?? 72;
@@ -118,7 +162,7 @@ class MatchPopup extends StatelessWidget {
             
             // Matched user name
             Text(
-              'You and $matchedUserName liked each other!',
+              'You and ${widget.matchedUserName} liked each other!',
               style: theme.textTheme.bodyLarge?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
@@ -131,7 +175,7 @@ class MatchPopup extends StatelessWidget {
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: onContinueBrowsing,
+                    onPressed: widget.onContinueBrowsing,
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
@@ -141,7 +185,7 @@ class MatchPopup extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: FilledButton(
-                    onPressed: onStartChat,
+                    onPressed: widget.onStartChat,
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
@@ -151,6 +195,7 @@ class MatchPopup extends StatelessWidget {
               ],
             ),
           ],
+        ),
         ),
       ),
     );

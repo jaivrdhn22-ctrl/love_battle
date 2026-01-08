@@ -119,20 +119,27 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                         bottom: 16,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
                               profile.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              softWrap: true,
                               style: theme.textTheme.headlineSmall?.copyWith(
                                 color: Colors.white,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               '${profile.branch} • ${profile.year}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              softWrap: true,
                               style: theme.textTheme.bodyLarge?.copyWith(
                                 color: Colors.white.withValues(alpha: 235),
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w300,
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -152,7 +159,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
               ),
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+                  padding: const EdgeInsets.fromLTRB(16, 24, 16, 120),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -168,7 +175,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 12),
                               Text(
                                 profile.bio,
                                 style: theme.textTheme.bodyMedium?.copyWith(
@@ -180,8 +187,8 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 14),
-                      if (profile.interests.isNotEmpty)
+                      if (profile.interests.isNotEmpty) ...[
+                        const SizedBox(height: 24),
                         Card(
                           child: Padding(
                             padding: const EdgeInsets.all(16),
@@ -194,7 +201,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
-                                const SizedBox(height: 10),
+                                const SizedBox(height: 12),
                                 Wrap(
                                   spacing: 10,
                                   runSpacing: 10,
@@ -206,8 +213,9 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                             ),
                           ),
                         ),
+                      ],
                       if (matched) ...[
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 24),
                         Card(
                           color: theme.colorScheme.primaryContainer,
                           child: Padding(

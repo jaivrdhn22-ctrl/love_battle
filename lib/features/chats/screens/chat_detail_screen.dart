@@ -149,7 +149,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
                   return ListView.builder(
                     controller: _scroll,
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
                     itemCount: messages.length,
                     itemBuilder: (context, index) {
                       final m = messages[index];
@@ -173,21 +173,17 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                         child: ConstrainedBox(
                           constraints: BoxConstraints(maxWidth: maxBubbleWidth),
                           child: Container(
-                            margin: const EdgeInsets.symmetric(vertical: 6),
+                            margin: const EdgeInsets.symmetric(vertical: 8),
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
+                              horizontal: 14,
+                              vertical: 12,
                             ),
                             decoration: BoxDecoration(
                               color: bg,
-                              borderRadius: BorderRadius.circular(16),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.05),
-                                  blurRadius: 4,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: Colors.black.withOpacity(0.04),
+                              ),
                             ),
                             child: Text(
                               m.text,
@@ -204,7 +200,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
               child: Row(
                 children: [
                   Expanded(
@@ -214,44 +210,112 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                       onSubmitted: (_) => _send(),
                       minLines: 1,
                       maxLines: 4,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         hintText: 'Message',
+                        hintStyle: AppThemeKit.placeholderText,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(999),
+                          borderSide: BorderSide(
+                            color: theme.colorScheme.outlineVariant,
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(999),
+                          borderSide: BorderSide(
+                            color: theme.colorScheme.outlineVariant,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(999),
+                          borderSide: BorderSide(
+                            color: theme.colorScheme.primary,
+                            width: 1.5,
+                          ),
+                        ),
+                        fillColor: theme.colorScheme.surface,
+                        filled: true,
                       ),
                     ),
                   ),
                   const SizedBox(width: 10),
-                  // Call CTA with lavender tint
-                  IconButton(
-                    onPressed: () {
-                      // TODO: Implement call functionality
-                    },
-                    icon: const Icon(Icons.call_rounded),
-                    color: AppThemeKit.lavender,
-                    style: IconButton.styleFrom(
-                      backgroundColor: AppThemeKit.lavenderLight,
+                  // Call CTA with lavender tint - equal-sized circular container
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: AppThemeKit.lavenderLight,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.08),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () {
+                          // TODO: Implement call functionality
+                        },
+                        borderRadius: BorderRadius.circular(24),
+                        child: Center(
+                          child: Icon(
+                            Icons.call_rounded,
+                            color: AppThemeKit.lavender,
+                            size: 22,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 10),
                   ValueListenableBuilder<TextEditingValue>(
                     valueListenable: _composer,
                     builder: (context, value, _) {
                       final canSend = value.text.trim().isNotEmpty && !_isSending;
-                      return FilledButton(
-                        onPressed: canSend ? _send : null,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppThemeKit.rosePink,
-                          foregroundColor: AppThemeKit.onPrimary,
+                      return Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: canSend ? AppThemeKit.lavender : theme.colorScheme.surfaceContainerHighest,
+                          shape: BoxShape.circle,
+                          boxShadow: canSend ? [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.08),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ] : null,
                         ),
-                        child: _isSending
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: AppThemeKit.onPrimary,
-                                ),
-                              )
-                            : const Icon(Icons.send_rounded),
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: canSend ? _send : null,
+                            borderRadius: BorderRadius.circular(24),
+                            child: Center(
+                              child: _isSending
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: AppThemeKit.onPrimary,
+                                      ),
+                                    )
+                                  : Icon(
+                                      Icons.send_rounded,
+                                      color: canSend ? AppThemeKit.onSecondary : theme.colorScheme.onSurfaceVariant,
+                                      size: 22,
+                                    ),
+                            ),
+                          ),
+                        ),
                       );
                     },
                   ),

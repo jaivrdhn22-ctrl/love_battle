@@ -25,6 +25,7 @@ class ChatsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Chat'),
+        centerTitle: true,
       ),
       body: SafeArea(
         child: StreamBuilder<List<Map<String, dynamic>>>(
@@ -67,7 +68,7 @@ class ChatsScreen extends StatelessWidget {
             }
 
             return ListView.separated(
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
               itemCount: chats.length,
               separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
@@ -129,9 +130,16 @@ class ChatsScreen extends StatelessWidget {
                               color: theme.colorScheme.surface,
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
-                                color: theme.colorScheme.outlineVariant,
+                                color: theme.colorScheme.outlineVariant.withValues(alpha: 90),
                                 width: 1,
                               ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.04),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
                             ),
                             child: Row(
                               children: [
@@ -150,6 +158,9 @@ class ChatsScreen extends StatelessWidget {
                                     color: avatarUrl.isEmpty
                                         ? theme.colorScheme.surfaceContainerHighest
                                         : null,
+                                    border: Border.all(
+                                      color: theme.colorScheme.outlineVariant,
+                                    ),
                                   ),
                                   child: avatarUrl.isEmpty
                                       ? Icon(

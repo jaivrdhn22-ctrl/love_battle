@@ -63,8 +63,16 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
             decoration: BoxDecoration(
               color: theme.colorScheme.surface,
               borderRadius: BorderRadius.circular(AppUI.r24),
-              border: Border.all(color: theme.colorScheme.outlineVariant),
-              boxShadow: AppUI.softShadow(Colors.black),
+              border: Border.all(
+                color: theme.colorScheme.outlineVariant.withValues(alpha: 90),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.03),
+                  blurRadius: 12,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(AppUI.r24),

@@ -26,6 +26,7 @@ class _InterestsScreenState extends State<InterestsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Interest'),
+        centerTitle: true,
       ),
       body: SafeArea(
         child: StreamBuilder<List<String>>(
@@ -67,15 +68,17 @@ class _InterestsScreenState extends State<InterestsScreen> {
                 child: AppEmptyState(
                   icon: Icons.favorite_rounded,
                   title: 'No likes yet',
-                  subtitle:
-                      'Profiles you like will be saved here so you can revisit them anytime.',
+                  subtitle: 'Profiles you liked will appear here.',
                 ),
               );
             }
 
             // Build list of liked profiles only (no game card)
+            // Get bottom navigation bar height for proper padding
+            final bottomNavBarHeight = MediaQuery.of(context).padding.bottom + 80; // Approximate nav bar height
+            
             return ListView.separated(
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
+              padding: EdgeInsets.fromLTRB(16, 18, 16, bottomNavBarHeight + 12),
               itemCount: last5Ids.length,
               separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
@@ -88,17 +91,19 @@ class _InterestsScreenState extends State<InterestsScreen> {
                       .get(),
                   builder: (context, userSnapshot) {
                     if (userSnapshot.connectionState == ConnectionState.waiting) {
-                      return Container(
-                        height: 200,
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surface,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: theme.colorScheme.outlineVariant,
-                            width: 1,
+                      return AspectRatio(
+                        aspectRatio: 3 / 4,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surface,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: theme.colorScheme.outlineVariant,
+                              width: 1,
+                            ),
                           ),
+                          child: const Center(child: CircularProgressIndicator()),
                         ),
-                        child: const Center(child: CircularProgressIndicator()),
                       );
                     }
 
@@ -111,7 +116,7 @@ class _InterestsScreenState extends State<InterestsScreen> {
                       return const SizedBox.shrink();
                     }
 
-                    // Photo dominant card (75% minimum photo, text below)
+                    // Standardized profile card with AspectRatio 3/4
                     return GestureDetector(
                       onTap: () {
                         Navigator.pushNamed(
@@ -120,20 +125,27 @@ class _InterestsScreenState extends State<InterestsScreen> {
                           arguments: FullProfileArgs(profile: profile),
                         );
                       },
-                      child: Container(
-                        height: 200,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(AppThemeKit.radius20),
-                          color: AppThemeKit.surface,
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(AppThemeKit.radius20),
-                          child: Stack(
-                            children: [
-                              // Photo dominant area (75% of card)
-                              Positioned.fill(
-                                child: FractionallySizedBox(
-                                  heightFactor: 0.75,
+                      child: AspectRatio(
+                        aspectRatio: 3 / 4,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(20),
+                            color: AppThemeKit.surface,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.08),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(20),
+                            clipBehavior: Clip.antiAlias,
+                            child: Stack(
+                              children: [
+                                // Image fills the card
+                                Positioned.fill(
                                   child: Image.network(
                                     profile.primaryPhotoUrl,
                                     fit: BoxFit.cover,
@@ -148,56 +160,67 @@ class _InterestsScreenState extends State<InterestsScreen> {
                                     ),
                                   ),
                                 ),
-                              ),
-                              // Text block below image (25% of card)
-                              Positioned(
-                                left: 0,
-                                right: 0,
-                                bottom: 0,
-                                height: 50,
-                                child: Container(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    AppThemeKit.spacingMD,
-                                    AppThemeKit.spacingSM,
-                                    AppThemeKit.spacingMD,
-                                    AppThemeKit.spacingSM,
+                                // Gradient overlay
+                                Positioned.fill(
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          Colors.transparent,
+                                          Colors.black.withOpacity(0.7),
+                                        ],
+                                      ),
+                                    ),
                                   ),
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        Colors.transparent,
-                                        Colors.black.withOpacity(0.7),
+                                ),
+                                // Footer with name and year
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  bottom: 0,
+                                  child: Container(
+                                    constraints: const BoxConstraints(
+                                      minHeight: 0,
+                                      maxHeight: double.infinity,
+                                    ),
+                                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        // Name (weight 600)
+                                        Text(
+                                          profile.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          softWrap: false,
+                                          style: AppThemeKit.headlineSmall.copyWith(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        // Year only (weight 300)
+                                        if (profile.year.isNotEmpty) ...[
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            profile.year,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            softWrap: false,
+                                            style: AppThemeKit.bodySmall.copyWith(
+                                              color: Colors.white.withOpacity(0.9),
+                                              fontWeight: FontWeight.w300,
+                                            ),
+                                          ),
+                                        ],
                                       ],
                                     ),
                                   ),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      // Name (weight 600)
-                                      Text(
-                                        profile.name,
-                                        style: AppThemeKit.headlineSmall.copyWith(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      // Year only (weight 300)
-                                      if (profile.year.isNotEmpty)
-                                        Text(
-                                          profile.year,
-                                          style: AppThemeKit.bodySmall.copyWith(
-                                            color: Colors.white.withOpacity(0.9),
-                                            fontWeight: FontWeight.w300,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
