@@ -6,6 +6,7 @@ import '../../../core/constants/app_routes.dart';
 import '../../../core/state/social_state.dart';
 import '../../../core/theme/theme.dart';
 import '../../../features/chats/screens/chat_detail_screen.dart';
+import '../../../features/discover/screens/discover_screen.dart';
 import '../../../features/matches/widgets/soulmate_popup.dart';
 import '../../../features/profile/models/profile_model.dart';
 import '../../../features/profile/screens/full_profile_screen.dart';
@@ -17,7 +18,6 @@ import '../../../shared/services/match_service.dart';
 import '../../../shared/services/recommendation_service.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/match_popup.dart';
-import '../../../shared/widgets/card.dart';
 import '../../../shared/widgets/banners.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -440,111 +440,13 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    if (widget.profiles.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppThemeKit.spacingXL),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.people_outline_rounded,
-                size: 64,
-                color: AppThemeKit.textSecondary,
-              ),
-              const SizedBox(height: AppThemeKit.spacingMD),
-              Text(
-                'Profiles will appear here once verified.',
-                textAlign: TextAlign.center,
-                style: AppThemeKit.bodyMedium.copyWith(
-                  color: AppThemeKit.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final hasMore = _currentIndex < widget.profiles.length;
-    final AmityProfile? activeProfile =
-        hasMore ? widget.profiles[_currentIndex] : null;
-
-    return hasMore && activeProfile != null
-        ? GestureDetector(
-            onDoubleTap: () => widget.onProfileTap(activeProfile),
-            child: Dismissible(
-              key: ValueKey(activeProfile.id),
-              direction: DismissDirection.horizontal,
-              background: Container(
-                color: theme.colorScheme.primary.withValues(alpha: 16),
-                alignment: Alignment.centerLeft,
-                padding: const EdgeInsets.only(left: 32),
-                child: Icon(
-                  Icons.favorite_rounded,
-                  color: theme.colorScheme.primary,
-                  size: 48,
-                ),
-              ),
-              secondaryBackground: Container(
-                color: theme.colorScheme.error.withValues(alpha: 12),
-                alignment: Alignment.centerRight,
-                padding: const EdgeInsets.only(right: 32),
-                child: Icon(
-                  Icons.close_rounded,
-                  color: theme.colorScheme.error,
-                  size: 48,
-                ),
-              ),
-              onDismissed: (direction) {
-                try {
-                  final liked = direction != DismissDirection.endToStart;
-                  _handleAction(liked, activeProfile);
-                } catch (_) {
-                  if (mounted) {
-                    if (_currentIndex < widget.profiles.length - 1) {
-                      setState(() {
-                        _currentIndex++;
-                      });
-                    } else {
-                      setState(() {
-                        _currentIndex = widget.profiles.length;
-                      });
-                    }
-                  }
-                }
-              },
-              child: PremiumProfileCard(
-                profile: activeProfile,
-                onTap: () => widget.onProfileTap(activeProfile),
-              ),
-            ),
-          )
-        : Center(
-            child: Padding(
-              padding: const EdgeInsets.all(AppThemeKit.spacingXL),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.favorite_border_rounded,
-                    size: 64,
-                    color: AppThemeKit.textSecondary,
-                  ),
-                  const SizedBox(height: AppThemeKit.spacingMD),
-                  Text(
-                    "You've seen all profiles for now.\nNew drops arrive soon.",
-                    textAlign: TextAlign.center,
-                    style: AppThemeKit.bodyMedium.copyWith(
-                      color: AppThemeKit.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
+    return DiscoverScreen(
+      profiles: widget.profiles,
+      onProfileTap: widget.onProfileTap,
+      onSwipe: widget.onSwipe,
+      onSwipeLeft: (profile) => _handleAction(false, profile),
+      onSwipeRight: (profile) => _handleAction(true, profile),
+    );
   }
 }
 

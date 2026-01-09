@@ -193,8 +193,6 @@ class _SwipeEngineState extends State<SwipeEngine> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cardHeight =
-        (MediaQuery.sizeOf(context).height * 0.56).clamp(340, 520).toDouble();
 
     if (widget.profiles.isEmpty) {
       return Padding(
@@ -230,8 +228,7 @@ class _SwipeEngineState extends State<SwipeEngine> {
           ),
         ),
         const SizedBox(height: 16),
-        SizedBox(
-          height: cardHeight,
+        Expanded(
           child: hasMore && activeProfile != null
               ? Center(
                   child: AnimatedSwitcher(
