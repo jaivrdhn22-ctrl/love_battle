@@ -19,18 +19,13 @@ class MainTabsScreen extends StatefulWidget {
 class _MainTabsScreenState extends State<MainTabsScreen> {
   int _currentIndex = 0;
 
-  late final List<Widget> _tabs;
+  // FIX 1: Remove 'final' since we reassign in build()
+  late List<Widget> _tabs;
   late final PageController _controller;
 
   @override
   void initState() {
     super.initState();
-    _tabs = <Widget>[
-      HomeScreen(gender: widget.gender),
-      const MatchesScreen(),
-      const InterestsScreen(),
-      const ChatsScreen(),
-    ];
     _controller = PageController(initialPage: _currentIndex);
     
     // Start listening to Firestore profile changes
@@ -40,8 +35,8 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
 
   @override
   void dispose() {
+    // FIX 2: Keep dispose() to prevent memory leaks
     _controller.dispose();
-    // Stop listening when screen is disposed (user logs out or navigates away)
     stopProfileStreamListener();
     super.dispose();
   }
@@ -49,12 +44,38 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    
+    // Initialize tabs each build (must access theme context)
+    _tabs = <Widget>[
+      // KEY FIX: Wrap each screen with opaque Container
+      Container(
+        color: theme.colorScheme.background,
+        child: HomeScreen(gender: widget.gender),
+      ),
+      Container(
+        color: theme.colorScheme.background,
+        child: const MatchesScreen(),
+      ),
+      Container(
+        color: theme.colorScheme.background,
+        child: const InterestsScreen(),
+      ),
+      Container(
+        color: theme.colorScheme.background,
+        child: const ChatsScreen(),
+      ),
+    ];
+    
     return Scaffold(
+      // KEY FIX: Set Scaffold background color
+      backgroundColor: theme.colorScheme.background,
+      
       body: PageView(
         controller: _controller,
         physics: const NeverScrollableScrollPhysics(),
         children: _tabs,
       ),
+      
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(

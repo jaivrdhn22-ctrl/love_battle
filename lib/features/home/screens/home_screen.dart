@@ -294,6 +294,7 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
   final AuthService _authService = AuthService();
   bool _isProcessingLike = false;
   final Set<String> _processedProfiles = {};
+  double _scrollProgress = 0.0;
 
   Future<void> _handleAction(bool liked, AmityProfile profile) async {
     if (!mounted || _isProcessingLike || _processedProfiles.contains(profile.id)) {
@@ -308,10 +309,12 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
     if (_currentIndex < widget.profiles.length - 1) {
       setState(() {
         _currentIndex++;
+        _scrollProgress = 0.0; // Reset scroll progress for new profile
       });
     } else {
       setState(() {
         _currentIndex = widget.profiles.length;
+        _scrollProgress = 0.0;
       });
     }
 
@@ -438,6 +441,7 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
     }
   }
 
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -473,54 +477,105 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
         hasMore ? widget.profiles[_currentIndex] : null;
 
     return hasMore && activeProfile != null
-        ? GestureDetector(
-            onDoubleTap: () => widget.onProfileTap(activeProfile),
-            child: Dismissible(
-              key: ValueKey(activeProfile.id),
-              direction: DismissDirection.horizontal,
-              background: Container(
-                color: theme.colorScheme.primary.withValues(alpha: 16),
-                alignment: Alignment.centerLeft,
-                padding: const EdgeInsets.only(left: 32),
-                child: Icon(
-                  Icons.favorite_rounded,
-                  color: theme.colorScheme.primary,
-                  size: 48,
-                ),
-              ),
-              secondaryBackground: Container(
-                color: theme.colorScheme.error.withValues(alpha: 12),
-                alignment: Alignment.centerRight,
-                padding: const EdgeInsets.only(right: 32),
-                child: Icon(
-                  Icons.close_rounded,
-                  color: theme.colorScheme.error,
-                  size: 48,
-                ),
-              ),
-              onDismissed: (direction) {
-                try {
-                  final liked = direction != DismissDirection.endToStart;
-                  _handleAction(liked, activeProfile);
-                } catch (_) {
-                  if (mounted) {
-                    if (_currentIndex < widget.profiles.length - 1) {
-                      setState(() {
-                        _currentIndex++;
-                      });
-                    } else {
-                      setState(() {
-                        _currentIndex = widget.profiles.length;
-                      });
+        ? Stack(
+            children: [
+              // Swipeable profile card
+              GestureDetector(
+                onDoubleTap: () => widget.onProfileTap(activeProfile),
+                child: Dismissible(
+                  key: ValueKey(activeProfile.id),
+                  direction: DismissDirection.horizontal,
+                  movementDuration: const Duration(milliseconds: 200),
+                  resizeDuration: const Duration(milliseconds: 200),
+                  background: Container(
+                    color: theme.colorScheme.primary.withValues(alpha: 16),
+                    alignment: Alignment.centerLeft,
+                    padding: const EdgeInsets.only(left: 32),
+                    child: Icon(
+                      Icons.favorite_rounded,
+                      color: theme.colorScheme.primary,
+                      size: 48,
+                    ),
+                  ),
+                  secondaryBackground: Container(
+                    color: theme.colorScheme.error.withValues(alpha: 12),
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.only(right: 32),
+                    child: Icon(
+                      Icons.close_rounded,
+                      color: theme.colorScheme.error,
+                      size: 48,
+                    ),
+                  ),
+                  onDismissed: (direction) {
+                    try {
+                      final liked = direction != DismissDirection.endToStart;
+                      _handleAction(liked, activeProfile);
+                    } catch (_) {
+                      if (mounted) {
+                        if (_currentIndex < widget.profiles.length - 1) {
+                          setState(() {
+                            _currentIndex++;
+                          });
+                        } else {
+                          setState(() {
+                            _currentIndex = widget.profiles.length;
+                          });
+                        }
+                      }
                     }
-                  }
-                }
-              },
-              child: PremiumProfileCard(
-                profile: activeProfile,
-                onTap: () => widget.onProfileTap(activeProfile),
+                  },
+                  child: PremiumProfileCard(
+                    profile: activeProfile,
+                    onTap: () => widget.onProfileTap(activeProfile),
+                    onScrollProgress: (progress) {
+                      setState(() {
+                        _scrollProgress = progress;
+                      });
+                    },
+                  ),
+                ),
               ),
-            ),
+              
+              // Action buttons - appear only after scrolling through all content
+              // Fade in when scroll progress reaches 0.75, fully visible at 1.0
+              if (_scrollProgress >= 0.75)
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  child: SafeArea(
+                    bottom: true,
+                    child: AnimatedOpacity(
+                      opacity: ((_scrollProgress - 0.75) / 0.25).clamp(0.0, 1.0),
+                      duration: const Duration(milliseconds: 200),
+                      child: Padding(
+                        padding: const EdgeInsets.only(
+                          bottom: AppThemeKit.spacingXL,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            // Pass button
+                            _ActionButton(
+                              icon: Icons.close_rounded,
+                              color: theme.colorScheme.error,
+                              onTap: () => _handleAction(false, activeProfile),
+                            ),
+                            const SizedBox(width: AppThemeKit.spacingLG),
+                            // Like button
+                            _ActionButton(
+                              icon: Icons.favorite_rounded,
+                              color: theme.colorScheme.primary,
+                              onTap: () => _handleAction(true, activeProfile),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           )
         : Center(
             child: Padding(
@@ -545,6 +600,55 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
               ),
             ),
           );
+  }
+}
+
+/// Floating action button for like/pass actions
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 56,
+      height: 56,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.15),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+          BoxShadow(
+            color: Colors.black.withOpacity(0.1),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(28),
+          child: Icon(
+            icon,
+            color: color,
+            size: 28,
+          ),
+        ),
+      ),
+    );
   }
 }
 
