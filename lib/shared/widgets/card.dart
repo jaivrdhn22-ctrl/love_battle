@@ -1,11 +1,9 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../../core/theme/theme.dart';
 import '../../features/profile/models/profile_model.dart';
 
-/// Romantic Premium Profile Card
-/// Full-screen scrollable profile with animated text transitions
-/// Swipeable from any scroll position
+/// Bumble-like Discover Profile Card
+/// Clean, deterministic layout with content-driven sizing
 class PremiumProfileCard extends StatefulWidget {
   const PremiumProfileCard({
     super.key,
@@ -53,75 +51,45 @@ class _PremiumProfileCardState extends State<PremiumProfileCard> {
 
   @override
   Widget build(BuildContext context) {
-    final screenHeight = MediaQuery.of(context).size.height;
-    final screenWidth = MediaQuery.of(context).size.width;
-    final photos = widget.profile.photos.where((url) => url.isNotEmpty).toList();
-    final hasPhotos = photos.isNotEmpty;
-    final bool isSinglePhoto = photos.length == 1;
-    final double heroHeight = screenHeight;
+    // Use model's single source of truth for valid photos
+    final validPhotos = widget.profile.validPhotos;
+    final photoCount = widget.profile.validPhotoCount;
+    
+    // Debug logging (temporary for verification)
+    assert(photoCount == validPhotos.length, 
+        'Photo count mismatch: photoCount=$photoCount, validPhotos.length=${validPhotos.length}');
+    debugPrint('[PremiumProfileCard] Profile ${widget.profile.id} (${widget.profile.name}): '
+        'photoCount=$photoCount, validPhotos=${validPhotos.length}');
+    if (photoCount == 0) {
+      debugPrint('[PremiumProfileCard] WARNING: Profile ${widget.profile.id} has ZERO valid photos');
+    }
     
     return GestureDetector(
       onDoubleTap: widget.onTap,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(28),
         child: Container(
-          width: screenWidth,
-          height: screenHeight,
           color: AppThemeKit.background,
           child: SingleChildScrollView(
             controller: _scrollController,
             physics: const ClampingScrollPhysics(),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Hero Photo (First Photo) - Full screen with animated text overlay
-                if (hasPhotos && photos.isNotEmpty)
-                  _HeroPhotoSection(
-                    photoUrl: photos.first,
-                    screenHeight: heroHeight,
-                    screenWidth: screenWidth,
-                    profile: widget.profile,
-                    scrollOffset: _scrollOffset,
-                  )
-                else
-                  _HeroPhotoSection(
-                    photoUrl: '',
-                    screenHeight: heroHeight,
-                    screenWidth: screenWidth,
-                    profile: widget.profile,
-                    scrollOffset: _scrollOffset,
-                  ),
+                // Photo section - behavior based on photo count
+                _PhotoSection(
+                  photoCount: photoCount,
+                  photos: validPhotos,
+                ),
                 
-                // Info section that appears between photo 1 and photo 2
-                if (photos.length > 1)
-  _ScrollInfoSection(
-    profile: widget.profile,
-    scrollOffset: _scrollOffset,
-    triggerOffset: heroHeight - 120,
-  ),
-
-const SizedBox(height: 16),
-                
-                // Additional Photos (Photo 2+) - Clean, full-width, no overlay with soft spacing
-                if (photos.length > 1)
-  ...photos.sublist(1).map((photoUrl) {
-    return Padding(
-      padding: EdgeInsets.only(top: screenHeight * 0.06),
-      child: _CleanPhotoSection(
-        photoUrl: photoUrl,
-        screenHeight: screenHeight,
-        screenWidth: screenWidth,
-      ),
-    );
-  }).toList(),
-                
-                // Info cards section - appears after all photos
-                _InfoCardsSection(
+                // Info section - renders immediately after photos
+                _InfoSection(
                   profile: widget.profile,
-                  screenWidth: screenWidth,
                 ),
                 
                 // Bottom padding for action buttons
-                SizedBox(height: screenHeight * 0.15),
+                const SizedBox(height: 100),
               ],
             ),
           ),
@@ -131,69 +99,91 @@ const SizedBox(height: 16),
   }
 }
 
-/// Hero Photo (First Photo) with animated frosted glass overlay
-class _HeroPhotoSection extends StatelessWidget {
-  const _HeroPhotoSection({
-    required this.photoUrl,
-    required this.screenHeight,
-    required this.screenWidth,
-    required this.profile,
-    required this.scrollOffset,
+/// Photo section with deterministic behavior based on photo count
+class _PhotoSection extends StatelessWidget {
+  const _PhotoSection({
+    required this.photoCount,
+    required this.photos,
   });
 
-  final String photoUrl;
-  final double screenHeight;
-  final double screenWidth;
-  final AmityProfile profile;
-  final double scrollOffset;
+  final int photoCount;
+  final List<String> photos;
 
   @override
   Widget build(BuildContext context) {
-    final photo1Height = this.screenHeight;
+    final screenWidth = MediaQuery.of(context).size.width;
+    final screenHeight = MediaQuery.of(context).size.height;
     
-    // 0% → 62% scroll: Name moves slightly downward but stays ABOVE photo-1 bottom
-    final nameMovementStart = 0.0;
-    final nameMovementEnd = photo1Height * 0.62;
-    final nameMovementProgress = ((scrollOffset - nameMovementStart) / 
-        (nameMovementEnd - nameMovementStart)).clamp(0.0, 1.0);
+    // Hero section height: 60% of viewport (Bumble-like)
+    final heroHeight = screenHeight * 0.6;
     
-    // KEEP name ALWAYS visible on initial load
-    final initialNameBottom = photo1Height * 0.24;
-    final finalNameBottom   = photo1Height * 0.12; // was 0.07
-    final nameBottom = initialNameBottom + 
-        (finalNameBottom - initialNameBottom) * nameMovementProgress.clamp(0.0, 1.0);
+    // photoCount == 0: ONE placeholder, 60% viewport height, NO images
+    if (photoCount == 0) {
+      return Container(
+        width: screenWidth,
+        height: heroHeight,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              AppThemeKit.surfaceVariant,
+              AppThemeKit.background,
+            ],
+          ),
+        ),
+        child: Center(
+          child: Icon(
+            Icons.person_rounded,
+            size: 64,
+            color: AppThemeKit.textSecondary,
+          ),
+        ),
+      );
+    }
     
-    // 62% → 78% scroll: Name starts fading out
-    final nameFadeStart = photo1Height * 0.62;
-    final nameFadeEnd = photo1Height * 0.78;
-    final nameFadeProgress = ((scrollOffset - nameFadeStart) / 
-        (nameFadeEnd - nameFadeStart)).clamp(0.0, 1.0);
-    final nameOpacity = 1.0 - nameFadeProgress.clamp(0.0, 1.0);
-    
-    final blurOpacity = nameOpacity;
-    
-    // Info stays attached to name until 62%, then fades out during 62% → 78%
-    final infoOverlayFadeStart = photo1Height * 0.62;
-    final infoOverlayFadeEnd = photo1Height * 0.78;
-    final infoOverlayFadeProgress = ((scrollOffset - infoOverlayFadeStart) / 
-        (infoOverlayFadeEnd - infoOverlayFadeStart)).clamp(0.0, 1.0);
-    final infoOverlayOpacity = 1.0 - infoOverlayFadeProgress.clamp(0.0, 1.0);
-    
-    return Container(
-      width: screenWidth,
-      height: photo1Height,
-      color: Colors.transparent,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Photo - full screen, edge-to-edge, BoxFit.cover
-          Image.network(
-            photoUrl,
+    // photoCount == 1: ONE Image, 60% viewport height, NO PageView, NO horizontal scroll
+    if (photoCount == 1) {
+      return Container(
+        width: screenWidth,
+        height: heroHeight,
+        color: Colors.transparent,
+        child: Image.network(
+          photos.first,
+          width: screenWidth,
+          height: heroHeight,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => Container(
             width: screenWidth,
-            height: photo1Height,
+            height: heroHeight,
+            color: AppThemeKit.surfaceVariant,
+            alignment: Alignment.center,
+            child: Icon(
+              Icons.person_rounded,
+              size: 64,
+              color: AppThemeKit.textSecondary,
+            ),
+          ),
+        ),
+      );
+    }
+    
+    // photoCount >= 2: PageView (horizontal swipe), each photo 60% viewport height
+    return SizedBox(
+      width: screenWidth,
+      height: heroHeight,
+      child: PageView.builder(
+        itemCount: photoCount,
+        itemBuilder: (context, index) {
+          return Image.network(
+            photos[index],
+            width: screenWidth,
+            height: heroHeight,
             fit: BoxFit.cover,
             errorBuilder: (_, __, ___) => Container(
-              color: Colors.grey.shade200,
+              width: screenWidth,
+              height: heroHeight,
+              color: AppThemeKit.surfaceVariant,
               alignment: Alignment.center,
               child: Icon(
                 Icons.person_rounded,
@@ -201,181 +191,67 @@ class _HeroPhotoSection extends StatelessWidget {
                 color: AppThemeKit.textSecondary,
               ),
             ),
-          ),
-          
-          // Frosted glass overlay with name and basic info
-          // Only visible when scrollOffset < 78% (detach finish)
-          if (scrollOffset < photo1Height * 0.78)
-            Positioned(
-              left: AppThemeKit.spacingMD,
-              right: AppThemeKit.spacingMD,
-              bottom: nameBottom,
-              child: Opacity(
-                opacity: blurOpacity,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(
-                      sigmaX: 20 * blurOpacity,
-                      sigmaY: 20 * blurOpacity,
-                    ),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppThemeKit.spacingLG,
-                        vertical: AppThemeKit.spacingMD,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2 * blurOpacity),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: Colors.white.withOpacity(0.3 * blurOpacity),
-                          width: 1,
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Name - always visible in overlay while overlay exists
-                          Opacity(
-                            opacity: nameOpacity,
-                            child: Text(
-                              profile.name,
-                              style: AppThemeKit.headlineMedium.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
+          );
+        },
       ),
     );
   }
 }
 
-/// Info section that appears between photo 1 and photo 2
-class _ScrollInfoSection extends StatelessWidget {
-  final AmityProfile profile;
-  final double scrollOffset;
-  final double triggerOffset;
-
-  const _ScrollInfoSection({
+/// Info section with name, interests, basic info
+/// Renders immediately after last photo
+class _InfoSection extends StatelessWidget {
+  const _InfoSection({
     required this.profile,
-    required this.scrollOffset,
-    required this.triggerOffset,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final progress =
-        ((scrollOffset - triggerOffset) / 120).clamp(0.0, 1.0);
-
-    if (progress <= 0) return const SizedBox.shrink();
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Opacity(
-        opacity: progress,
-        child: Transform.translate(
-          offset: Offset(0, 12 * (1 - progress)),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.25),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Text(
-                  [
-                    if (profile.year.isNotEmpty) profile.year,
-                    if (profile.branch.isNotEmpty) profile.branch,
-                  ].join(' • '),
-                  style: AppThemeKit.bodyMedium.copyWith(
-                    color: Colors.white,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Clean Photo Section (Photo 2+) - Full-width, no overlay
-class _CleanPhotoSection extends StatelessWidget {
-  const _CleanPhotoSection({
-    required this.photoUrl,
-    required this.screenHeight,
-    required this.screenWidth,
-  });
-
-  final String photoUrl;
-  final double screenHeight;
-  final double screenWidth;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: screenWidth,
-      height: screenHeight,
-      color: Colors.transparent,
-      child: Image.network(
-        photoUrl,
-        width: screenWidth,
-        height: screenHeight,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => Container(
-          color: Colors.grey.shade200,
-          alignment: Alignment.center,
-          child: Icon(
-            Icons.person_rounded,
-            size: 64,
-            color: AppThemeKit.textSecondary,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Info cards section with About, Interests, and other details
-class _InfoCardsSection extends StatelessWidget {
-  const _InfoCardsSection({
-    required this.profile,
-    required this.screenWidth,
   });
 
   final AmityProfile profile;
-  final double screenWidth;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       color: AppThemeKit.background,
-      padding: const EdgeInsets.only(
-        top: AppThemeKit.spacingXL,
-        left: AppThemeKit.spacingMD,
-        right: AppThemeKit.spacingMD,
-        bottom: AppThemeKit.spacingXL,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppThemeKit.spacingMD,
+        vertical: AppThemeKit.spacingXL,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
+          // Name and basic info at top
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppThemeKit.spacingLG),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  profile.name,
+                  style: AppThemeKit.headlineMedium.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                ),
+                if (profile.year.isNotEmpty || profile.branch.isNotEmpty) ...[
+                  const SizedBox(height: AppThemeKit.spacingXS),
+                  Text(
+                    [
+                      if (profile.year.isNotEmpty) profile.year,
+                      if (profile.branch.isNotEmpty) profile.branch,
+                    ].join(' • '),
+                    style: AppThemeKit.bodyMedium.copyWith(
+                      color: AppThemeKit.textSecondary,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          
           // About Me card
           if (profile.bio.isNotEmpty) ...[
             _InfoCard(
@@ -399,7 +275,7 @@ class _InfoCardsSection extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: AppThemeKit.spacingMD),
+            const SizedBox(height: AppThemeKit.spacingLG),
           ],
           
           // Interests card
@@ -434,6 +310,7 @@ class _InfoCardsSection extends StatelessWidget {
                           style: AppThemeKit.bodySmall.copyWith(
                             fontWeight: FontWeight.w400,
                           ),
+                          overflow: TextOverflow.ellipsis,
                         ),
                       );
                     }).toList(),
@@ -441,7 +318,7 @@ class _InfoCardsSection extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: AppThemeKit.spacingMD),
+            const SizedBox(height: AppThemeKit.spacingLG),
           ],
           
           // Basic Info card
@@ -494,7 +371,7 @@ class _InfoCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(
         horizontal: AppThemeKit.spacingLG,
-        vertical: AppThemeKit.spacingLG + 4, // Extra vertical padding for premium feel
+        vertical: AppThemeKit.spacingLG,
       ),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -541,16 +418,22 @@ class _InfoRow extends StatelessWidget {
           color: AppThemeKit.textSecondary,
         ),
         const SizedBox(width: AppThemeKit.spacingSM),
-        Text(
-          '$label: ',
-          style: AppThemeKit.bodyMedium.copyWith(
-            color: AppThemeKit.textSecondary,
+        Flexible(
+          child: Text(
+            '$label: ',
+            style: AppThemeKit.bodyMedium.copyWith(
+              color: AppThemeKit.textSecondary,
+            ),
+            overflow: TextOverflow.ellipsis,
           ),
         ),
-        Text(
-          value,
-          style: AppThemeKit.bodyMedium.copyWith(
-            fontWeight: FontWeight.w500,
+        Flexible(
+          child: Text(
+            value,
+            style: AppThemeKit.bodyMedium.copyWith(
+              fontWeight: FontWeight.w500,
+            ),
+            overflow: TextOverflow.ellipsis,
           ),
         ),
       ],

@@ -27,15 +27,53 @@ class AmityProfile {
   final bool isRecommended;
   final bool isSelf;
 
-  List<String> get photos {
-    final merged = <String>[
-      ...photoUrls,
-      if (imageUrl.isNotEmpty) imageUrl,
-    ].map((e) => e.trim()).where((e) => e.isNotEmpty).toList(growable: false);
-    return merged.isEmpty ? const [''] : merged;
+  /// Validates if a URL string is a valid photo URL
+  /// Returns true only if:
+  /// - Not empty after trim
+  /// - Not "null" string
+  /// - Starts with http:// or https://
+  /// - Has minimum length (at least "https://a" = 10 chars)
+  static bool _isValidPhotoUrl(String url) {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return false;
+    if (trimmed.toLowerCase() == 'null') return false;
+    if (trimmed.length < 10) return false; // Minimum valid URL length
+    return trimmed.startsWith('http://') || trimmed.startsWith('https://');
   }
 
-  String get primaryPhotoUrl => photos.first;
+  /// Single source of truth for valid photos
+  /// Returns ONLY non-empty, valid, unique photo URLs
+  /// Filters out empty strings, "null" strings, invalid URLs, and duplicates
+  List<String> get validPhotos {
+    final allUrls = <String>[
+      ...photoUrls,
+      if (imageUrl.isNotEmpty) imageUrl,
+    ];
+    
+    // Trim, validate, and deduplicate using Set
+    final seen = <String>{};
+    final result = <String>[];
+    
+    for (final url in allUrls) {
+      final trimmed = url.trim();
+      if (_isValidPhotoUrl(trimmed) && seen.add(trimmed)) {
+        result.add(trimmed);
+      }
+    }
+    
+    return result;
+  }
+
+  /// Number of valid photos (computed, not stored)
+  int get validPhotoCount => validPhotos.length;
+
+  /// Legacy getter for backward compatibility
+  /// Returns validPhotos (filtered list)
+  @Deprecated('Use validPhotos instead')
+  List<String> get photos => validPhotos;
+
+  /// Primary photo URL - returns empty string if no valid photos exist
+  String get primaryPhotoUrl => validPhotos.isEmpty ? '' : validPhotos.first;
 
   AmityProfile copyWith({
     String? name,

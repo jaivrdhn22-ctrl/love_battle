@@ -155,6 +155,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
+      backgroundColor: theme.colorScheme.background,
       body: SafeArea(
         child: Stack(
           children: [
@@ -479,7 +480,7 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
     return hasMore && activeProfile != null
         ? Stack(
             children: [
-              // Swipeable profile card
+              // Swipeable profile card - content-driven, scrollable
               GestureDetector(
                 onDoubleTap: () => widget.onProfileTap(activeProfile),
                 child: Dismissible(
@@ -525,29 +526,32 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
                       }
                     }
                   },
-                  child: PremiumProfileCard(
-                    profile: activeProfile,
-                    onTap: () => widget.onProfileTap(activeProfile),
-                    onScrollProgress: (progress) {
-                      setState(() {
-                        _scrollProgress = progress;
-                      });
-                    },
+                  child: Container(
+                    color: theme.colorScheme.background,
+                    child: PremiumProfileCard(
+                      profile: activeProfile,
+                      onTap: () => widget.onProfileTap(activeProfile),
+                      onScrollProgress: (progress) {
+                        setState(() {
+                          _scrollProgress = progress;
+                        });
+                      },
+                    ),
                   ),
                 ),
               ),
-              
-              // Action buttons - appear only after scrolling through all content
-              // Fade in when scroll progress reaches 0.75, fully visible at 1.0
+
+              // Action buttons - fixed at viewport bottom, NOT part of scroll
+              // Appear after scrolling through content
               if (_scrollProgress >= 0.75)
                 Positioned(
                   bottom: 0,
                   left: 0,
                   right: 0,
                   child: SafeArea(
-                    bottom: true,
                     child: AnimatedOpacity(
-                      opacity: ((_scrollProgress - 0.75) / 0.25).clamp(0.0, 1.0),
+                      opacity:
+                          ((_scrollProgress - 0.75) / 0.25).clamp(0.0, 1.0),
                       duration: const Duration(milliseconds: 200),
                       child: Padding(
                         padding: const EdgeInsets.only(
@@ -560,7 +564,8 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
                             _ActionButton(
                               icon: Icons.close_rounded,
                               color: theme.colorScheme.error,
-                              onTap: () => _handleAction(false, activeProfile),
+                              onTap: () =>
+                                  _handleAction(false, activeProfile),
                             ),
                             const SizedBox(width: AppThemeKit.spacingLG),
                             // Like button
@@ -651,4 +656,3 @@ class _ActionButton extends StatelessWidget {
     );
   }
 }
-

@@ -207,10 +207,8 @@ class UserService {
             .toList() ??
         [];
     
-    // Check photoUrl first (from saveUserProfile), then profilePhotoUrl, then photoUrls
-    final imageUrl = data['photoUrl']?.toString() ?? 
-                    data['profilePhotoUrl']?.toString() ?? 
-                    (photoUrls.isNotEmpty ? photoUrls.first : '');
+    // Use only photoUrls as the source of truth
+    final imageUrl = photoUrls.isNotEmpty ? photoUrls.first : '';
 
     // Handle both 'branch' and 'course' fields (course is from saveUserProfile)
     final branch = data['course']?.toString() ?? 
