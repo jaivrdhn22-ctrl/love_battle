@@ -110,11 +110,25 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SizedBox(height: 24),
-                    // Enlarge illustration to 28–32% width
-                    Icon(
-                      Icons.email_outlined,
-                      size: screenWidth * 0.30, // 30% width
-                      color: AppThemeKit.rosePink,
+                    // Mail icon with subtle radial glow
+                    Container(
+                      width: screenWidth * 0.28, // Slightly reduced from 30%
+                      height: screenWidth * 0.28,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppThemeKit.rosePink.withOpacity(0.15),
+                            blurRadius: 40,
+                            spreadRadius: 10,
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        Icons.email_outlined,
+                        size: screenWidth * 0.28,
+                        color: AppThemeKit.rosePink,
+                      ),
                     ),
                     const SizedBox(height: 24),
                     // Tighter text block max 3 lines
@@ -122,7 +136,8 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                       'Verify Your Amity Email',
                       textAlign: TextAlign.center,
                       style: AppThemeKit.headlineSmall.copyWith(
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.7,
                       ),
                       maxLines: 1,
                     ),

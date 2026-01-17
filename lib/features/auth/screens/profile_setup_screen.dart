@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
@@ -11,14 +10,15 @@ import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/app_textfield.dart';
 import '../../../shared/widgets/buttons.dart';
 
-class ProfileSetupScreen extends StatefulWidget {
-  const ProfileSetupScreen({super.key});
+class ProfileBasicsScreen extends StatefulWidget {
+  const ProfileBasicsScreen({super.key});
 
   @override
-  State<ProfileSetupScreen> createState() => _ProfileSetupScreenState();
+  State<ProfileBasicsScreen> createState() => _ProfileBasicsScreenState();
 }
 
-class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
+class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
+    with TickerProviderStateMixin {
   final AuthService _authService = AuthService();
   final UserService _userService = UserService();
   final StorageService _storageService = StorageService();
@@ -33,39 +33,37 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   
   List<File> _selectedPhotos = [];
   List<String> _uploadedPhotoUrls = [];
-  Set<String> _selectedInterests = {};
   bool _isLoading = false;
   bool _isUploading = false;
   String? _userEmail;
   String? _userGender;
 
-  // Available interests
-  static const List<String> _availableInterests = [
-    'Music',
-    'Gym',
-    'Movies',
-    'Travel',
-    'Coding',
-    'Gaming',
-    'Books',
-    'Photography',
-    'Party',
-    'Calm',
-    'Extrovert',
-    'Introvert',
-    'Sports',
-    'Tech',
-    'Adventure',
-    'Art',
-    'Dance',
-    'Food',
-    'Nature',
-    'Fashion',
-  ];
+  late AnimationController _entranceController;
+  late Animation<double> _fadeAnimation;
+  late Animation<Offset> _slideAnimation;
 
   @override
   void initState() {
     super.initState();
+    _entranceController = AnimationController(
+      duration: AppUI.med,
+      vsync: this,
+    );
+    _fadeAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(
+      parent: _entranceController,
+      curve: AppUI.curve,
+    ));
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, 0.08),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(
+      parent: _entranceController,
+      curve: AppUI.curve,
+    ));
+    _entranceController.forward();
     _loadUserData();
   }
 
@@ -103,11 +101,6 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             _yearController.text = userData['year']?.toString() ?? '';
             _ageController.text = userData['age']?.toString() ?? '';
             _aboutController.text = userData['about']?.toString() ?? '';
-            if (userData['interests'] != null) {
-              _selectedInterests = Set<String>.from(
-                (userData['interests'] as List).map((e) => e.toString())
-              );
-            }
             if (userData['photos'] != null) {
               _uploadedPhotoUrls = List<String>.from(
                 (userData['photos'] as List).map((e) => e.toString())
@@ -123,6 +116,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
   @override
   void dispose() {
+    _entranceController.dispose();
     _nameController.dispose();
     _courseController.dispose();
     _branchController.dispose();
@@ -165,15 +159,6 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     });
   }
 
-  void _toggleInterest(String interest) {
-    setState(() {
-      if (_selectedInterests.contains(interest)) {
-        _selectedInterests.remove(interest);
-      } else {
-        _selectedInterests.add(interest);
-      }
-    });
-  }
 
   Future<List<String>> _uploadPhotos() async {
     final user = _authService.currentUser;
@@ -248,11 +233,6 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       return;
     }
 
-    // Validate interests
-    if (_selectedInterests.length < 3) {
-      _showSnackBar('Please select at least 3 interests');
-      return;
-    }
 
     setState(() {
       _isLoading = true;
@@ -309,34 +289,15 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         year: _yearController.text.trim(),
         age: _ageController.text.trim(),
         about: _aboutController.text.trim(),
-        interests: _selectedInterests.toList(),
+        interests: [], // Interests removed from this step
       );
 
       if (mounted) {
-        // Check if questionnaire needs to be shown (for new users)
-        final userData = await _userService.getCurrentUserData();
-        final homeSeen = userData?['home_seen'] ?? false;
-        
-        if (homeSeen == false) {
-          // New user: navigate to questionnaire
-          // Set q_completed=false to ensure questionnaire shows
-          final userDoc = _userService.currentUserDoc;
-          if (userDoc != null) {
-            await userDoc.set({
-              'q_completed': false,
-            }, SetOptions(merge: true));
-          }
-          Navigator.pushReplacementNamed(
-            context,
-            AppRoutes.soulmateQuestions,
-          );
-        } else {
-          // Returning user: navigate to universe page
-          Navigator.pushReplacementNamed(
-            context,
-            AppRoutes.universe,
-          );
-        }
+        // Navigate to InterestsScreen to complete profile setup
+        Navigator.pushNamed(
+          context,
+          AppRoutes.interests,
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -365,119 +326,122 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         elevation: 0,
-        title: const Text('Complete Your Profile'),
+        backgroundColor: AppColors.background,
+        title: const Text('Profile Basics'),
       ),
       body: SafeArea(
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppUI.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Photo Upload Section
-                _buildPhotoSection(theme),
-                const SizedBox(height: AppUI.xl),
+            padding: const EdgeInsets.symmetric(horizontal: AppUI.lg, vertical: AppUI.xl),
+            child: FadeTransition(
+              opacity: _fadeAnimation,
+              child: SlideTransition(
+                position: _slideAnimation,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Photo Upload Section - Hero Element
+                    _buildPhotoSection(theme),
+                    const SizedBox(height: AppUI.xl + AppUI.md),
 
-                // Name (Editable)
-                AppTextField(
-                  controller: _nameController,
-                  labelText: 'Name *',
-                  hintText: 'Enter your name',
-                  textCapitalization: TextCapitalization.words,
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Name is required';
-                    }
-                    return null;
-                  },
+                    // Name
+                    AppTextField(
+                      controller: _nameController,
+                      labelText: 'Name',
+                      hintText: 'Enter your name',
+                      textCapitalization: TextCapitalization.words,
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Name is required';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: AppUI.lg),
+
+                    // Course
+                    AppTextField(
+                      controller: _courseController,
+                      labelText: 'Course',
+                      hintText: 'e.g., B.Tech, MBA, BBA',
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Course is required';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: AppUI.lg),
+
+                    // Branch
+                    AppTextField(
+                      controller: _branchController,
+                      labelText: 'Branch',
+                      hintText: 'e.g., CSE, ECE, MBA',
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Branch is required';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: AppUI.lg),
+
+                    // Year
+                    AppTextField(
+                      controller: _yearController,
+                      labelText: 'Year',
+                      hintText: 'e.g., 1st Year, 2nd Year, 3rd Year',
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Year is required';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: AppUI.lg),
+
+                    // Age
+                    AppTextField(
+                      controller: _ageController,
+                      labelText: 'Age',
+                      hintText: 'e.g., 20',
+                      keyboardType: TextInputType.number,
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Age is required';
+                        }
+                        final age = int.tryParse(value.trim());
+                        if (age == null || age < 16 || age > 100) {
+                          return 'Please enter a valid age';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: AppUI.lg),
+
+                    // About Me
+                    AppTextField(
+                      controller: _aboutController,
+                      labelText: 'About Me',
+                      hintText: 'Tell us about yourself (optional)',
+                      maxLines: 4,
+                    ),
+                    const SizedBox(height: AppUI.xl + AppUI.md),
+
+                    // Continue Button
+                    PremiumCTAButton(
+                      label: _isLoading || _isUploading
+                          ? (_isUploading ? 'Uploading photos...' : 'Saving...')
+                          : 'Continue',
+                      onPressed: (_isLoading || _isUploading) ? null : _saveProfile,
+                      showGradient: false,
+                    ),
+                    const SizedBox(height: AppUI.lg),
+                  ],
                 ),
-                const SizedBox(height: AppUI.lg),
-
-                // Course
-                AppTextField(
-                  controller: _courseController,
-                  labelText: 'Course *',
-                  hintText: 'e.g., B.Tech, MBA, BBA',
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Course is required';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: AppUI.md),
-
-                // Branch
-                AppTextField(
-                  controller: _branchController,
-                  labelText: 'Branch *',
-                  hintText: 'e.g., CSE, ECE, MBA',
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Branch is required';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: AppUI.md),
-
-                // Year
-                AppTextField(
-                  controller: _yearController,
-                  labelText: 'Year *',
-                  hintText: 'e.g., 1st Year, 2nd Year, 3rd Year',
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Year is required';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: AppUI.md),
-
-                // Age
-                AppTextField(
-                  controller: _ageController,
-                  labelText: 'Age *',
-                  hintText: 'e.g., 20',
-                  keyboardType: TextInputType.number,
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Age is required';
-                    }
-                    final age = int.tryParse(value.trim());
-                    if (age == null || age < 16 || age > 100) {
-                      return 'Please enter a valid age';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: AppUI.md),
-
-                // About Me
-                AppTextField(
-                  controller: _aboutController,
-                  labelText: 'About Me',
-                  hintText: 'Tell us about yourself (optional)',
-                  maxLines: 4,
-                ),
-                const SizedBox(height: AppUI.lg),
-
-                // Interests Section
-                _buildInterestsSection(theme),
-                const SizedBox(height: AppUI.xl),
-
-                // Save Button
-                PremiumCTAButton(
-                  label: _isLoading || _isUploading
-                      ? (_isUploading ? 'Uploading photos...' : 'Saving...')
-                      : 'Complete Profile',
-                  onPressed: (_isLoading || _isUploading) ? null : _saveProfile,
-                  showGradient: true,
-                ),
-                const SizedBox(height: AppUI.lg),
-              ],
+              ),
             ),
           ),
         ),
@@ -493,21 +457,24 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Photos *',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
+          'Photos',
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+            letterSpacing: 0.2,
           ),
         ),
-        const SizedBox(height: AppUI.sm),
+        const SizedBox(height: AppUI.xs),
         Text(
-          'Add up to 5 photos (minimum 1 required)',
+          'Add up to 5 photos',
           style: theme.textTheme.bodySmall?.copyWith(
             color: AppColors.textSecondary,
+            fontWeight: FontWeight.w300,
           ),
         ),
-        const SizedBox(height: AppUI.md),
+        const SizedBox(height: AppUI.lg),
         SizedBox(
-          height: 120,
+          height: 160,
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
@@ -547,47 +514,50 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     required bool isNetwork,
   }) {
     return Container(
-      width: 120,
-      height: 120,
-      margin: const EdgeInsets.only(right: AppUI.sm),
+      width: 160,
+      height: 160,
+      margin: const EdgeInsets.only(right: AppUI.md),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppUI.r16),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(AppUI.r20),
+        border: Border.all(
+          color: AppColors.border,
+          width: 1.0,
+        ),
       ),
       child: Stack(
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(AppUI.r16),
+            borderRadius: BorderRadius.circular(AppUI.r20),
             child: isNetwork && imageUrl != null
                 ? Image.network(
                     imageUrl,
-                    width: 120,
-                    height: 120,
+                    width: 160,
+                    height: 160,
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) {
                       return Container(
                         color: AppColors.surfaceVariant,
-                        child: const Icon(Icons.broken_image),
+                        child: const Icon(Icons.broken_image, color: AppColors.textSecondary),
                       );
                     },
                   )
                 : imageFile != null
                     ? Image.file(
                         imageFile,
-                        width: 120,
-                        height: 120,
+                        width: 160,
+                        height: 160,
                         fit: BoxFit.cover,
                       )
                     : const SizedBox(),
           ),
           Positioned(
-            top: 4,
-            right: 4,
+            top: 8,
+            right: 8,
             child: GestureDetector(
               onTap: onRemove,
               child: Container(
-                padding: const EdgeInsets.all(4),
+                padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
                   color: AppColors.error,
                   shape: BoxShape.circle,
@@ -609,15 +579,15 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     return GestureDetector(
       onTap: _pickPhotos,
       child: Container(
-        width: 120,
-        height: 120,
-        margin: const EdgeInsets.only(right: AppUI.sm),
+        width: 160,
+        height: 160,
+        margin: const EdgeInsets.only(right: AppUI.md),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppUI.r16),
+          borderRadius: BorderRadius.circular(AppUI.r20),
           border: Border.all(
-            color: AppColors.primary,
-            width: 2,
+            color: AppColors.primary.withValues(alpha: 0.4),
+            width: 1.5,
             style: BorderStyle.solid,
           ),
         ),
@@ -625,17 +595,18 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              Icons.add_photo_alternate,
-              color: AppColors.primary,
-              size: 32,
+              Icons.add_photo_alternate_outlined,
+              color: AppColors.primary.withValues(alpha: 0.7),
+              size: 36,
             ),
             const SizedBox(height: AppUI.xs),
             Text(
               'Add Photo',
               style: TextStyle(
-                color: AppColors.primary,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+                color: AppColors.primary.withValues(alpha: 0.7),
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 0.2,
               ),
             ),
           ],
@@ -645,73 +616,5 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   }
 
 
-  Widget _buildInterestsSection(ThemeData theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Interests *',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: AppUI.xs),
-        Text(
-          'Select at least 3 interests',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: AppColors.textSecondary,
-          ),
-        ),
-        const SizedBox(height: AppUI.md),
-        Wrap(
-          spacing: AppUI.sm,
-          runSpacing: AppUI.sm,
-          children: _availableInterests.map((interest) {
-            final isSelected = _selectedInterests.contains(interest);
-            return GestureDetector(
-              onTap: () => _toggleInterest(interest),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppUI.md,
-                  vertical: AppUI.xs,
-                ),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? AppColors.primary
-                      : AppColors.surface,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: isSelected
-                        ? AppColors.primary
-                        : AppColors.border,
-                    width: 1.5,
-                  ),
-                ),
-                child: Text(
-                  interest,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: isSelected
-                        ? AppColors.onPrimary
-                        : AppColors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-        if (_selectedInterests.length > 0 && _selectedInterests.length < 3)
-          Padding(
-            padding: const EdgeInsets.only(top: AppUI.sm),
-            child: Text(
-              'Select ${3 - _selectedInterests.length} more interest${3 - _selectedInterests.length > 1 ? 's' : ''}',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: AppColors.error,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
 }
 

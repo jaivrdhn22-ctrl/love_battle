@@ -5,12 +5,12 @@ import '../../../core/constants/app_text.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/widgets/buttons.dart';
-import '../../../shared/widgets/app_textfield.dart';
 
 /// Phone Flow Polish
 /// Phone number entry: labels above input, thin border 1.2, radius 16
 /// Lavender 40% only on Continue focus ring
-/// OTP screen: digit cards radius 16, resend link weight 300, only fade & scale motions
+/// OTP screen: softened borders (0.8 width, 0.5 opacity), AMOR brand pink focus (0.12 opacity),
+/// resend link de-emphasized (smaller, lower opacity), calm and reassuring feel
 class VerificationScreen extends StatefulWidget {
   const VerificationScreen({super.key});
 
@@ -18,7 +18,7 @@ class VerificationScreen extends StatefulWidget {
   State<VerificationScreen> createState() => _VerificationScreenState();
 }
 
-class _VerificationScreenState extends State<VerificationScreen> {
+class _VerificationScreenState extends State<VerificationScreen> with SingleTickerProviderStateMixin {
   final TextEditingController _phoneController = TextEditingController();
   final List<TextEditingController> _otpControllers = List.generate(6, (_) => TextEditingController());
   final List<FocusNode> _otpFocusNodes = List.generate(6, (_) => FocusNode());
@@ -28,6 +28,23 @@ class _VerificationScreenState extends State<VerificationScreen> {
   bool _isLoading = false;
   String? _verificationId;
   String? _errorMessage;
+  late AnimationController _fadeController;
+  late Animation<double> _fadeAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    // Simple, subtle fade-in for main content group
+    _fadeController = AnimationController(
+      duration: const Duration(milliseconds: 600),
+      vsync: this,
+    );
+    _fadeAnimation = CurvedAnimation(
+      parent: _fadeController,
+      curve: Curves.easeOut,
+    );
+    _fadeController.forward();
+  }
 
   @override
   void dispose() {
@@ -38,6 +55,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
     for (var node in _otpFocusNodes) {
       node.dispose();
     }
+    _fadeController.dispose();
     super.dispose();
   }
 
@@ -156,8 +174,19 @@ class _VerificationScreenState extends State<VerificationScreen> {
       appBar: AppBar(
         elevation: 0,
         centerTitle: true,
-        title: const Text(AppText.verification),
+        title: Text(
+          AppText.verification,
+          style: AppThemeKit.bodyMedium.copyWith(
+            color: AppThemeKit.textSecondary,
+            fontWeight: FontWeight.w400,
+          ),
+        ),
         backgroundColor: AppThemeKit.background,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios, size: 20),
+          color: AppThemeKit.textPrimary,
+          onPressed: () => Navigator.pop(context),
+        ),
       ),
       body: SafeArea(
         child: LayoutBuilder(
@@ -166,41 +195,44 @@ class _VerificationScreenState extends State<VerificationScreen> {
               padding: const EdgeInsets.symmetric(horizontal: AppThemeKit.spacingXL),
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 24),
-                    if (!_showOTP) ...[
-                      Text(
-                        AppText.enterPhoneNumber,
-                        textAlign: TextAlign.center,
-                        style: AppThemeKit.headlineSmall.copyWith(
-                          fontWeight: FontWeight.w600,
+                child: FadeTransition(
+                  opacity: _fadeAnimation,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 24),
+                      if (!_showOTP) ...[
+                        Text(
+                          AppText.enterPhoneNumber,
+                          textAlign: TextAlign.center,
+                          style: AppThemeKit.headlineSmall.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'We\'ll send you a verification code',
-                        textAlign: TextAlign.center,
-                        style: AppThemeKit.bodyMedium.copyWith(
-                          color: AppThemeKit.textSecondary,
+                        const SizedBox(height: 12),
+                        Text(
+                          'We\'ll send you a verification code',
+                          textAlign: TextAlign.center,
+                          style: AppThemeKit.bodyMedium.copyWith(
+                            color: AppThemeKit.textSecondary,
+                            fontWeight: FontWeight.w300,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 32),
-                      // Phone number input with label above, +91 prefix, phone icon, 10 digits max
-                      AppTextField(
-                        controller: _phoneController,
-                        labelText: AppText.phoneNumber,
-                        hintText: '9876543210',
-                        keyboardType: TextInputType.phone,
-                        validator: _errorMessage != null && !_showOTP
-                            ? (_) => _errorMessage
-                            : null,
-                        prefixText: '+91 ',
-                        prefixIcon: const Icon(Icons.phone_rounded, color: AppThemeKit.textSecondary),
-                        maxLength: 10,
-                      ),
+                        const SizedBox(height: 40),
+                        // Phone number input with softened visual emphasis
+                        _SoftenedTextField(
+                          controller: _phoneController,
+                          labelText: AppText.phoneNumber,
+                          hintText: '9876543210',
+                          keyboardType: TextInputType.phone,
+                          validator: _errorMessage != null && !_showOTP
+                              ? (_) => _errorMessage
+                              : null,
+                          prefixText: '+91 ',
+                          prefixIcon: const Icon(Icons.phone_rounded, size: 20, color: AppThemeKit.textSecondary),
+                          maxLength: 10,
+                        ),
                       if (_errorMessage != null && !_showOTP)
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
@@ -226,7 +258,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
                         ),
                       ),
                       const SizedBox(height: 32),
-                      // OTP digit cards with radius 16
+                      // OTP digit cards with softened, calm styling
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: List.generate(6, (index) {
@@ -245,32 +277,37 @@ class _VerificationScreenState extends State<VerificationScreen> {
                               inputFormatters: [
                                 FilteringTextInputFormatter.digitsOnly,
                               ],
-                              style: AppThemeKit.headlineMedium.copyWith(
-                                fontWeight: FontWeight.w700,
+                              style: const TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF000000), // Solid near-black for maximum legibility
+                                height: 1.0, // Tight line height for proper centering
+                                letterSpacing: 0.0, // No letter spacing for crisp digits
                               ),
                               decoration: InputDecoration(
                                 counterText: '',
                                 filled: true,
                                 fillColor: AppThemeKit.surface,
+                                contentPadding: EdgeInsets.zero, // Remove padding to ensure proper centering
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(AppThemeKit.radius16),
                                   borderSide: BorderSide(
-                                    color: AppThemeKit.border,
-                                    width: AppThemeKit.borderWidth,
+                                    color: AppThemeKit.border.withOpacity(0.5),
+                                    width: 0.8,
                                   ),
                                 ),
                                 enabledBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(AppThemeKit.radius16),
                                   borderSide: BorderSide(
-                                    color: AppThemeKit.border,
-                                    width: AppThemeKit.borderWidth,
+                                    color: AppThemeKit.border.withOpacity(0.5),
+                                    width: 0.8,
                                   ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(AppThemeKit.radius16),
                                   borderSide: BorderSide(
-                                    color: AppThemeKit.lavender, // Lavender 40% on focus
-                                    width: AppThemeKit.borderWidth,
+                                    color: AppThemeKit.rosePink.withOpacity(0.12),
+                                    width: 0.8,
                                   ),
                                 ),
                               ),
@@ -300,19 +337,29 @@ class _VerificationScreenState extends State<VerificationScreen> {
                             style: AppThemeKit.errorText,
                           ),
                         ),
-                      // Resend link weight 300
+                      // Resend link - de-emphasized, optional feel
                       TextButton(
                         onPressed: _isResending ? null : _handleResendOTP,
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppThemeKit.spacingMD,
+                            vertical: AppThemeKit.spacingSM,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
                         child: Text(
                           _isResending ? 'Sending...' : AppText.resendOTP,
-                          style: AppThemeKit.bodyMedium.copyWith(
-                            color: AppThemeKit.rosePink,
-                            fontWeight: FontWeight.w300, // Weight 300
+                          style: AppThemeKit.bodySmall.copyWith(
+                            color: AppThemeKit.textSecondary.withOpacity(0.5),
+                            fontWeight: FontWeight.w300,
+                            fontSize: 12,
                           ),
                         ),
                       ),
                     ],
-                    const SizedBox(height: 32),
+                    // Increased breathing space above button so it feels inevitable, not rushed
+                    const SizedBox(height: 48),
                     // Continue button with lavender focus ring
                     Builder(
                       builder: (context) {
@@ -343,22 +390,137 @@ class _VerificationScreenState extends State<VerificationScreen> {
                         }
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 20),
                     if (!_showOTP)
-                      SecondaryTextButton(
-                        label: AppText.cancel,
-                        onPressed: () {
-                          Navigator.pop(context);
-                        },
+                      // Reduced emphasis on Cancel - lower contrast and size
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppThemeKit.textSecondary.withOpacity(0.6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppThemeKit.spacingMD,
+                            vertical: AppThemeKit.spacingSM,
+                          ),
+                        ),
+                        child: Text(
+                          AppText.cancel,
+                          style: AppThemeKit.bodyMedium.copyWith(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w300,
+                            color: AppThemeKit.textSecondary.withOpacity(0.6),
+                          ),
+                        ),
                       ),
                     const SizedBox(height: 24),
                   ],
                 ),
               ),
-            );
+            ),
+          );
           },
         ),
       ),
+    );
+  }
+}
+
+/// Softened text field wrapper to reduce visual emphasis
+/// Uses gentler borders and reduced icon prominence
+class _SoftenedTextField extends StatelessWidget {
+  const _SoftenedTextField({
+    this.controller,
+    this.labelText,
+    this.hintText,
+    this.keyboardType,
+    this.validator,
+    this.prefixText,
+    this.prefixIcon,
+    this.maxLength,
+  });
+
+  final TextEditingController? controller;
+  final String? labelText;
+  final String? hintText;
+  final TextInputType? keyboardType;
+  final String? Function(String?)? validator;
+  final String? prefixText;
+  final Widget? prefixIcon;
+  final int? maxLength;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (labelText != null) ...[
+          Text(
+            labelText!,
+            style: AppThemeKit.labelMedium.copyWith(
+              color: AppThemeKit.textSecondary,
+            ),
+          ),
+          const SizedBox(height: AppThemeKit.spacingSM),
+        ],
+        TextFormField(
+          controller: controller,
+          keyboardType: keyboardType,
+          validator: validator,
+          maxLength: maxLength,
+          inputFormatters: maxLength != null
+              ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(maxLength)]
+              : null,
+          style: AppThemeKit.bodyMedium,
+          decoration: InputDecoration(
+            hintText: hintText,
+            hintStyle: AppThemeKit.placeholderText,
+            prefixText: prefixText,
+            prefixIcon: prefixIcon,
+            counterText: maxLength != null ? '' : null,
+            filled: true,
+            fillColor: AppThemeKit.surface,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppThemeKit.radius16),
+              borderSide: BorderSide(
+                color: AppThemeKit.border.withOpacity(0.6),
+                width: 1.0, // Softer than default 1.2
+              ),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppThemeKit.radius16),
+              borderSide: BorderSide(
+                color: AppThemeKit.border.withOpacity(0.6),
+                width: 1.0,
+              ),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppThemeKit.radius16),
+              borderSide: BorderSide(
+                color: AppThemeKit.rosePink.withOpacity(0.17), // Gentle focus feedback with AMOR brand pink
+                width: 1.0,
+              ),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppThemeKit.radius16),
+              borderSide: BorderSide(
+                color: AppThemeKit.error,
+                width: 1.0,
+              ),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppThemeKit.radius16),
+              borderSide: BorderSide(
+                color: AppThemeKit.error,
+                width: 1.0,
+              ),
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppThemeKit.spacingMD,
+              vertical: AppThemeKit.spacingMD,
+            ),
+            errorStyle: AppThemeKit.errorText,
+          ),
+        ),
+      ],
     );
   }
 }

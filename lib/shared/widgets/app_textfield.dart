@@ -87,7 +87,7 @@ class AppTextField extends StatelessWidget {
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppThemeKit.radius16),
               borderSide: BorderSide(
-                color: AppThemeKit.rosePink,
+                color: AppThemeKit.rosePink.withOpacity(0.6),
                 width: AppThemeKit.borderWidth,
               ),
             ),

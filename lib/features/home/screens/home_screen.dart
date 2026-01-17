@@ -20,6 +20,15 @@ import '../../../shared/widgets/match_popup.dart';
 import '../../../shared/widgets/card.dart';
 import '../../../shared/widgets/banners.dart';
 
+// AMOR Design System v1 Colors
+class _AmorColors {
+  static const Color primaryBrandPink = Color(0xFFE88FA3); // Logo, emotional highlights only
+  static const Color primaryMutedPink = Color(0xFFE39AA9); // Buttons and CTAs
+  static const Color backgroundBase = Color(0xFFFFF9F9); // Luxury White
+  static const Color textPrimary = Color(0xFF2F2A2A); // Warm dark
+  static const Color textSecondary = Color(0xFF9B8F8F); // Warm gray
+}
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.gender});
 
@@ -152,33 +161,38 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Scaffold(
-      backgroundColor: theme.colorScheme.background,
+      backgroundColor: _AmorColors.backgroundBase,
       body: SafeArea(
         child: Stack(
           children: [
             // Full screen swipe card view
             if (_isLoading)
-              const Center(child: CircularProgressIndicator())
+              Center(
+                child: CircularProgressIndicator(
+                  color: _AmorColors.primaryMutedPink,
+                ),
+              )
             else if (_errorMessage != null)
               Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'Error loading profiles',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.error,
+                child: Padding(
+                  padding: const EdgeInsets.all(40),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'Error loading profiles',
+                        style: AppThemeKit.bodyMedium.copyWith(
+                          color: _AmorColors.textPrimary,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextButton(
-                      onPressed: _loadProfiles,
-                      child: const Text('Retry'),
-                    ),
-                  ],
+                      const SizedBox(height: 24),
+                      _AmorButton(
+                        onPressed: _loadProfiles,
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
                 ),
               )
             else
@@ -193,7 +207,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
               ),
             
-            // Blurred top bar with verified strip and profile icon
+            // Refined top bar with verified strip and profile icon
             Positioned(
               top: 0,
               left: 0,
@@ -204,8 +218,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Colors.black.withValues(alpha: 40),
-                      Colors.black.withValues(alpha: 0),
+                      _AmorColors.textPrimary.withValues(alpha: 0.08),
+                      _AmorColors.textPrimary.withValues(alpha: 0),
                     ],
                   ),
                 ),
@@ -219,7 +233,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       // App name and profile icon
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
@@ -227,8 +241,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             Text(
                               'amor',
                               style: AppThemeKit.headlineSmall.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
+                                color: _AmorColors.primaryBrandPink,
+                                fontSize: 48,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.5,
                               ),
                             ),
                             // Profile menu icon (circle minimal)
@@ -237,9 +253,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               height: 40,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: Colors.white.withOpacity(0.2),
+                                color: _AmorColors.backgroundBase.withValues(alpha: 0.9),
                                 border: Border.all(
-                                  color: Colors.white.withOpacity(0.3),
+                                  color: _AmorColors.textSecondary.withValues(alpha: 0.2),
                                   width: 1,
                                 ),
                               ),
@@ -250,7 +266,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   borderRadius: BorderRadius.circular(20),
                                   child: Icon(
                                     Icons.person_rounded,
-                                    color: Colors.white,
+                                    color: _AmorColors.textPrimary,
                                     size: 20,
                                   ),
                                 ),
@@ -445,26 +461,26 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     if (widget.profiles.isEmpty) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(AppThemeKit.spacingXL),
+          padding: const EdgeInsets.all(40),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
                 Icons.people_outline_rounded,
                 size: 64,
-                color: AppThemeKit.textSecondary,
+                color: _AmorColors.textSecondary,
               ),
-              const SizedBox(height: AppThemeKit.spacingMD),
+              const SizedBox(height: 24),
               Text(
                 'Profiles will appear here once verified.',
                 textAlign: TextAlign.center,
                 style: AppThemeKit.bodyMedium.copyWith(
-                  color: AppThemeKit.textSecondary,
+                  color: _AmorColors.textSecondary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w400,
                 ),
               ),
             ],
@@ -486,25 +502,25 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
                 child: Dismissible(
                   key: ValueKey(activeProfile.id),
                   direction: DismissDirection.horizontal,
-                  movementDuration: const Duration(milliseconds: 200),
-                  resizeDuration: const Duration(milliseconds: 200),
+                  movementDuration: const Duration(milliseconds: 300),
+                  resizeDuration: const Duration(milliseconds: 300),
                   background: Container(
-                    color: theme.colorScheme.primary.withValues(alpha: 16),
+                    color: _AmorColors.primaryMutedPink.withValues(alpha: 0.08),
                     alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.only(left: 32),
+                    padding: const EdgeInsets.only(left: 40),
                     child: Icon(
                       Icons.favorite_rounded,
-                      color: theme.colorScheme.primary,
+                      color: _AmorColors.primaryMutedPink,
                       size: 48,
                     ),
                   ),
                   secondaryBackground: Container(
-                    color: theme.colorScheme.error.withValues(alpha: 12),
+                    color: _AmorColors.textSecondary.withValues(alpha: 0.06),
                     alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: 32),
+                    padding: const EdgeInsets.only(right: 40),
                     child: Icon(
                       Icons.close_rounded,
-                      color: theme.colorScheme.error,
+                      color: _AmorColors.textSecondary,
                       size: 48,
                     ),
                   ),
@@ -527,7 +543,7 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
                     }
                   },
                   child: Container(
-                    color: theme.colorScheme.background,
+                    color: _AmorColors.backgroundBase,
                     child: PremiumProfileCard(
                       profile: activeProfile,
                       onTap: () => widget.onProfileTap(activeProfile),
@@ -549,34 +565,40 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
                   left: 0,
                   right: 0,
                   child: SafeArea(
-                    child: AnimatedOpacity(
-                      opacity:
-                          ((_scrollProgress - 0.75) / 0.25).clamp(0.0, 1.0),
-                      duration: const Duration(milliseconds: 200),
-                      child: Padding(
-                        padding: const EdgeInsets.only(
-                          bottom: AppThemeKit.spacingXL,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            // Pass button
-                            _ActionButton(
-                              icon: Icons.close_rounded,
-                              color: theme.colorScheme.error,
-                              onTap: () =>
-                                  _handleAction(false, activeProfile),
-                            ),
-                            const SizedBox(width: AppThemeKit.spacingLG),
-                            // Like button
-                            _ActionButton(
-                              icon: Icons.favorite_rounded,
-                              color: theme.colorScheme.primary,
-                              onTap: () => _handleAction(true, activeProfile),
-                            ),
-                          ],
-                        ),
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween<double>(
+                        begin: 0.0,
+                        end: ((_scrollProgress - 0.75) / 0.25).clamp(0.0, 1.0),
                       ),
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, opacity, child) {
+                        return Opacity(
+                          opacity: opacity,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 40),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                // Pass button
+                                _ActionButton(
+                                  icon: Icons.close_rounded,
+                                  color: _AmorColors.textSecondary,
+                                  onTap: () =>
+                                      _handleAction(false, activeProfile),
+                                ),
+                                const SizedBox(width: 24),
+                                // Like button
+                                _ActionButton(
+                                  icon: Icons.favorite_rounded,
+                                  color: _AmorColors.primaryMutedPink,
+                                  onTap: () => _handleAction(true, activeProfile),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ),
@@ -584,21 +606,23 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
           )
         : Center(
             child: Padding(
-              padding: const EdgeInsets.all(AppThemeKit.spacingXL),
+              padding: const EdgeInsets.all(40),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
                     Icons.favorite_border_rounded,
                     size: 64,
-                    color: AppThemeKit.textSecondary,
+                    color: _AmorColors.textSecondary,
                   ),
-                  const SizedBox(height: AppThemeKit.spacingMD),
+                  const SizedBox(height: 24),
                   Text(
                     "You've seen all profiles for now.\nNew drops arrive soon.",
                     textAlign: TextAlign.center,
                     style: AppThemeKit.bodyMedium.copyWith(
-                      color: AppThemeKit.textSecondary,
+                      color: _AmorColors.textSecondary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w400,
                     ),
                   ),
                 ],
@@ -608,8 +632,8 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
   }
 }
 
-/// Floating action button for like/pass actions
-class _ActionButton extends StatelessWidget {
+/// Floating action button for like/pass actions - AMOR Design System v1
+class _ActionButton extends StatefulWidget {
   const _ActionButton({
     required this.icon,
     required this.color,
@@ -621,35 +645,171 @@ class _ActionButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 56,
-      height: 56,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.15),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
+  State<_ActionButton> createState() => _ActionButtonState();
+}
+
+class _ActionButtonState extends State<_ActionButton>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _scaleController;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _scaleController = AnimationController(
+      duration: const Duration(milliseconds: 100),
+      vsync: this,
+    );
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.975).animate(
+      CurvedAnimation(
+        parent: _scaleController,
+        curve: Curves.easeOut,
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(28),
-          child: Icon(
-            icon,
-            color: color,
-            size: 28,
+    );
+  }
+
+  @override
+  void dispose() {
+    _scaleController.dispose();
+    super.dispose();
+  }
+
+  void _handleTapDown(TapDownDetails details) {
+    _scaleController.forward();
+  }
+
+  void _handleTapUp(TapUpDetails details) {
+    _scaleController.reverse();
+    widget.onTap();
+  }
+
+  void _handleTapCancel() {
+    _scaleController.reverse();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: _scaleAnimation,
+      child: Container(
+        width: 56,
+        height: 56,
+        decoration: BoxDecoration(
+          color: _AmorColors.backgroundBase,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: _AmorColors.primaryBrandPink.withValues(alpha: 0.15),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: GestureDetector(
+            onTapDown: _handleTapDown,
+            onTapUp: _handleTapUp,
+            onTapCancel: _handleTapCancel,
+            child: Icon(
+              widget.icon,
+              color: widget.color,
+              size: 28,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// AMOR Design System v1 Button Component
+class _AmorButton extends StatefulWidget {
+  const _AmorButton({
+    required this.onPressed,
+    required this.child,
+  });
+
+  final VoidCallback onPressed;
+  final Widget child;
+
+  @override
+  State<_AmorButton> createState() => _AmorButtonState();
+}
+
+class _AmorButtonState extends State<_AmorButton>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _scaleController;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _scaleController = AnimationController(
+      duration: const Duration(milliseconds: 100),
+      vsync: this,
+    );
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.975).animate(
+      CurvedAnimation(
+        parent: _scaleController,
+        curve: Curves.easeOut,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _scaleController.dispose();
+    super.dispose();
+  }
+
+  void _handleTapDown(TapDownDetails details) {
+    _scaleController.forward();
+  }
+
+  void _handleTapUp(TapUpDetails details) {
+    _scaleController.reverse();
+    widget.onPressed();
+  }
+
+  void _handleTapCancel() {
+    _scaleController.reverse();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: _scaleAnimation,
+      child: Container(
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: 40),
+        decoration: BoxDecoration(
+          color: _AmorColors.primaryMutedPink,
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: [
+            BoxShadow(
+              color: _AmorColors.primaryBrandPink.withValues(alpha: 0.25),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: GestureDetector(
+            onTapDown: _handleTapDown,
+            onTapUp: _handleTapUp,
+            onTapCancel: _handleTapCancel,
+            child: Center(
+              child: DefaultTextStyle(
+                style: AppThemeKit.bodyMedium.copyWith(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                ),
+                child: widget.child,
+              ),
+            ),
           ),
         ),
       ),

@@ -2,6 +2,13 @@ import 'package:flutter/material.dart';
 import '../../core/theme/theme.dart';
 import '../../features/profile/models/profile_model.dart';
 
+// AMOR Design System v1 Colors
+class _AmorColors {
+  static const Color backgroundBase = Color(0xFFFFF9F9); // Luxury White
+  static const Color textPrimary = Color(0xFF2F2A2A); // Warm dark
+  static const Color textSecondary = Color(0xFF9B8F8F); // Warm gray
+}
+
 /// Bumble-like Discover Profile Card
 /// Clean, deterministic layout with content-driven sizing
 class PremiumProfileCard extends StatefulWidget {
@@ -69,7 +76,7 @@ class _PremiumProfileCardState extends State<PremiumProfileCard> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(28),
         child: Container(
-          color: AppThemeKit.background,
+          color: _AmorColors.backgroundBase,
           child: SingleChildScrollView(
             controller: _scrollController,
             physics: const ClampingScrollPhysics(),
@@ -127,8 +134,8 @@ class _PhotoSection extends StatelessWidget {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              AppThemeKit.surfaceVariant,
-              AppThemeKit.background,
+              _AmorColors.backgroundBase,
+              _AmorColors.backgroundBase,
             ],
           ),
         ),
@@ -136,7 +143,7 @@ class _PhotoSection extends StatelessWidget {
           child: Icon(
             Icons.person_rounded,
             size: 64,
-            color: AppThemeKit.textSecondary,
+            color: _AmorColors.textSecondary,
           ),
         ),
       );
@@ -156,12 +163,12 @@ class _PhotoSection extends StatelessWidget {
           errorBuilder: (_, __, ___) => Container(
             width: screenWidth,
             height: heroHeight,
-            color: AppThemeKit.surfaceVariant,
+            color: _AmorColors.backgroundBase,
             alignment: Alignment.center,
             child: Icon(
               Icons.person_rounded,
               size: 64,
-              color: AppThemeKit.textSecondary,
+              color: _AmorColors.textSecondary,
             ),
           ),
         ),
@@ -210,10 +217,10 @@ class _InfoSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: AppThemeKit.background,
+      color: _AmorColors.backgroundBase,
       padding: const EdgeInsets.symmetric(
-        horizontal: AppThemeKit.spacingMD,
-        vertical: AppThemeKit.spacingXL,
+        horizontal: 16,
+        vertical: 40,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -221,7 +228,7 @@ class _InfoSection extends StatelessWidget {
         children: [
           // Name and basic info at top
           Padding(
-            padding: const EdgeInsets.only(bottom: AppThemeKit.spacingLG),
+            padding: const EdgeInsets.only(bottom: 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -230,19 +237,22 @@ class _InfoSection extends StatelessWidget {
                   profile.name,
                   style: AppThemeKit.headlineMedium.copyWith(
                     fontWeight: FontWeight.w600,
+                    color: _AmorColors.textPrimary,
                   ),
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
                 ),
                 if (profile.year.isNotEmpty || profile.branch.isNotEmpty) ...[
-                  const SizedBox(height: AppThemeKit.spacingXS),
+                  const SizedBox(height: 8),
                   Text(
                     [
                       if (profile.year.isNotEmpty) profile.year,
                       if (profile.branch.isNotEmpty) profile.branch,
                     ].join(' • '),
                     style: AppThemeKit.bodyMedium.copyWith(
-                      color: AppThemeKit.textSecondary,
+                      color: _AmorColors.textSecondary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w400,
                     ),
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
@@ -263,13 +273,17 @@ class _InfoSection extends StatelessWidget {
                     'About me',
                     style: AppThemeKit.headlineSmall.copyWith(
                       fontWeight: FontWeight.w600,
+                      color: _AmorColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: AppThemeKit.spacingMD),
+                  const SizedBox(height: 16),
                   Text(
                     profile.bio,
                     style: AppThemeKit.bodyMedium.copyWith(
                       height: 1.5,
+                      color: _AmorColors.textPrimary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w400,
                     ),
                   ),
                 ],
@@ -289,26 +303,33 @@ class _InfoSection extends StatelessWidget {
                     'Interests',
                     style: AppThemeKit.headlineSmall.copyWith(
                       fontWeight: FontWeight.w600,
+                      color: _AmorColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: AppThemeKit.spacingMD),
+                  const SizedBox(height: 16),
                   Wrap(
-                    spacing: AppThemeKit.spacingSM,
-                    runSpacing: AppThemeKit.spacingSM,
+                    spacing: 10,
+                    runSpacing: 10,
                     children: profile.interests.map((interest) {
                       return Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: AppThemeKit.spacingMD,
-                          vertical: AppThemeKit.spacingXS,
+                          horizontal: 16,
+                          vertical: 8,
                         ),
                         decoration: BoxDecoration(
-                          color: AppThemeKit.surfaceVariant,
-                          borderRadius: BorderRadius.circular(AppThemeKit.radiusPill),
+                          color: _AmorColors.backgroundBase,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: _AmorColors.textSecondary.withValues(alpha: 0.2),
+                            width: 1,
+                          ),
                         ),
                         child: Text(
                           interest,
                           style: AppThemeKit.bodySmall.copyWith(
                             fontWeight: FontWeight.w400,
+                            color: _AmorColors.textPrimary,
+                            fontSize: 14,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -318,7 +339,7 @@ class _InfoSection extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: AppThemeKit.spacingLG),
+            const SizedBox(height: 24),
           ],
           
           // Basic Info card
@@ -331,9 +352,10 @@ class _InfoSection extends StatelessWidget {
                   'Basic Info',
                   style: AppThemeKit.headlineSmall.copyWith(
                     fontWeight: FontWeight.w600,
+                    color: _AmorColors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: AppThemeKit.spacingMD),
+                const SizedBox(height: 16),
                 if (profile.branch.isNotEmpty)
                   _InfoRow(
                     icon: Icons.school_rounded,
@@ -341,7 +363,7 @@ class _InfoSection extends StatelessWidget {
                     value: profile.branch,
                   ),
                 if (profile.year.isNotEmpty) ...[
-                  const SizedBox(height: AppThemeKit.spacingSM),
+                  const SizedBox(height: 10),
                   _InfoRow(
                     icon: Icons.calendar_today_rounded,
                     label: 'Year',
@@ -370,26 +392,16 @@ class _InfoCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(
-        horizontal: AppThemeKit.spacingLG,
-        vertical: AppThemeKit.spacingLG,
+        horizontal: 24,
+        vertical: 24,
       ),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppThemeKit.radius20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 4),
-            spreadRadius: 0,
-          ),
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-            spreadRadius: 0,
-          ),
-        ],
+        color: _AmorColors.backgroundBase,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: _AmorColors.textSecondary.withValues(alpha: 0.1),
+          width: 1,
+        ),
       ),
       child: child,
     );
@@ -415,14 +427,16 @@ class _InfoRow extends StatelessWidget {
         Icon(
           icon,
           size: 20,
-          color: AppThemeKit.textSecondary,
+          color: _AmorColors.textSecondary,
         ),
-        const SizedBox(width: AppThemeKit.spacingSM),
+        const SizedBox(width: 10),
         Flexible(
           child: Text(
             '$label: ',
             style: AppThemeKit.bodyMedium.copyWith(
-              color: AppThemeKit.textSecondary,
+              color: _AmorColors.textSecondary,
+              fontSize: 16,
+              fontWeight: FontWeight.w400,
             ),
             overflow: TextOverflow.ellipsis,
           ),
@@ -432,6 +446,8 @@ class _InfoRow extends StatelessWidget {
             value,
             style: AppThemeKit.bodyMedium.copyWith(
               fontWeight: FontWeight.w500,
+              color: _AmorColors.textPrimary,
+              fontSize: 16,
             ),
             overflow: TextOverflow.ellipsis,
           ),
