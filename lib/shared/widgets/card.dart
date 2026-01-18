@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/constants/app_routes.dart';
 import '../../core/theme/theme.dart';
 import '../../features/profile/models/profile_model.dart';
 
@@ -31,6 +32,7 @@ class _PremiumProfileCardState extends State<PremiumProfileCard> {
   late ScrollController _scrollController;
   double _scrollOffset = 0.0;
   double _maxScrollExtent = 0.0;
+  double _scrollProgress = 0.0;
 
   @override
   void initState() {
@@ -42,9 +44,10 @@ class _PremiumProfileCardState extends State<PremiumProfileCard> {
         _maxScrollExtent = _scrollController.position.maxScrollExtent;
         
         // Calculate scroll progress (0.0 to 1.0) and notify parent
-        if (widget.onScrollProgress != null && _maxScrollExtent > 0) {
+        if (_maxScrollExtent > 0) {
           final progress = (_scrollOffset / _maxScrollExtent).clamp(0.0, 1.0);
-          widget.onScrollProgress!(progress);
+          _scrollProgress = progress;
+          widget.onScrollProgress?.call(progress);
         }
       });
     });
@@ -58,243 +61,152 @@ class _PremiumProfileCardState extends State<PremiumProfileCard> {
 
   @override
   Widget build(BuildContext context) {
-    // Use model's single source of truth for valid photos
-    final validPhotos = widget.profile.validPhotos;
-    final photoCount = widget.profile.validPhotoCount;
+    // UI-level validation: filter out null, empty, or whitespace-only URLs
+    final validPhotos = widget.profile.validPhotos
+        .where((url) {
+          final trimmed = url.trim();
+          return trimmed.isNotEmpty && trimmed.toLowerCase() != 'null';
+        })
+        .toList();
     
-    // Debug logging (temporary for verification)
-    assert(photoCount == validPhotos.length, 
-        'Photo count mismatch: photoCount=$photoCount, validPhotos.length=${validPhotos.length}');
-    debugPrint('[PremiumProfileCard] Profile ${widget.profile.id} (${widget.profile.name}): '
-        'photoCount=$photoCount, validPhotos=${validPhotos.length}');
-    if (photoCount == 0) {
-      debugPrint('[PremiumProfileCard] WARNING: Profile ${widget.profile.id} has ZERO valid photos');
+    // If no valid photos, skip rendering the card
+    if (validPhotos.isEmpty) {
+      return const SizedBox.shrink();
     }
     
     return GestureDetector(
       onDoubleTap: widget.onTap,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: Container(
-          color: _AmorColors.backgroundBase,
-          child: SingleChildScrollView(
-            controller: _scrollController,
-            physics: const ClampingScrollPhysics(),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Photo section - behavior based on photo count
-                _PhotoSection(
-                  photoCount: photoCount,
+      child: Container(
+        color: _AmorColors.backgroundBase,
+        child: Stack(
+          children: [
+            CustomScrollView(
+              controller: _scrollController,
+              physics: const BouncingScrollPhysics(),
+              slivers: [
+                _StorytellingFeedSliver(
                   photos: validPhotos,
-                ),
-                
-                // Info section - renders immediately after photos
-                _InfoSection(
                   profile: widget.profile,
+                  scrollProgress: _scrollProgress,
                 ),
-                
-                // Bottom padding for action buttons
-                const SizedBox(height: 100),
               ],
             ),
-          ),
+
+            /// 🔒 FIXED PREMIUM AMOR (ALWAYS TOP-LEFT)
+            Positioned(
+              top: MediaQuery.of(context).padding.top + 12,
+              left: 16,
+              child: _FloatingAmor(scrollProgress: _scrollProgress),
+            ),
+
+            /// Premium Profile Icon Button (TOP-RIGHT)
+            Positioned(
+              top: MediaQuery.of(context).padding.top + 12,
+              right: 16,
+              child: _PremiumProfileButton(),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// Photo section with deterministic behavior based on photo count
-class _PhotoSection extends StatelessWidget {
-  const _PhotoSection({
-    required this.photoCount,
+/// Single vertical storytelling feed - Bumble-style profile layout
+/// Interleaves photos and cards in a single Column
+class _StorytellingFeedSliver extends StatelessWidget {
+  const _StorytellingFeedSliver({
     required this.photos,
-  });
-
-  final int photoCount;
-  final List<String> photos;
-
-  @override
-  Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final screenHeight = MediaQuery.of(context).size.height;
-    
-    // Hero section height: 60% of viewport (Bumble-like)
-    final heroHeight = screenHeight * 0.6;
-    
-    // photoCount == 0: ONE placeholder, 60% viewport height, NO images
-    if (photoCount == 0) {
-      return Container(
-        width: screenWidth,
-        height: heroHeight,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              _AmorColors.backgroundBase,
-              _AmorColors.backgroundBase,
-            ],
-          ),
-        ),
-        child: Center(
-          child: Icon(
-            Icons.person_rounded,
-            size: 64,
-            color: _AmorColors.textSecondary,
-          ),
-        ),
-      );
-    }
-    
-    // photoCount == 1: ONE Image, 60% viewport height, NO PageView, NO horizontal scroll
-    if (photoCount == 1) {
-      return Container(
-        width: screenWidth,
-        height: heroHeight,
-        color: Colors.transparent,
-        child: Image.network(
-          photos.first,
-          width: screenWidth,
-          height: heroHeight,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => Container(
-            width: screenWidth,
-            height: heroHeight,
-            color: _AmorColors.backgroundBase,
-            alignment: Alignment.center,
-            child: Icon(
-              Icons.person_rounded,
-              size: 64,
-              color: _AmorColors.textSecondary,
-            ),
-          ),
-        ),
-      );
-    }
-    
-    // photoCount >= 2: PageView (horizontal swipe), each photo 60% viewport height
-    return SizedBox(
-      width: screenWidth,
-      height: heroHeight,
-      child: PageView.builder(
-        itemCount: photoCount,
-        itemBuilder: (context, index) {
-          return Image.network(
-            photos[index],
-            width: screenWidth,
-            height: heroHeight,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => Container(
-              width: screenWidth,
-              height: heroHeight,
-              color: AppThemeKit.surfaceVariant,
-              alignment: Alignment.center,
-              child: Icon(
-                Icons.person_rounded,
-                size: 64,
-                color: AppThemeKit.textSecondary,
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// Info section with name, interests, basic info
-/// Renders immediately after last photo
-class _InfoSection extends StatelessWidget {
-  const _InfoSection({
     required this.profile,
+    required this.scrollProgress,
   });
 
+  final List<String> photos;
   final AmityProfile profile;
+  final double scrollProgress;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: _AmorColors.backgroundBase,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 40,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Name and basic info at top
-          Padding(
-            padding: const EdgeInsets.only(bottom: 24),
+    final mediaQuery = MediaQuery.of(context);
+    final screenWidth = mediaQuery.size.width;
+    final screenHeight = mediaQuery.size.height;
+
+    final heroPhoto = photos.first;
+    final remainingPhotos = photos.skip(1).toList();
+
+    // FIX 1: Hero is 90% of screen, not 100%
+    final heroHeight = screenHeight * 0.9;
+
+    // Single source for bio: Firestore 'about' field (mapped to profile.bio via service)
+    // Use profile.bio as final source of truth
+    final trimmedBio = profile.bio.trim();
+    final bioText = trimmedBio.isEmpty 
+        ? "This user hasn't added a bio yet." 
+        : trimmedBio;
+
+    return SliverList(
+      delegate: SliverChildListDelegate([
+        // ✅ HERO — 90% OF SCREEN
+        SizedBox(
+          height: heroHeight,
+          child: _HeroPhotoBlock(
+            photoUrl: heroPhoto,
+            screenWidth: screenWidth,
+            screenHeight: screenHeight,
+            height: heroHeight,
+            profile: profile,
+            scrollProgress: scrollProgress,
+          ),
+        ),
+
+        // ✅ GUARANTEED GAP after hero to ensure About Me is visible
+        const SizedBox(height: 60),
+
+        // ✅ ABOUT ME — ALWAYS VISIBLE (no conditional rendering)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: _InfoCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  profile.name,
-                  style: AppThemeKit.headlineMedium.copyWith(
+                  'A little about me',
+                  style: AppThemeKit.headlineSmall.copyWith(
                     fontWeight: FontWeight.w600,
                     color: _AmorColors.textPrimary,
                   ),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1,
                 ),
-                if (profile.year.isNotEmpty || profile.branch.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    [
-                      if (profile.year.isNotEmpty) profile.year,
-                      if (profile.branch.isNotEmpty) profile.branch,
-                    ].join(' • '),
-                    style: AppThemeKit.bodyMedium.copyWith(
-                      color: _AmorColors.textSecondary,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w400,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
+                const SizedBox(height: 16),
+                Text(
+                  bioText,
+                  style: AppThemeKit.bodyMedium.copyWith(
+                    height: 1.5,
+                    color: _AmorColors.textPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w400,
                   ),
-                ],
+                ),
               ],
             ),
           ),
-          
-          // About Me card
-          if (profile.bio.isNotEmpty) ...[
-            _InfoCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'About me',
-                    style: AppThemeKit.headlineSmall.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: _AmorColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    profile.bio,
-                    style: AppThemeKit.bodyMedium.copyWith(
-                      height: 1.5,
-                      color: _AmorColors.textPrimary,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w400,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppThemeKit.spacingLG),
-          ],
-          
-          // Interests card
-          if (profile.interests.isNotEmpty) ...[
-            _InfoCard(
+        ),
+        const SizedBox(height: 32),
+
+        // ✅ REMAINING PHOTOS (after About Me)
+        for (final photo in remainingPhotos) ...[
+          _PhotoBlock(
+            photoUrl: photo,
+            screenWidth: screenWidth,
+            height: screenHeight * 0.65, // FIX 4: Taller photos
+          ),
+          const SizedBox(height: 28),
+        ],
+
+        // ✅ INTERESTS CARD
+        if (profile.interests.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _InfoCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -339,11 +251,14 @@ class _InfoSection extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 24),
-          ],
-          
-          // Basic Info card
-          _InfoCard(
+          ),
+          const SizedBox(height: 28),
+        ],
+
+        // ✅ BASIC INFO CARD
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: _InfoCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -363,7 +278,7 @@ class _InfoSection extends StatelessWidget {
                     value: profile.branch,
                   ),
                 if (profile.year.isNotEmpty) ...[
-                  const SizedBox(height: 10),
+                  if (profile.branch.isNotEmpty) const SizedBox(height: 10),
                   _InfoRow(
                     icon: Icons.calendar_today_rounded,
                     label: 'Year',
@@ -373,7 +288,201 @@ class _InfoSection extends StatelessWidget {
               ],
             ),
           ),
-        ],
+        ),
+
+        const SizedBox(height: 100),
+      ]),
+    );
+  }
+}
+
+/// Hero photo block - first photo with name/year/course overlay
+class _HeroPhotoBlock extends StatelessWidget {
+  const _HeroPhotoBlock({
+    required this.photoUrl,
+    required this.screenWidth,
+    required this.screenHeight,
+    required this.height,
+    required this.profile,
+    required this.scrollProgress,
+  });
+
+  final String photoUrl;
+  final double screenWidth;
+  final double screenHeight;
+  final double height;
+  final AmityProfile profile;
+  final double scrollProgress;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: const BorderRadius.only(
+        bottomLeft: Radius.circular(28),
+        bottomRight: Radius.circular(28),
+      ),
+      child: SizedBox(
+        width: screenWidth,
+        height: height,
+        child: SafeArea(
+          bottom: false,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Photo - edge-to-edge width with error handling
+              Image.network(
+                photoUrl,
+                width: screenWidth,
+                height: height,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  // Soft neutral placeholder on image load failure (production-safe)
+                  return Container(
+                    width: screenWidth,
+                    height: height,
+                    color: _AmorColors.textSecondary.withValues(alpha: 0.1),
+                  );
+                },
+                loadingBuilder: (context, child, loadingProgress) {
+                  if (loadingProgress == null) return child;
+                  // Subtle loading state
+                  return Container(
+                    width: screenWidth,
+                    height: height,
+                    color: _AmorColors.textSecondary.withValues(alpha: 0.05),
+                    child: child,
+                  );
+                },
+              ),
+              // Discover header with scroll-based animations
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: SafeArea(
+                  bottom: false,
+                  child: _DiscoverHeader(
+                    scrollProgress: scrollProgress,
+                  ),
+                ),
+              ),
+              // Bottom gradient overlay (~40% height) for text readability
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: height * 0.4,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: 0.8),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              // Name, Year, and Course text overlay - dynamic positioning based on screen height
+              Positioned(
+                // Move slightly upward: use dynamic positioning (8-10% from bottom)
+                // Ensures balanced positioning on all screen sizes
+                bottom: height * (screenHeight < 700 ? 0.08 : screenHeight < 900 ? 0.09 : 0.10),
+                left: 22,
+                right: 22,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Name - visually dominant, elegant, premium (hero focus)
+                    Text(
+                      profile.name,
+                      style: AppThemeKit.headlineLarge.copyWith(
+                        color: Colors.white.withValues(alpha: 0.95),
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.5,
+                        fontSize: AppThemeKit.headlineLarge.fontSize! + 6, // +6px from headlineLarge
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    // Year • Course - secondary, softer contrast, readable
+                    if (profile.year.isNotEmpty || profile.branch.isNotEmpty) ...[
+                      SizedBox(height: screenHeight * 0.024), // Subtle luxury spacing (2.4% of screen height)
+                      Text(
+                        [
+                          if (profile.year.isNotEmpty) profile.year,
+                          if (profile.branch.isNotEmpty) profile.branch,
+                        ].join(' • '),
+                        style: AppThemeKit.bodyMedium.copyWith(
+                          color: Colors.white.withValues(alpha: 0.75), // Softer contrast
+                          fontSize: 20,
+                          fontWeight: FontWeight.w400,
+                          letterSpacing: 0.2,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Photo block - individual full-width photo
+class _PhotoBlock extends StatelessWidget {
+  const _PhotoBlock({
+    required this.photoUrl,
+    required this.screenWidth,
+    required this.height,
+  });
+
+  final String photoUrl;
+  final double screenWidth;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: SizedBox(
+          width: screenWidth - 32,
+          height: height,
+          child: Image.network(
+            photoUrl,
+            width: screenWidth - 32,
+            height: height,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) {
+              // Soft neutral placeholder on image load failure (production-safe)
+              return Container(
+                width: screenWidth - 32,
+                height: height,
+                color: _AmorColors.textSecondary.withValues(alpha: 0.1),
+              );
+            },
+            loadingBuilder: (context, child, loadingProgress) {
+              if (loadingProgress == null) return child;
+              // Subtle loading state
+              return Container(
+                width: screenWidth - 32,
+                height: height,
+                color: _AmorColors.textSecondary.withValues(alpha: 0.05),
+                child: child,
+              );
+            },
+          ),
+        ),
       ),
     );
   }
@@ -453,6 +562,93 @@ class _InfoRow extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Discover header with scroll-based animations
+class _DiscoverHeader extends StatelessWidget {
+  const _DiscoverHeader({
+    required this.scrollProgress,
+  });
+
+  final double scrollProgress;
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox.shrink();
+  }
+}
+
+class _FloatingAmor extends StatelessWidget {
+  const _FloatingAmor({
+    required this.scrollProgress,
+  });
+
+  final double scrollProgress;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = scrollProgress.clamp(0.0, 1.0);
+
+    // ✅ Start BIG → shrink to CURRENT size → lock
+    final double scale = p < 0.25
+        ? 1.28 - (p / 0.25) * 0.28 // 1.28 → 1.0
+        : 1.0;                    // 🔒 lock at current size
+
+    return Transform.scale(
+      scale: scale,
+      alignment: Alignment.centerLeft,
+      child: Text(
+        'amor',
+        style: AppThemeKit.headlineLarge.copyWith(
+          color: AppThemeKit.rosePink,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.5,
+        ),
+      ),
+    );
+  }
+}
+
+/// Premium circular Profile icon button (TOP-RIGHT)
+class _PremiumProfileButton extends StatelessWidget {
+  const _PremiumProfileButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          Navigator.pushNamed(context, AppRoutes.myProfile);
+        },
+        borderRadius: BorderRadius.circular(22),
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.95),
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: AppThemeKit.rosePink.withValues(alpha: 0.3),
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.08),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Icon(
+            Icons.person_outline_rounded,
+            color: AppThemeKit.rosePink,
+            size: 22,
+          ),
+        ),
+      ),
     );
   }
 }

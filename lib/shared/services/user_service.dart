@@ -214,6 +214,9 @@ class UserService {
     final branch = data['course']?.toString() ?? 
                   data['branch']?.toString() ?? '';
 
+    // Handle both 'about' and 'bio' fields (about is from saveProfileSetup)
+    final bio = (data['about'] ?? data['bio'])?.toString().trim() ?? '';
+
     return AmityProfile(
       id: doc.id,
       name: data['name']?.toString() ?? 'Amity Student',
@@ -221,7 +224,7 @@ class UserService {
       year: data['year']?.toString() ?? '',
       imageUrl: imageUrl,
       photoUrls: photoUrls,
-      bio: data['bio']?.toString() ?? '',
+      bio: bio,
       interests: (data['interests'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??

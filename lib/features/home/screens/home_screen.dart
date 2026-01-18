@@ -208,78 +208,73 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             
             // Refined top bar with verified strip and profile icon
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      _AmorColors.textPrimary.withValues(alpha: 0.08),
-                      _AmorColors.textPrimary.withValues(alpha: 0),
-                    ],
+            // Hide when PremiumProfileCard is visible (has animated _DiscoverHeader)
+            // Only show during loading/error states
+            if (_isLoading || _errorMessage != null)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        _AmorColors.textPrimary.withValues(alpha: 0.08),
+                        _AmorColors.textPrimary.withValues(alpha: 0),
+                      ],
+                    ),
                   ),
-                ),
-                child: SafeArea(
-                  child: Column(
-                    children: [
-                      // Verified Amity strip at top
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
-                        child: VerifiedAmityBanner(),
-                      ),
-                      // App name and profile icon
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            // App name or logo
-                            Text(
-                              'amor',
-                              style: AppThemeKit.headlineSmall.copyWith(
-                                color: _AmorColors.primaryBrandPink,
-                                fontSize: 48,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                            // Profile menu icon (circle minimal)
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: _AmorColors.backgroundBase.withValues(alpha: 0.9),
-                                border: Border.all(
-                                  color: _AmorColors.textSecondary.withValues(alpha: 0.2),
-                                  width: 1,
+                  child: SafeArea(
+                    child: Column(
+                      children: [
+                        // Verified Amity strip at top
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+                          child: VerifiedAmityBanner(),
+                        ),
+                        // Profile icon only (Amor logo is now only in _DiscoverHeader)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              // Empty space to balance layout
+                              const SizedBox.shrink(),
+                              // Profile menu icon (circle minimal)
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: _AmorColors.backgroundBase.withValues(alpha: 0.9),
+                                  border: Border.all(
+                                    color: _AmorColors.textSecondary.withValues(alpha: 0.2),
+                                    width: 1,
+                                  ),
                                 ),
-                              ),
-                              child: Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  onTap: () => _openMyProfile(context),
-                                  borderRadius: BorderRadius.circular(20),
-                                  child: Icon(
-                                    Icons.person_rounded,
-                                    color: _AmorColors.textPrimary,
-                                    size: 20,
+                                child: Material(
+                                  color: Colors.transparent,
+                                  child: InkWell(
+                                    onTap: () => _openMyProfile(context),
+                                    borderRadius: BorderRadius.circular(20),
+                                    child: Icon(
+                                      Icons.person_rounded,
+                                      color: _AmorColors.textPrimary,
+                                      size: 20,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
       ),
