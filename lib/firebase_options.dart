@@ -4,10 +4,23 @@ import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
 
+/// Default [FirebaseOptions] for use with your Firebase apps.
+///
+/// Example:
+/// ```dart
+/// import 'firebase_options.dart';
+/// // ...
+/// await Firebase.initializeApp(
+///   options: DefaultFirebaseOptions.currentPlatform,
+/// );
+/// ```
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
-      return web;
+      throw UnsupportedError(
+        'DefaultFirebaseOptions have not been configured for web - '
+        'you can reconfigure this by running the FlutterFire CLI again.',
+      );
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
@@ -15,9 +28,15 @@ class DefaultFirebaseOptions {
       case TargetPlatform.iOS:
         return ios;
       case TargetPlatform.macOS:
-        return macos;
+        throw UnsupportedError(
+          'DefaultFirebaseOptions have not been configured for macos - '
+          'you can reconfigure this by running the FlutterFire CLI again.',
+        );
       case TargetPlatform.windows:
-        return windows;
+        throw UnsupportedError(
+          'DefaultFirebaseOptions have not been configured for windows - '
+          'you can reconfigure this by running the FlutterFire CLI again.',
+        );
       case TargetPlatform.linux:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for linux - '
@@ -30,49 +49,21 @@ class DefaultFirebaseOptions {
     }
   }
 
-  static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyD-Lg0A0l7hJvJmfo6m3EjrV0uyPVh3pLc',
-    appId: '1:667485800732:web:c3af61367d060c688092d9',
-    messagingSenderId: '667485800732',
-    projectId: 'amor-amity',
-    authDomain: 'amor-amity.firebaseapp.com',
-    storageBucket: 'amor-amity.appspot.com',
-    measurementId: 'G-21ZC74J51K',
-  );
-
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyALcTeHW4t6o7N6fKUqe0Tcx-Zo7JUD1ag',
-    appId: '1:667485800732:android:065037a47565e36a8092d9',
-    messagingSenderId: '667485800732',
-    projectId: 'amor-amity',
-    storageBucket: 'amor-amity.appspot.com',
+    apiKey: 'AIzaSyBR7nZq04352ssw6JRLWiEBeKzJLMekI9k',
+    appId: '1:899506800063:android:2845ca9f29fd108d2d0d0a',
+    messagingSenderId: '899506800063',
+    projectId: 'amor-launch-2026',
+    storageBucket: 'amor-launch-2026.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyCaSFknsCl5ZdAw-8yzEtl3A9kpNJJHChs',
-    appId: '1:667485800732:ios:b87cf34c16feb3b48092d9',
-    messagingSenderId: '667485800732',
-    projectId: 'amor-amity',
-    storageBucket: 'amor-amity.appspot.com',
+    apiKey: 'AIzaSyAka1L6FnsCw9bYAYzU5-rVGEvyKOrw40U',
+    appId: '1:899506800063:ios:1cf154f960b001df2d0d0a',
+    messagingSenderId: '899506800063',
+    projectId: 'amor-launch-2026',
+    storageBucket: 'amor-launch-2026.firebasestorage.app',
+    iosClientId: '899506800063-mlrdglmabhh1foseir8btau9vu3imptu.apps.googleusercontent.com',
     iosBundleId: 'com.example.loveBattle',
-  );
-
-  static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyCaSFknsCl5ZdAw-8yzEtl3A9kpNJJHChs',
-    appId: '1:667485800732:ios:b87cf34c16feb3b48092d9',
-    messagingSenderId: '667485800732',
-    projectId: 'amor-amity',
-    storageBucket: 'amor-amity.appspot.com',
-    iosBundleId: 'com.example.loveBattle',
-  );
-
-  static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyD-Lg0A0l7hJvJmfo6m3EjrV0uyPVh3pLc',
-    appId: '1:667485800732:web:8c6da8a58e10dd3b8092d9',
-    messagingSenderId: '667485800732',
-    projectId: 'amor-amity',
-    authDomain: 'amor-amity.firebaseapp.com',
-    storageBucket: 'amor-amity.appspot.com',
-    measurementId: 'G-YHW3XE79SN',
   );
 }

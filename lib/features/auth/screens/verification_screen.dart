@@ -56,6 +56,8 @@ class _VerificationScreenState extends State<VerificationScreen> with SingleTick
       node.dispose();
     }
     _fadeController.dispose();
+    // 🔹 Clear OTP flow handling flag when screen is disposed
+    _authService.isHandlingOtpFlow = false;
     super.dispose();
   }
 
@@ -68,6 +70,9 @@ class _VerificationScreenState extends State<VerificationScreen> with SingleTick
       _isLoading = true;
       _errorMessage = null;
     });
+
+    // 🔹 Set OTP flow handling flag before sendOTP() to prevent iOS navigation reset
+    _authService.isHandlingOtpFlow = true;
 
     try {
       final verificationId = await _authService.sendOTP(_phoneController.text);
@@ -144,13 +149,24 @@ class _VerificationScreenState extends State<VerificationScreen> with SingleTick
       });
 
       try {
+        // 🔹 Set OTP flow handling flag before verification
+        _authService.isHandlingOtpFlow = true;
+
         await _authService.verifyOTP(_verificationId!, _otpCode);
         
         if (mounted) {
-          // Navigate to email verification
-          Navigator.pushNamed(context, AppRoutes.emailVerification);
+          // ✅ FIX 1: COMPLETED - Using pushReplacementNamed instead of pushNamed
+          // This removes VerificationScreen from the navigation stack
+          // Prevents iOS from jumping back during Firebase auth state refresh
+          Navigator.pushReplacementNamed(
+            context,
+            AppRoutes.emailVerification,
+          );
         }
       } catch (e) {
+        // 🔹 Clear OTP flow flag on error
+        _authService.isHandlingOtpFlow = false;
+        
         if (mounted) {
           setState(() {
             _errorMessage = e.toString().replaceAll('Exception: ', '');
@@ -416,7 +432,7 @@ class _VerificationScreenState extends State<VerificationScreen> with SingleTick
                 ),
               ),
             ),
-          );
+            );
           },
         ),
       ),

@@ -14,6 +14,11 @@ class AuthService {
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
+  /// 🔹 ADDED: Flag to track if we're in the middle of OTP flow
+  /// This prevents iOS from jumping back to initial screen when Firebase
+  /// auth state refreshes during OTP verification
+  bool isHandlingOtpFlow = false;
+
   /// Get current authenticated user
   User? get currentUser => _auth.currentUser;
 
@@ -160,4 +165,3 @@ class AuthService {
     }
   }
 }
-

@@ -108,7 +108,10 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   }
 
   void _navigateToVerification() {
-    Navigator.pushNamed(context, AppRoutes.verification);
+    // ✅ FIX 2 CRITICAL: Using pushReplacementNamed instead of pushNamed
+    // This removes WelcomeScreen from the navigation stack BEFORE OTP starts
+    // Prevents iOS from jumping back during Firebase auth state refresh
+    Navigator.pushReplacementNamed(context, AppRoutes.verification);
   }
 
   @override

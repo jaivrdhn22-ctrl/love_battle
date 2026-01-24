@@ -17,12 +17,14 @@ import '../../features/profile/screens/my_profile_screen.dart';
 import '../../features/soulmate/screens/soulmate_questions_screen.dart';
 import '../../features/soulmate/screens/soulmate_guess_game_screen.dart';
 import '../../screens/welcome_screen.dart';
+import '../../shared/services/auth_service.dart';
 
 class AppRoutes {
   AppRoutes._();
 
   static const String brandPriming = '/brand-priming';
-  static const String welcome = '/';
+  static const String root = '/'; // ✅ Changed: root route is now brandPriming
+  static const String welcome = '/welcome'; // ✅ Changed: separate route for welcome screen
   static const String verification = '/verification';
   static const String emailVerification = '/email-verification';
   static const String genderSelection = '/gender-selection';
@@ -43,13 +45,27 @@ class AppRoutes {
     final name = settings.name;
     final args = settings.arguments;
 
+    // Navigation guard: Prevent iOS Firebase PhoneAuth from resetting navigation
+    // during OTP verification by redirecting to VerificationScreen if OTP flow is active
+    if (name == root && AuthService().isHandlingOtpFlow == true) {
+      return MaterialPageRoute(
+        builder: (_) => const VerificationScreen(),
+        settings: settings,
+      );
+    }
+
     switch (name) {
+      case root: // ✅ ADDED: root route now points to BrandPrimingScreen
+        return MaterialPageRoute(
+          builder: (_) => const BrandPrimingScreen(),
+          settings: settings,
+        );
       case brandPriming:
         return MaterialPageRoute(
           builder: (_) => const BrandPrimingScreen(),
           settings: settings,
         );
-      case welcome:
+      case welcome: // ✅ UPDATED: Now separate route
         return MaterialPageRoute(
           builder: (_) => const WelcomeScreen(),
           settings: settings,
@@ -221,5 +237,3 @@ class AppRoutes {
     }
   }
 }
-
-

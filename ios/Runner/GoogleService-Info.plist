@@ -2,18 +2,22 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CLIENT_ID</key>
+	<string>899506800063-gt6si61vuekceh9ukbr7r53f56380o9v.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.899506800063-gt6si61vuekceh9ukbr7r53f56380o9v</string>
 	<key>API_KEY</key>
-	<string>AIzaSyCaSFknsCl5ZdAw-8yzEtl3A9kpNJJHChs</string>
+	<string>AIzaSyAka1L6FnsCw9bYAYzU5-rVGEvyKOrw40U</string>
 	<key>GCM_SENDER_ID</key>
-	<string>667485800732</string>
+	<string>899506800063</string>
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>com.example.loveBattle</string>
+	<string>com.lovebattle.amor</string>
 	<key>PROJECT_ID</key>
-	<string>amor-amity</string>
+	<string>amor-launch-2026</string>
 	<key>STORAGE_BUCKET</key>
-	<string>amor-amity.firebasestorage.app</string>
+	<string>amor-launch-2026.firebasestorage.app</string>
 	<key>IS_ADS_ENABLED</key>
 	<false></false>
 	<key>IS_ANALYTICS_ENABLED</key>
@@ -25,6 +29,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:667485800732:ios:b87cf34c16feb3b48092d9</string>
+	<string>1:899506800063:ios:eb7cf5ecbb4617902d0d0a</string>
 </dict>
 </plist>

@@ -71,8 +71,12 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
             arguments: gender,
           );
         } else {
+          // ✅ FIXED: Using pushReplacementNamed instead of pushNamed
           // New user: go through onboarding flow
-          Navigator.pushNamed(context, AppRoutes.genderSelection);
+          Navigator.pushReplacementNamed(
+            context,
+            AppRoutes.genderSelection,
+          );
         }
       }
     } catch (e) {
@@ -81,7 +85,10 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
         setState(() {
           _isLoading = false;
         });
-        Navigator.pushNamed(context, AppRoutes.genderSelection);
+        Navigator.pushReplacementNamed(
+          context,
+          AppRoutes.genderSelection,
+        );
       }
     }
   }

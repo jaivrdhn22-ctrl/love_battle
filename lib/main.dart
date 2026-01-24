@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
@@ -5,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/constants/app_routes.dart';
 import 'core/theme/app_theme.dart';
+import 'shared/services/auth_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,18 +27,62 @@ Future<void> main() async {
   runApp(const AmorApp());
 }
 
-class AmorApp extends StatelessWidget {
+class AmorApp extends StatefulWidget {
   const AmorApp({super.key});
+
+  @override
+  State<AmorApp> createState() => _AmorAppState();
+}
+
+class _AmorAppState extends State<AmorApp> {
+  final AuthService _authService = AuthService();
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  bool _hasHandledInitialAuth = false;
+  StreamSubscription? _authStateSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    // Gate: Only process first auth state emission for initial route decision
+    // Ignore all subsequent auth state changes to prevent iOS navigation override
+    // This prevents authStateChanges emission after OTP verification from causing
+    // navigation back to initial screen on iOS
+    _authStateSubscription = _authService.authStateChanges.listen((user) {
+      if (!_hasHandledInitialAuth) {
+        _hasHandledInitialAuth = true;
+        // Initial route is always brandPriming, regardless of auth state
+        // This preserves existing behavior - no navigation needed here
+        // Cancel subscription immediately after first emission to prevent iOS issues
+        _authStateSubscription?.cancel();
+        _authStateSubscription = null;
+      }
+      // After initial check, completely ignore all subsequent auth state changes
+      // Manual navigation in VerificationScreen and other screens will handle onboarding
+      // This prevents iOS from jumping back to initial screen after OTP verification
+    });
+  }
+
+  @override
+  void dispose() {
+    // Ensure subscription is cancelled on dispose
+    _authStateSubscription?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'Amor',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      initialRoute: AppRoutes.brandPriming,
+      // ✅ CRITICAL FIX: Use AppRoutes.root instead of AppRoutes.brandPriming
+      // iOS always respects '/' as the true root route
+      // When Firebase auth rebuilds on iOS, the system navigates to '/'
+      // Now '/' is mapped to BrandPrimingScreen (minimal, auth-agnostic screen)
+      // This prevents navigation stack resetting to WelcomeScreen
+      initialRoute: AppRoutes.root,
       onGenerateRoute: AppRoutes.onGenerateRoute,
     );
   }
 }
-
