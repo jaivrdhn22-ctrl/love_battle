@@ -33,8 +33,8 @@ class SoulmateGameCardInterest extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: AppThemeKit.lavender.withOpacity(0.15),
-              blurRadius: 16,
+              color: AppThemeKit.lavender.withOpacity(0.18),
+              blurRadius: 18,
               offset: const Offset(0, 4),
             ),
           ],
@@ -45,7 +45,7 @@ class SoulmateGameCardInterest extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppUI.r24),
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
               child: Row(
                 children: [
                   // Premium icon container (lavender)
@@ -59,6 +59,12 @@ class SoulmateGameCardInterest extends StatelessWidget {
                           color: AppThemeKit.lavender.withOpacity(0.3),
                           blurRadius: 8,
                           offset: const Offset(0, 2),
+                        ),
+                        BoxShadow(
+                          color: Colors.white.withOpacity(0.1),
+                          blurRadius: 8,
+                          spreadRadius: -2,
+                          offset: const Offset(0, -1),
                         ),
                       ],
                     ),
@@ -99,12 +105,20 @@ class SoulmateGameCardInterest extends StatelessWidget {
       return Container(
         margin: const EdgeInsets.only(bottom: 16),
         decoration: BoxDecoration(
-          color: AppThemeKit.rosePinkLight,
+          color: AppThemeKit.rosePinkLight.withOpacity(0.95),
           borderRadius: BorderRadius.circular(AppUI.r24),
           border: Border.all(
-            color: AppThemeKit.rosePink.withOpacity(0.2),
+            color: AppThemeKit.rosePink.withOpacity(0.19),
             width: 1.5,
           ),
+          boxShadow: [
+            BoxShadow(
+              color: AppThemeKit.rosePink.withOpacity(0.08),
+              blurRadius: 12,
+              spreadRadius: 0,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
         child: Material(
           color: Colors.transparent,
@@ -112,7 +126,7 @@ class SoulmateGameCardInterest extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppUI.r24),
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
               child: Row(
                 children: [
                   // Icon container (soft pink)
@@ -121,6 +135,14 @@ class SoulmateGameCardInterest extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: AppThemeKit.rosePink.withOpacity(0.2),
                       shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.white.withOpacity(0.1),
+                          blurRadius: 8,
+                          spreadRadius: -2,
+                          offset: const Offset(0, -1),
+                        ),
+                      ],
                     ),
                     child: Icon(
                       Icons.favorite_rounded,

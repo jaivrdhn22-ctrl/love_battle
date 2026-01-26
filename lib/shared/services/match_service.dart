@@ -228,5 +228,24 @@ class MatchService {
       return false;
     }
   }
+
+  /// Deactivate a match between two users
+  Future<void> removeMatch(String uid1, String uid2) async {
+    if (uid1 == uid2 || uid1.isEmpty || uid2.isEmpty) {
+      return;
+    }
+
+    final sortedUids = [uid1, uid2]..sort();
+    final matchId = '${sortedUids[0]}_${sortedUids[1]}';
+
+    try {
+      await _matchesCollection.doc(matchId).update({
+        'isActive': false,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      // Fail safe: silently ignore errors
+    }
+  }
 }
 

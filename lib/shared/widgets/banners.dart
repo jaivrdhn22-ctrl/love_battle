@@ -255,8 +255,8 @@ class _VerifiedAmityBannerState extends State<VerifiedAmityBanner>
       opacity: _fadeAnimation,
       child: Container(
         padding: const EdgeInsets.symmetric(
-          horizontal: AppThemeKit.spacingMD,
-          vertical: AppThemeKit.spacingSM,
+          horizontal: AppThemeKit.spacingLG,
+          vertical: 8,
         ),
         decoration: BoxDecoration(
           color: AppThemeKit.rosePinkLight,
@@ -272,7 +272,7 @@ class _VerifiedAmityBannerState extends State<VerifiedAmityBanner>
             Icon(
               Icons.verified_rounded,
               color: AppThemeKit.rosePink,
-              size: 18,
+              size: 16,
             ),
             const SizedBox(width: AppThemeKit.spacingSM),
             Text(
@@ -280,6 +280,7 @@ class _VerifiedAmityBannerState extends State<VerifiedAmityBanner>
               style: AppThemeKit.bodySmall.copyWith(
                 color: AppThemeKit.rosePink,
                 fontWeight: FontWeight.w600,
+                fontSize: 11,
               ),
             ),
           ],
