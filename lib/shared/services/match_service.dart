@@ -204,6 +204,12 @@ class MatchService {
     return '${sortedUids[0]}_${sortedUids[1]}';
   }
 
+  /// Remove a match between two users
+  Future<void> removeMatch(String uid1, String uid2) async {
+    final matchId = getMatchId(uid1, uid2);
+    await _matchesCollection.doc(matchId).delete();
+  }
+
   /// Check if "Say Hi" has been sent for a match
   /// Returns true if first message exists, false otherwise
   Future<bool> hasSayHiBeenSent(String otherUserId) async {
