@@ -13,7 +13,9 @@ import '../../features/home/screens/main_tabs_screen.dart';
 import '../../features/chats/screens/chat_detail_screen.dart';
 import '../../features/profile/models/profile_model.dart';
 import '../../features/profile/screens/full_profile_screen.dart';
+import '../../features/profile/screens/account_settings_screen.dart';
 import '../../features/profile/screens/my_profile_screen.dart';
+import '../../features/profile/screens/privacy_visibility_screen.dart';
 import '../../features/soulmate/screens/soulmate_questions_screen.dart';
 import '../../features/soulmate/screens/soulmate_guess_game_screen.dart';
 import '../../screens/welcome_screen.dart';
@@ -35,6 +37,8 @@ class AppRoutes {
   static const String login = '/login';
   static const String home = '/home';
   static const String myProfile = '/my-profile';
+  static const String accountSettings = '/account-settings';
+  static const String privacyVisibility = '/privacy-visibility';
   static const String profile = '/profile';
   static const String chatDetail = '/chat-detail';
   static const String soulmateQuestions = '/soulmate-questions';
@@ -168,6 +172,16 @@ class AppRoutes {
       case myProfile:
         return MaterialPageRoute(
           builder: (_) => const MyProfileScreen(),
+          settings: settings,
+        );
+      case accountSettings:
+        return MaterialPageRoute(
+          builder: (_) => const AccountSettingsScreen(),
+          settings: settings,
+        );
+      case privacyVisibility:
+        return MaterialPageRoute(
+          builder: (_) => const PrivacyVisibilityScreen(),
           settings: settings,
         );
       case profile:

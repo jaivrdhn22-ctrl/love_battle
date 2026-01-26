@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/data/dummy_data.dart';
 import '../../../core/state/user_state.dart';
@@ -199,6 +200,80 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     setState(() => _selectedInterests.add(trimmed));
   }
 
+  void _navigateToAccountSettings() {
+    Navigator.of(context).pushNamed(AppRoutes.accountSettings);
+  }
+
+  void _navigateToPrivacyVisibility() {
+    Navigator.of(context).pushNamed(AppRoutes.privacyVisibility);
+  }
+
+  Future<void> _handleLogout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        final theme = Theme.of(context);
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppUI.r20),
+          ),
+          title: Text(
+            'Logout',
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          content: Text(
+            'Are you sure you want to logout?',
+            style: theme.textTheme.bodyMedium,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(
+                'Cancel',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: FilledButton.styleFrom(
+                backgroundColor: theme.colorScheme.error,
+                foregroundColor: theme.colorScheme.onError,
+              ),
+              child: const Text('Logout'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true && mounted) {
+      try {
+        // Stop profile stream listener before signing out
+        stopProfileStreamListener();
+        await _authService.signOut();
+        if (mounted) {
+          Navigator.of(context).pushNamedAndRemoveUntil(
+            AppRoutes.welcome,
+            (route) => false,
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Error logging out: ${e.toString()}'),
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+          );
+        }
+      }
+    }
+  }
+
   Future<void> _save() async {
     if (_isSaving) return;
 
@@ -296,215 +371,620 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final mediaQuery = MediaQuery.of(context);
+    final bottomPadding = mediaQuery.padding.bottom;
+    final keyboardHeight = mediaQuery.viewInsets.bottom;
 
     return Scaffold(
+      backgroundColor: theme.colorScheme.background,
       appBar: AppBar(
-        title: const Text('My Profile'),
-        actions: [
-          IconButton(
-            onPressed: _isSaving ? null : _save,
-            icon: _isSaving
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.check_rounded),
-            tooltip: 'Save',
+        elevation: 0,
+        backgroundColor: theme.colorScheme.background,
+        title: Text(
+          'My Profile',
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
           ),
-          const SizedBox(width: 4),
-        ],
+        ),
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        bottom: false,
+        child: Column(
           children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AppUI.r24),
-                boxShadow: AppUI.softShadow(Colors.black),
-              ),
-              child: Card(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppUI.r24),
-                  side: BorderSide(color: theme.colorScheme.outlineVariant),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.only(
+                  left: AppUI.md,
+                  right: AppUI.md,
+                  top: AppUI.sm,
+                  bottom: keyboardHeight > 0 ? AppUI.md : AppUI.xl + 80,
                 ),
-                clipBehavior: Clip.antiAlias,
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    AspectRatio(
-                      aspectRatio: 3 / 4,
-                      child: PageView.builder(
-                        itemCount: _photos.length,
-                        onPageChanged: (i) =>
-                            setState(() => _activePhotoIndex = i),
-                        itemBuilder: (context, index) {
-                          final url = _photos[index];
-                          if (url.trim().isEmpty) {
-                            return Container(
-                              color: theme.colorScheme.surfaceContainerHighest,
-                              alignment: Alignment.center,
-                              child: Icon(
-                                Icons.person_rounded,
-                                size: 56,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            );
-                          }
-                          return Image.network(
-                            url,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Container(
-                              color: theme.colorScheme.surfaceContainerHighest,
-                              alignment: Alignment.center,
-                              child: Icon(
-                                Icons.broken_image_rounded,
-                                size: 48,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  'Profile photos',
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                              IconButton(
-                                onPressed: _addPhoto,
-                                icon: const Icon(
-                                  Icons.add_photo_alternate_outlined,
-                                ),
-                                tooltip: 'Add photo',
-                              ),
-                              IconButton(
-                                onPressed: _removeActivePhoto,
-                                icon: const Icon(Icons.delete_outline_rounded),
-                                tooltip: 'Remove photo',
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          _DotsIndicator(
-                            count: _photos.length,
-                            activeIndex: _activePhotoIndex,
-                          ),
-                          const SizedBox(height: 6),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              'In Phase‑1, add photos using image URLs.',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    _buildProfileHeader(context, theme),
+                    SizedBox(height: AppUI.lg),
+                    _buildBasicInfoCard(context, theme),
+                    SizedBox(height: AppUI.md),
+                    _buildBioCard(context, theme),
+                    SizedBox(height: AppUI.lg),
+                    _buildInterestsSection(context, theme),
+                    SizedBox(height: AppUI.xl),
+                    _buildAccountControlsSection(context, theme),
+                    SizedBox(height: AppUI.lg),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 16),
-            Text(
-              'Basics',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
+            _buildStickySaveButton(context, theme, bottomPadding),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProfileHeader(BuildContext context, ThemeData theme) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppUI.r24),
+        boxShadow: AppUI.softShadow(Colors.black),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppUI.r24),
+        child: Stack(
+          children: [
+            AspectRatio(
+              aspectRatio: 3 / 4,
+              child: Stack(
+                children: [
+                  PageView.builder(
+                    itemCount: _photos.length,
+                    onPageChanged: (i) => setState(() => _activePhotoIndex = i),
+                    itemBuilder: (context, index) {
+                      final url = _photos[index];
+                      if (url.trim().isEmpty) {
+                        return Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                theme.colorScheme.surfaceContainerHighest,
+                                theme.colorScheme.surfaceContainerHighest.withOpacity(0.7),
+                              ],
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            Icons.person_rounded,
+                            size: 64,
+                            color: theme.colorScheme.onSurfaceVariant.withOpacity(0.5),
+                          ),
+                        );
+                      }
+                      return Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.network(
+                            url,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    theme.colorScheme.surfaceContainerHighest,
+                                    theme.colorScheme.surfaceContainerHighest.withOpacity(0.7),
+                                  ],
+                                ),
+                              ),
+                              alignment: Alignment.center,
+                              child: Icon(
+                                Icons.broken_image_rounded,
+                                size: 48,
+                                color: theme.colorScheme.onSurfaceVariant.withOpacity(0.5),
+                              ),
+                            ),
+                          ),
+                          Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.black.withOpacity(0.0),
+                                  Colors.black.withOpacity(0.15),
+                                ],
+                                stops: const [0.6, 1.0],
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                  Positioned(
+                    bottom: AppUI.md,
+                    left: 0,
+                    right: 0,
+                    child: _DotsIndicator(
+                      count: _photos.length,
+                      activeIndex: _activePhotoIndex,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
+            Positioned(
+              top: AppUI.md,
+              right: AppUI.md,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildFloatingButton(
+                    context: context,
+                    theme: theme,
+                    icon: Icons.add_photo_alternate_rounded,
+                    onTap: _addPhoto,
+                    backgroundColor: theme.colorScheme.surface.withOpacity(0.95),
+                    iconColor: theme.colorScheme.onSurface,
+                  ),
+                  SizedBox(width: AppUI.sm),
+                  if (_photos.isNotEmpty &&
+                      _photos[_activePhotoIndex.clamp(0, _photos.length - 1)].trim().isNotEmpty)
+                    _buildFloatingButton(
+                      context: context,
+                      theme: theme,
+                      icon: Icons.delete_outline_rounded,
+                      onTap: _removeActivePhoto,
+                      backgroundColor: theme.colorScheme.errorContainer.withOpacity(0.95),
+                      iconColor: theme.colorScheme.onErrorContainer,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFloatingButton({
+    required BuildContext context,
+    required ThemeData theme,
+    required IconData icon,
+    required VoidCallback onTap,
+    required Color backgroundColor,
+    required Color iconColor,
+  }) {
+    return Material(
+      color: backgroundColor,
+      borderRadius: BorderRadius.circular(AppUI.r20),
+      elevation: 2,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppUI.r20),
+        child: Container(
+          width: 48,
+          height: 48,
+          alignment: Alignment.center,
+          child: Icon(icon, size: 24, color: iconColor),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBasicInfoCard(BuildContext context, ThemeData theme) {
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppUI.r20),
+        side: BorderSide(
+          color: theme.colorScheme.outlineVariant.withOpacity(0.3),
+          width: 1,
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(AppUI.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Basic Info',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.2,
+              ),
+            ),
+            SizedBox(height: AppUI.md),
             TextField(
               controller: _nameController,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Name'),
+              style: theme.textTheme.bodyLarge,
+              decoration: InputDecoration(
+                labelText: 'Name',
+                labelStyle: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                filled: true,
+                fillColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.4),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppUI.r12),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: AppUI.md,
+                  vertical: AppUI.md,
+                ),
+              ),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: AppUI.sm),
             TextField(
               controller: _branchController,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Branch'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _yearController,
-              decoration: const InputDecoration(labelText: 'Year'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _bioController,
-              minLines: 3,
-              maxLines: 5,
-              decoration: const InputDecoration(
-                labelText: 'Bio',
-                hintText: 'A short intro that feels like you',
+              style: theme.textTheme.bodyLarge,
+              decoration: InputDecoration(
+                labelText: 'Branch',
+                labelStyle: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                filled: true,
+                fillColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.4),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppUI.r12),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: AppUI.md,
+                  vertical: AppUI.md,
+                ),
               ),
             ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Interests',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+            SizedBox(height: AppUI.sm),
+            TextField(
+              controller: _yearController,
+              style: theme.textTheme.bodyLarge,
+              decoration: InputDecoration(
+                labelText: 'Year',
+                labelStyle: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
-                TextButton.icon(
-                  onPressed: _addCustomInterest,
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('Add'),
+                filled: true,
+                fillColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.4),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppUI.r12),
+                  borderSide: BorderSide.none,
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                ...kInterestOptions.map(
-                  (interest) => FilterChip(
-                    selected: _selectedInterests.contains(interest),
-                    label: Text(interest),
-                    onSelected: (_) => _toggleInterest(interest),
-                  ),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: AppUI.md,
+                  vertical: AppUI.md,
                 ),
-                ..._selectedInterests
-                    .where((i) => !kInterestOptions.contains(i))
-                    .map(
-                      (interest) => InputChip(
-                        label: Text(interest),
-                        selected: true,
-                        onPressed: () => _toggleInterest(interest),
-                        onDeleted: () => _toggleInterest(interest),
-                      ),
-                    ),
-              ],
-            ),
-            const SizedBox(height: 28),
-            FilledButton(
-              onPressed: _isSaving ? null : _save,
-              child: _isSaving
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Save changes'),
+              ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBioCard(BuildContext context, ThemeData theme) {
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppUI.r20),
+        side: BorderSide(
+          color: theme.colorScheme.outlineVariant.withOpacity(0.3),
+          width: 1,
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(AppUI.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'About Me',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.2,
+              ),
+            ),
+            SizedBox(height: AppUI.md),
+            TextField(
+              controller: _bioController,
+              minLines: 4,
+              maxLines: 6,
+              style: theme.textTheme.bodyLarge,
+              decoration: InputDecoration(
+                labelText: 'Bio',
+                hintText: 'Share a bit about yourself...',
+                hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant.withOpacity(0.6),
+                ),
+                labelStyle: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                filled: true,
+                fillColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.4),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppUI.r12),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding: EdgeInsets.all(AppUI.md),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInterestsSection(BuildContext context, ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Interests',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.2,
+                ),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: _addCustomInterest,
+              icon: Icon(
+                Icons.add_rounded,
+                size: 20,
+                color: theme.colorScheme.primary,
+              ),
+              label: Text(
+                'Add',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(44, 44),
+                padding: EdgeInsets.symmetric(
+                  horizontal: AppUI.sm,
+                  vertical: AppUI.xs,
+                ),
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: AppUI.md),
+        Wrap(
+          spacing: AppUI.sm,
+          runSpacing: AppUI.sm,
+          children: [
+            ...kInterestOptions.map(
+              (interest) => FilterChip(
+                selected: _selectedInterests.contains(interest),
+                label: Text(
+                  interest,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: _selectedInterests.contains(interest)
+                        ? FontWeight.w600
+                        : FontWeight.w400,
+                  ),
+                ),
+                onSelected: (_) => _toggleInterest(interest),
+                padding: EdgeInsets.symmetric(
+                  horizontal: AppUI.sm,
+                  vertical: AppUI.xs,
+                ),
+                selectedColor: theme.colorScheme.primaryContainer,
+                checkmarkColor: theme.colorScheme.onPrimaryContainer,
+                side: BorderSide(
+                  color: _selectedInterests.contains(interest)
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.outlineVariant.withOpacity(0.5),
+                  width: 1,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppUI.r20),
+                ),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+            ..._selectedInterests
+                .where((i) => !kInterestOptions.contains(i))
+                .map(
+                  (interest) => InputChip(
+                    label: Text(
+                      interest,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    selected: true,
+                    onPressed: () => _toggleInterest(interest),
+                    onDeleted: () => _toggleInterest(interest),
+                    deleteIcon: Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: theme.colorScheme.onPrimaryContainer,
+                    ),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: AppUI.sm,
+                      vertical: AppUI.xs,
+                    ),
+                    backgroundColor: theme.colorScheme.primaryContainer,
+                    selectedColor: theme.colorScheme.primaryContainer,
+                    side: BorderSide(
+                      color: theme.colorScheme.primary,
+                      width: 1,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppUI.r20),
+                    ),
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAccountControlsSection(BuildContext context, ThemeData theme) {
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppUI.r20),
+        side: BorderSide(
+          color: theme.colorScheme.outlineVariant.withOpacity(0.3),
+          width: 1,
+        ),
+      ),
+      child: Column(
+        children: [
+          _buildAccountControlRow(
+            context: context,
+            theme: theme,
+            icon: Icons.settings_rounded,
+            title: 'Account Settings',
+            onTap: _navigateToAccountSettings,
+          ),
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: theme.colorScheme.outlineVariant.withOpacity(0.3),
+          ),
+          _buildAccountControlRow(
+            context: context,
+            theme: theme,
+            icon: Icons.visibility_rounded,
+            title: 'Privacy & Visibility',
+            onTap: _navigateToPrivacyVisibility,
+          ),
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: theme.colorScheme.outlineVariant.withOpacity(0.3),
+          ),
+          _buildAccountControlRow(
+            context: context,
+            theme: theme,
+            icon: Icons.logout_rounded,
+            title: 'Logout',
+            onTap: _handleLogout,
+            isDestructive: false,
+          ),
+          
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAccountControlRow({
+    required BuildContext context,
+    required ThemeData theme,
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+    bool isDestructive = false,
+  }) {
+    final color = isDestructive
+        ? theme.colorScheme.error
+        : theme.colorScheme.onSurface;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: AppUI.md,
+          vertical: AppUI.md,
+        ),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 22,
+              color: color.withOpacity(0.8),
+            ),
+            SizedBox(width: AppUI.md),
+            Expanded(
+              child: Text(
+                title,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: color,
+                  fontWeight: isDestructive ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: theme.colorScheme.onSurfaceVariant.withOpacity(0.5),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStickySaveButton(
+    BuildContext context,
+    ThemeData theme,
+    double bottomPadding,
+  ) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        AppUI.md,
+        AppUI.sm,
+        AppUI.md,
+        bottomPadding + AppUI.md,
+      ),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.06),
+            blurRadius: 12,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: FilledButton(
+          onPressed: _isSaving ? null : _save,
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(double.infinity, 56),
+            padding: EdgeInsets.symmetric(vertical: AppUI.md),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppUI.r16),
+            ),
+            elevation: 0,
+          ),
+          child: _isSaving
+              ? SizedBox(
+                  height: 24,
+                  width: 24,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      theme.colorScheme.onPrimary,
+                    ),
+                  ),
+                )
+              : Text(
+                  'Save Changes',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.3,
+                    color: theme.colorScheme.onPrimary,
+                  ),
+                ),
         ),
       ),
     );
@@ -527,15 +1007,25 @@ class _DotsIndicator extends StatelessWidget {
       children: List.generate(
         count,
         (i) => AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          margin: const EdgeInsets.symmetric(horizontal: 3),
-          width: i == activeIndex ? 18 : 8,
+          duration: AppUI.med,
+          curve: AppUI.curve,
+          margin: const EdgeInsets.symmetric(horizontal: 4),
+          width: i == activeIndex ? 24 : 8,
           height: 8,
           decoration: BoxDecoration(
             color: i == activeIndex
-                ? theme.colorScheme.primary
-                : theme.colorScheme.outlineVariant,
+                ? theme.colorScheme.surface
+                : theme.colorScheme.surface.withOpacity(0.4),
             borderRadius: BorderRadius.circular(999),
+            boxShadow: i == activeIndex
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.15),
+                      blurRadius: 4,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
           ),
         ),
       ),
