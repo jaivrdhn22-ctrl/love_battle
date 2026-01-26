@@ -79,6 +79,8 @@ class _WrongSelectionBannerState extends State<WrongSelectionBanner>
                 style: AppThemeKit.bodyMedium.copyWith(
                   color: AppThemeKit.textPrimary,
                 ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],

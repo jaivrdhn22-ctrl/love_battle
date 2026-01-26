@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // For haptic feedback
 
-import '../../../core/state/social_state.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/services/match_service.dart';
@@ -188,6 +187,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
                               profile.name,
@@ -196,6 +196,8 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                                 fontWeight: FontWeight.w600,
                                 letterSpacing: -0.3,
                               ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 6),
                             Text(
@@ -204,6 +206,8 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                                 color: Colors.white.withOpacity(0.95),
                                 fontWeight: FontWeight.w400,
                               ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ],
                         ),

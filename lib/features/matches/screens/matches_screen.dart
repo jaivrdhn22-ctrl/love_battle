@@ -476,6 +476,8 @@ class _MatchesScreenState extends State<MatchesScreen> {
                                     style: theme.textTheme.titleMedium?.copyWith(
                                       fontWeight: FontWeight.w600,
                                     ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
@@ -483,6 +485,8 @@ class _MatchesScreenState extends State<MatchesScreen> {
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: AppColors.textSecondary.withOpacity(0.75),
                                     ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ],
                               ),
@@ -561,6 +565,8 @@ class _MatchesScreenState extends State<MatchesScreen> {
               fontWeight: FontWeight.w400,
               color: theme.colorScheme.onSurface.withOpacity(0.9),
             ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
         
@@ -612,6 +618,8 @@ class _MatchesScreenState extends State<MatchesScreen> {
           style: theme.textTheme.bodySmall?.copyWith(
             color: AppColors.textSecondary.withOpacity(0.72),
           ),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
         ),
       ],
     );

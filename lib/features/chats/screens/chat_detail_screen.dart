@@ -92,13 +92,20 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(profile.name),
+            Text(
+              profile.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             Text(
               '${profile.branch} • ${profile.year}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
@@ -194,6 +201,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                               style: AppThemeKit.bodyMedium.copyWith(
                                 color: fg,
                               ),
+                              softWrap: true,
                             ),
                           ),
                         ),

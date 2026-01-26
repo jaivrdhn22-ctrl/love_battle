@@ -106,6 +106,8 @@ class _CuriosityBannerState extends State<CuriosityBanner>
                     fontWeight: FontWeight.w600,
                     height: 1.4,
                   ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               const SizedBox(width: 8),

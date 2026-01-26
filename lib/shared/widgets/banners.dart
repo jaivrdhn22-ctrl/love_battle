@@ -76,6 +76,8 @@ class _GameGatewayBannerState extends State<GameGatewayBanner>
                         color: AppThemeKit.rosePink,
                         fontWeight: FontWeight.w600,
                       ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -83,6 +85,8 @@ class _GameGatewayBannerState extends State<GameGatewayBanner>
                       style: AppThemeKit.bodySmall.copyWith(
                         color: AppThemeKit.textSecondary,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
@@ -189,6 +193,8 @@ class _GameAvailableBannerState extends State<GameAvailableBanner>
                         color: AppThemeKit.onSecondary,
                         fontWeight: FontWeight.w600,
                       ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -196,6 +202,8 @@ class _GameAvailableBannerState extends State<GameAvailableBanner>
                       style: AppThemeKit.bodySmall.copyWith(
                         color: AppThemeKit.onSecondary.withOpacity(0.9),
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
@@ -267,7 +275,6 @@ class _VerifiedAmityBannerState extends State<VerifiedAmityBanner>
           ),
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               Icons.verified_rounded,
@@ -275,12 +282,16 @@ class _VerifiedAmityBannerState extends State<VerifiedAmityBanner>
               size: 16,
             ),
             const SizedBox(width: AppThemeKit.spacingSM),
-            Text(
-              'Amity Verified • Real Names • Respectful Community.',
-              style: AppThemeKit.bodySmall.copyWith(
-                color: AppThemeKit.rosePink,
-                fontWeight: FontWeight.w600,
-                fontSize: 11,
+            Expanded(
+              child: Text(
+                'Amity Verified • Real Names • Respectful Community.',
+                style: AppThemeKit.bodySmall.copyWith(
+                  color: AppThemeKit.rosePink,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 11,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],
