@@ -13,6 +13,7 @@ import '../../soulmate/services/soulmate_service.dart';
 import '../../soulmate/services/soulmate_guess_service.dart';
 import '../../soulmate/services/soulmate_game_availability_service.dart';
 import '../../chats/screens/chat_detail_screen.dart';
+import '../../profile/screens/full_profile_screen.dart';
 
 class MatchesScreen extends StatefulWidget {
   const MatchesScreen({super.key});
@@ -40,13 +41,6 @@ class _MatchesScreenState extends State<MatchesScreen> {
     _loadUserFlags();
     _startNewUserListener();
     _loadGameState();
-    
-    // Periodically check game state
-    Timer.periodic(const Duration(seconds: 5), (_) {
-      if (mounted) {
-        _loadGameState();
-      }
-    });
   }
 
   Future<void> _loadGameState() async {
@@ -227,24 +221,54 @@ class _MatchesScreenState extends State<MatchesScreen> {
         backgroundColor: AppThemeKit.background,
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppThemeKit.spacingMD),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Verified Amity strip at top of this tab
-              const VerifiedAmityBanner(),
-              const SizedBox(height: AppThemeKit.spacingMD),
+        child: Stack(
+          children: [
+            // Subtle top-only gradient background
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 170,
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      const Color(0xFFFFF5F8),
+                      AppThemeKit.background,
+                    ],
+                    stops: const [0.0, 1.0],
+                  ),
+                ),
+              ),
+            ),
+            SingleChildScrollView(
+              padding: const EdgeInsets.all(AppThemeKit.spacingMD),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Verified Amity strip at top of this tab
+                  Opacity(
+                    opacity: 0.8,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(28),
+                      child: const VerifiedAmityBanner(),
+                    ),
+                  ),
+                  const SizedBox(height: AppThemeKit.spacingLG),
               
-              // PART 1: MATCH SEGMENT
-              _buildMatchSegment(context, theme),
-              
-              const SizedBox(height: AppThemeKit.spacingLG),
-              
-              // PART 2: TRACK SEGMENT
-              _buildTrackSegment(context, theme),
-            ],
-          ),
+                  // PART 1: MATCH SEGMENT
+                  _buildMatchSegment(context, theme),
+                  
+                  const SizedBox(height: AppThemeKit.spacingXL),
+                  
+                  // PART 2: TRACK SEGMENT
+                  _buildTrackSegment(context, theme),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -260,7 +284,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 24),
         StreamBuilder<List<Map<String, dynamic>>>(
           stream: _matchService.getMatchedUsersWithTimestamp(),
           builder: (context, snapshot) {
@@ -300,28 +324,30 @@ class _MatchesScreenState extends State<MatchesScreen> {
 
             if (matches.isEmpty) {
               return Container(
-                padding: const EdgeInsets.all(32),
+                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.surface,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(24),
                   border: Border.all(
-                    color: theme.colorScheme.outlineVariant,
+                    color: theme.colorScheme.outlineVariant.withOpacity(0.3),
                     width: 1,
                   ),
                 ),
                 child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
                       Icons.auto_awesome_rounded,
-                      size: 48,
-                      color: theme.colorScheme.onSurfaceVariant,
+                      size: 44,
+                      color: theme.colorScheme.onSurfaceVariant.withOpacity(0.45),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 20),
                     Text(
                       'You have no matches – keep exploring.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textSecondary,
+                        color: AppColors.textSecondary.withOpacity(0.7),
+                        fontSize: 13,
                       ),
                     ),
                   ],
@@ -333,7 +359,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: matches.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              separatorBuilder: (context, index) => const SizedBox(height: 18),
               itemBuilder: (context, index) {
                 final match = matches[index];
                 final matchedUid = match['userId'] as String?;
@@ -381,40 +407,64 @@ class _MatchesScreenState extends State<MatchesScreen> {
                           arguments: ChatDetailArgs(profile: profile),
                         );
                       },
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(24),
                       child: Container(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
                         decoration: BoxDecoration(
                           color: theme.colorScheme.surface,
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(24),
                           border: Border.all(
-                            color: theme.colorScheme.outlineVariant,
+                            color: theme.colorScheme.outlineVariant.withOpacity(0.3),
                             width: 1,
                           ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.03),
+                              blurRadius: 11,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
                         ),
                         child: Row(
                           children: [
-                            Container(
-                              width: 64,
-                              height: 64,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                image: avatarUrl.isNotEmpty
-                                    ? DecorationImage(
-                                        image: NetworkImage(avatarUrl),
-                                        fit: BoxFit.cover,
+                            GestureDetector(
+                              onTap: () {
+                                Navigator.pushNamed(
+                                  context,
+                                  AppRoutes.profile,
+                                  arguments: FullProfileArgs(profile: profile),
+                                );
+                              },
+                              behavior: HitTestBehavior.opaque,
+                              child: Container(
+                                width: 78,
+                                height: 78,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  image: avatarUrl.isNotEmpty
+                                      ? DecorationImage(
+                                          image: NetworkImage(avatarUrl),
+                                          fit: BoxFit.cover,
+                                        )
+                                      : null,
+                                  color: avatarUrl.isEmpty
+                                      ? theme.colorScheme.surfaceContainerHighest
+                                      : null,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withOpacity(0.08),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                                child: avatarUrl.isEmpty
+                                    ? Icon(
+                                        Icons.person_rounded,
+                                        color: theme.colorScheme.onSurfaceVariant,
                                       )
                                     : null,
-                                color: avatarUrl.isEmpty
-                                    ? theme.colorScheme.surfaceContainerHighest
-                                    : null,
                               ),
-                              child: avatarUrl.isEmpty
-                                  ? Icon(
-                                      Icons.person_rounded,
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    )
-                                  : null,
                             ),
                             const SizedBox(width: 16),
                             Expanded(
@@ -431,7 +481,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                                   Text(
                                     '${profile.branch} • ${profile.year}',
                                     style: theme.textTheme.bodySmall?.copyWith(
-                                      color: AppColors.textSecondary,
+                                      color: AppColors.textSecondary.withOpacity(0.75),
                                     ),
                                   ),
                                 ],
@@ -439,7 +489,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                             ),
                             Icon(
                               Icons.chevron_right_rounded,
-                              color: theme.colorScheme.onSurfaceVariant,
+                              color: theme.colorScheme.onSurfaceVariant.withOpacity(0.5),
                             ),
                           ],
                         ),
@@ -492,28 +542,29 @@ class _MatchesScreenState extends State<MatchesScreen> {
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 24),
         
         // Soulmates count text (always show)
         Container(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 22),
           decoration: BoxDecoration(
             color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(24),
             border: Border.all(
-              color: theme.colorScheme.outlineVariant,
+              color: theme.colorScheme.outlineVariant.withOpacity(0.28),
               width: 1,
             ),
           ),
           child: Text(
             'Soulmates available for you: $displayCount',
             style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w400,
+              color: theme.colorScheme.onSurface.withOpacity(0.9),
             ),
           ),
         ),
         
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
         
         // CTA VISIBILITY RULES (STRICT):
         // - If X == 0: show NO CTA (neither pink nor purple)
@@ -521,25 +572,45 @@ class _MatchesScreenState extends State<MatchesScreen> {
         // - If X > 0 AND prepareGameData() == false: show ONLY pink CTA
         if (hasSoulmates && isGameAvailable)
           // Purple CTA - only show when X > 0 AND game is prepared AND not played
-          SoulmateGameCardInterest(
-            isGameAvailable: true,
-            onTap: _handleGameCardTap,
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0.0, end: 1.0),
+            duration: const Duration(milliseconds: 200),
+            builder: (context, value, child) {
+              return Opacity(
+                opacity: value,
+                child: child,
+              );
+            },
+            child: SoulmateGameCardInterest(
+              isGameAvailable: true,
+              onTap: _handleGameCardTap,
+            ),
           )
         else if (hasSoulmates)
           // Pink CTA - show when X > 0 BUT game is NOT prepared
-          SoulmateGameCardInterest(
-            isGameAvailable: false,
-            onTap: _handleGameCardTap,
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0.0, end: 1.0),
+            duration: const Duration(milliseconds: 200),
+            builder: (context, value, child) {
+              return Opacity(
+                opacity: 0.9 * value,
+                child: child,
+              );
+            },
+            child: SoulmateGameCardInterest(
+              isGameAvailable: false,
+              onTap: _handleGameCardTap,
+            ),
           ),
         // If hasSoulmates == false, no CTA is shown (X == 0)
         
-        const SizedBox(height: 16),
+        const SizedBox(height: 24),
         
         // Trust microcopy
         Text(
           'This game returns whenever a new soulmate joins your universe.',
           style: theme.textTheme.bodySmall?.copyWith(
-            color: AppColors.textSecondary,
+            color: AppColors.textSecondary.withOpacity(0.72),
           ),
         ),
       ],
