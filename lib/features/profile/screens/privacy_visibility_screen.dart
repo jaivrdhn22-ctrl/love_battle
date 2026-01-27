@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/app_ui.dart';
+import '../../../shared/services/presence_service.dart';
 
 class PrivacyVisibilityScreen extends StatefulWidget {
   const PrivacyVisibilityScreen({super.key});
@@ -14,6 +16,69 @@ class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen> {
   bool _pauseProfile = false;
   bool _showOnlineStatus = true;
   bool _allowMessagesFromMatchesOnly = true;
+  
+  final PresenceService _presenceService = PresenceService();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadShowOnlineStatus();
+  }
+
+  Future<void> _loadShowOnlineStatus() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _showOnlineStatus = prefs.getBool('showOnlineStatus') ?? true;
+    });
+  }
+
+  Future<void> _saveShowOnlineStatus(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('showOnlineStatus', value);
+    // Persist to Firestore
+    _presenceService.updateShowOnlineStatus(value);
+  }
+
+  void _showTurnOffOnlineStatusConfirmation(BuildContext context, ThemeData theme) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppUI.r20),
+        ),
+        title: Text(
+          'Turn off online status?',
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        content: Text(
+          'If you turn this off, you won\'t be able to see when others are online or recently active.',
+          style: theme.textTheme.bodyMedium,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              // Cancel - revert toggle to ON
+              setState(() {
+                _showOnlineStatus = true;
+              });
+              Navigator.of(context).pop();
+            },
+            child: Text('Cancel'),
+          ),
+          OutlinedButton(
+            onPressed: () {
+              // Turn Off - save false
+              _saveShowOnlineStatus(false);
+              Navigator.of(context).pop();
+            },
+            child: Text('Turn Off'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -219,9 +284,19 @@ class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen> {
               ),
               value: _showOnlineStatus,
               onChanged: (value) {
-                setState(() {
-                  _showOnlineStatus = value;
-                });
+                if (value) {
+                  // Turning ON - save immediately
+                  setState(() {
+                    _showOnlineStatus = value;
+                  });
+                  _saveShowOnlineStatus(value);
+                } else {
+                  // Turning OFF - show confirmation dialog
+                  setState(() {
+                    _showOnlineStatus = value;
+                  });
+                  _showTurnOffOnlineStatusConfirmation(context, theme);
+                }
               },
               activeColor: theme.colorScheme.primary,
             ),

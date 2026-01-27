@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/constants/app_ui.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/services/chat_service.dart';
 import '../../../shared/services/auth_service.dart';
+import '../../../shared/services/presence_service.dart';
 import '../../../shared/widgets/app_empty_state.dart';
 import '../../profile/models/profile_model.dart';
 
@@ -99,13 +102,115 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            Text(
-              '${profile.branch} • ${profile.year}',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            FutureBuilder<bool>(
+              future: SharedPreferences.getInstance().then((prefs) => prefs.getBool('showOnlineStatus') ?? true),
+              builder: (context, prefsSnapshot) {
+                final currentUserShowOnlineStatus = prefsSnapshot.data ?? true;
+                if (!currentUserShowOnlineStatus) {
+                  return Text(
+                    '${profile.branch} • ${profile.year}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  );
+                }
+                return StreamBuilder<DocumentSnapshot>(
+                  stream: FirebaseFirestore.instance
+                      .collection('presence')
+                      .doc(profile.id)
+                      .snapshots(),
+                  builder: (context, presenceSnapshot) {
+                    if (!presenceSnapshot.hasData || !presenceSnapshot.data!.exists) {
+                      return Text(
+                        '${profile.branch} • ${profile.year}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      );
+                    }
+
+                    final data = presenceSnapshot.data!.data() as Map<String, dynamic>?;
+                    if (data == null) {
+                      return Text(
+                        '${profile.branch} • ${profile.year}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      );
+                    }
+
+                    final isOnline = data['isOnline'] as bool? ?? false;
+                    final otherUserShowOnlineStatus = data['showOnlineStatus'] as bool? ?? true;
+                    final lastActiveAt = data['lastActiveAt'] as Timestamp? ?? 
+                                        data['lastActive'] as Timestamp?;
+
+                    final presenceService = PresenceService();
+                    final presenceLabel = presenceService.getPresenceLabel(
+                      currentUserShowOnlineStatus: currentUserShowOnlineStatus,
+                      otherUserShowOnlineStatus: otherUserShowOnlineStatus,
+                      isOnline: isOnline,
+                      lastActiveAt: lastActiveAt,
+                    );
+
+                    if (presenceLabel == null) {
+                      return Text(
+                        '${profile.branch} • ${profile.year}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      );
+                    }
+
+                    String statusText;
+                    if (presenceLabel == "online") {
+                      statusText = "Online now";
+                    } else if (presenceLabel == "recent") {
+                      statusText = "Recently active";
+                    } else {
+                      return Text(
+                        '${profile.branch} • ${profile.year}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      );
+                    }
+
+                    return Row(
+                      children: [
+                        Text(
+                          '${profile.branch} • ${profile.year}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          statusText,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.primary.withOpacity(0.7),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w400,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    );
+                  },
+                );
+              },
             ),
           ],
         ),

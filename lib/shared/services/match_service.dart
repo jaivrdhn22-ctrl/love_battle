@@ -229,5 +229,23 @@ class MatchService {
     }
   }
 
+  /// DEBUG: Create or update presence document for current user
+  /// Temporary method for debugging purposes
+  Future<void> debugUpdatePresence() async {
+    final currentUid = _authService.currentUser?.uid;
+    if (currentUid == null) {
+      return;
+    }
+
+    await _firestore
+        .collection('presence')
+        .doc(currentUid)
+        .set({
+          'isOnline': true,
+          'showOnlineStatus': true,
+          'lastActiveAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+  }
+
 }
 

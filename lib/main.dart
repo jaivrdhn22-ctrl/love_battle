@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/constants/app_routes.dart';
 import 'core/theme/app_theme.dart';
 import 'shared/services/auth_service.dart';
+import 'shared/services/presence_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -60,6 +61,9 @@ class _AmorAppState extends State<AmorApp> {
       // Manual navigation in VerificationScreen and other screens will handle onboarding
       // This prevents iOS from jumping back to initial screen after OTP verification
     });
+    
+    // Debug presence creation - fire-and-forget
+    PresenceService().debugCreatePresence();
   }
 
   @override

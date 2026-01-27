@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_routes.dart';
 import '../../core/theme/theme.dart';
 import '../../features/profile/models/profile_model.dart';
+import '../widgets/presence_indicator.dart';
 
 // AMOR Design System v1 Colors
 class _AmorColors {
@@ -364,6 +365,15 @@ class _HeroPhotoBlock extends StatelessWidget {
                   child: _DiscoverHeader(
                     scrollProgress: scrollProgress,
                   ),
+                ),
+              ),
+              // Online status indicator - top-right overlay
+              Positioned(
+                top: 12,
+                right: 12,
+                child: PresenceIndicator(
+                  userId: profile.id,
+                  showOnlineStatus: true,
                 ),
               ),
               // Bottom gradient overlay (~40% height) for text readability

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_routes.dart';
@@ -14,6 +15,7 @@ import '../../shared/services/like_service.dart';
 import '../../shared/services/match_service.dart';
 import '../../shared/services/user_service.dart';
 import '../../shared/widgets/match_popup.dart';
+import '../../shared/widgets/presence_indicator.dart';
 
 /// Reusable swipe engine widget for Tinder-style card swiping
 /// Handles like/pass actions, match detection, and popups
@@ -361,6 +363,21 @@ class _SwipeCard extends StatelessWidget {
                     ),
                   ),
                 ),
+              ),
+              // Online status indicator - top-right overlay
+              FutureBuilder<bool>(
+                future: SharedPreferences.getInstance().then((prefs) => prefs.getBool('showOnlineStatus') ?? true),
+                builder: (context, snapshot) {
+                  final showOnlineStatus = snapshot.data ?? true;
+                  return Positioned(
+                    top: AppThemeKit.spacingMD,
+                    right: AppThemeKit.spacingMD,
+                    child: PresenceIndicator(
+                      userId: profile.id,
+                      showOnlineStatus: showOnlineStatus,
+                    ),
+                  );
+                },
               ),
               // Overlay bottom 20% of the PHOTO with gradient
               Positioned(
