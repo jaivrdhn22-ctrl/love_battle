@@ -8,6 +8,7 @@ import 'core/constants/app_routes.dart';
 import 'core/theme/app_theme.dart';
 import 'shared/services/auth_service.dart';
 import 'shared/services/presence_service.dart';
+import 'shared/services/chat_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -44,6 +45,12 @@ class _AmorAppState extends State<AmorApp> {
   @override
   void initState() {
     super.initState();
+
+    // 🔧 ONE-TIME CHAT MIGRATION (MANDATORY)
+    // Fixes old chat documents missing lastMessageAt
+    // Prevents "Error loading chats"
+    ChatService().migrateOldChats();
+
     // Gate: Only process first auth state emission for initial route decision
     // Ignore all subsequent auth state changes to prevent iOS navigation override
     // This prevents authStateChanges emission after OTP verification from causing
