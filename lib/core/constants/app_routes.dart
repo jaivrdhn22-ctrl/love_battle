@@ -27,6 +27,7 @@ class AppRoutes {
   static const String brandPriming = '/brand-priming';
   static const String root = '/'; // ✅ Changed: root route is now brandPriming
   static const String welcome = '/welcome'; // ✅ Changed: separate route for welcome screen
+  static const String amorAutoPass = '/amor-auto-pass'; // ✅ ADDED: Auto-pass route for returning users
   static const String verification = '/verification';
   static const String emailVerification = '/email-verification';
   static const String genderSelection = '/gender-selection';
@@ -72,6 +73,11 @@ class AppRoutes {
       case welcome: // ✅ UPDATED: Now separate route
         return MaterialPageRoute(
           builder: (_) => const WelcomeScreen(),
+          settings: settings,
+        );
+      case amorAutoPass: // ✅ ADDED: Auto-pass route for returning users
+        return MaterialPageRoute(
+          builder: (_) => const WelcomeScreen(autoPass: true),
           settings: settings,
         );
       case verification:

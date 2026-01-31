@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
+import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/state/user_state.dart';
 import '../../chats/screens/chats_screen.dart';
@@ -18,8 +20,6 @@ class MainTabsScreen extends StatefulWidget {
 
 class _MainTabsScreenState extends State<MainTabsScreen> {
   int _currentIndex = 0;
-
-  // FIX 1: Remove 'final' since we reassign in build()
   late List<Widget> _tabs;
   late final PageController _controller;
 
@@ -27,15 +27,11 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
   void initState() {
     super.initState();
     _controller = PageController(initialPage: _currentIndex);
-    
-    // Start listening to Firestore profile changes
-    // This ensures UI auto-updates when profile changes in Firestore
     startProfileStreamListener();
   }
 
   @override
   void dispose() {
-    // FIX 2: Keep dispose() to prevent memory leaks
     _controller.dispose();
     stopProfileStreamListener();
     super.dispose();
@@ -43,11 +39,23 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+
+    // 🔒 HARD BLOCK: NO AUTH → NO HOME
+    if (user == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Navigator.of(context).pushNamedAndRemoveUntil(
+          AppRoutes.welcome,
+          (_) => false,
+        );
+      });
+
+      return const SizedBox.shrink();
+    }
+
     final theme = Theme.of(context);
-    
-    // Initialize tabs each build (must access theme context)
+
     _tabs = <Widget>[
-      // KEY FIX: Wrap each screen with opaque Container
       Container(
         color: theme.colorScheme.background,
         child: HomeScreen(gender: widget.gender),
@@ -65,17 +73,14 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
         child: const ChatsScreen(),
       ),
     ];
-    
+
     return Scaffold(
-      // KEY FIX: Set Scaffold background color
       backgroundColor: theme.colorScheme.background,
-      
       body: PageView(
         controller: _controller,
         physics: const NeverScrollableScrollPhysics(),
         children: _tabs,
       ),
-      
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
@@ -130,5 +135,3 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
     );
   }
 }
-
-

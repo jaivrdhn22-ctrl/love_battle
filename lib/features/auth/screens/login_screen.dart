@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
@@ -59,6 +60,18 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 🔒 HARD GUARD: Redirect to welcome if not authenticated
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Navigator.of(context).pushNamedAndRemoveUntil(
+          AppRoutes.welcome,
+          (_) => false,
+        );
+      });
+      return const SizedBox.shrink();
+    }
+
     final theme = Theme.of(context);
 
     return Scaffold(

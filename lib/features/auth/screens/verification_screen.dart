@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
 import '../../../core/theme/theme.dart';
@@ -135,51 +136,65 @@ class _VerificationScreenState extends State<VerificationScreen> with SingleTick
   }
 
   Future<void> _handleContinue() async {
-    if (_showOTP && _otpCode.length == 6) {
-      if (_verificationId == null) {
-        setState(() {
-          _errorMessage = 'Please request a new verification code';
-        });
+    // 🔒 HARD GUARD: Block continue without OTP verification
+    if (!_showOTP) {
+      // Phone number entered but OTP not sent - must send OTP first
+      if (_phoneController.text.length == 10) {
+        await _handlePhoneSubmit();
+      }
+      return;
+    }
+
+    // OTP screen - require full 6-digit code
+    if (_otpCode.length != 6) {
+      return;
+    }
+
+    if (_verificationId == null) {
+      setState(() {
+        _errorMessage = 'Please request a new verification code';
+      });
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      // 🔹 Set OTP flow handling flag before verification
+      _authService.isHandlingOtpFlow = true;
+
+      await _authService.verifyOTP(_verificationId!, _otpCode);
+      
+      // 🔒 HARD GUARD: Block navigation if user is not authenticated
+      if (FirebaseAuth.instance.currentUser == null) {
+        _authService.isHandlingOtpFlow = false;
         return;
       }
-
-      setState(() {
-        _isLoading = true;
-        _errorMessage = null;
-      });
-
-      try {
-        // 🔹 Set OTP flow handling flag before verification
-        _authService.isHandlingOtpFlow = true;
-
-        await _authService.verifyOTP(_verificationId!, _otpCode);
-        
-        if (mounted) {
-          // ✅ FIX 1: COMPLETED - Using pushReplacementNamed instead of pushNamed
-          // This removes VerificationScreen from the navigation stack
-          // Prevents iOS from jumping back during Firebase auth state refresh
-          Navigator.pushReplacementNamed(
-            context,
-            AppRoutes.emailVerification,
-          );
-        }
-      } catch (e) {
-        // 🔹 Clear OTP flow flag on error
-        _authService.isHandlingOtpFlow = false;
-        
-        if (mounted) {
-          setState(() {
-            _errorMessage = e.toString().replaceAll('Exception: ', '');
-            _isLoading = false;
-            // Clear OTP fields on error
-            for (var controller in _otpControllers) {
-              controller.clear();
-            }
-          });
-        }
+      
+      if (mounted) {
+        // ✅ Using pushReplacementNamed to remove VerificationScreen from stack
+        Navigator.pushReplacementNamed(
+          context,
+          AppRoutes.emailVerification,
+        );
       }
-    } else if (!_showOTP && _phoneController.text.length == 10) {
-      await _handlePhoneSubmit();
+    } catch (e) {
+      // 🔹 Clear OTP flow flag on error
+      _authService.isHandlingOtpFlow = false;
+      
+      if (mounted) {
+        setState(() {
+          _errorMessage = e.toString().replaceAll('Exception: ', '');
+          _isLoading = false;
+          // Clear OTP fields on error
+          for (var controller in _otpControllers) {
+            controller.clear();
+          }
+        });
+      }
     }
   }
 

@@ -3,12 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import 'core/constants/app_routes.dart';
 import 'core/theme/app_theme.dart';
+import 'screens/boot_shell_screen.dart';
 import 'shared/services/auth_service.dart';
 import 'shared/services/presence_service.dart';
 import 'shared/services/chat_service.dart';
+import 'shared/services/user_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,8 +42,10 @@ class AmorApp extends StatefulWidget {
 class _AmorAppState extends State<AmorApp> {
   final AuthService _authService = AuthService();
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
-  bool _hasHandledInitialAuth = false;
   StreamSubscription? _authStateSubscription;
+  String? _initialRoute;
+  Object? _routeArguments;
+  bool _isDeterminingRoute = true;
 
   @override
   void initState() {
@@ -51,26 +56,61 @@ class _AmorAppState extends State<AmorApp> {
     // Prevents "Error loading chats"
     ChatService().migrateOldChats();
 
-    // Gate: Only process first auth state emission for initial route decision
-    // Ignore all subsequent auth state changes to prevent iOS navigation override
-    // This prevents authStateChanges emission after OTP verification from causing
-    // navigation back to initial screen on iOS
+    // Determine initial route based on auth state and profile existence
+    _determineInitialRoute();
+
+    // ✅ PRODUCTION-SAFE AUTH LISTENER
+    // Listen for auth changes AFTER initial route is determined
+    // Only handles logout scenarios, not initial routing
     _authStateSubscription = _authService.authStateChanges.listen((user) {
-      if (!_hasHandledInitialAuth) {
-        _hasHandledInitialAuth = true;
-        // Initial route is always brandPriming, regardless of auth state
-        // This preserves existing behavior - no navigation needed here
-        // Cancel subscription immediately after first emission to prevent iOS issues
-        _authStateSubscription?.cancel();
-        _authStateSubscription = null;
+      // 🚫 Ignore auth changes during cold start route determination
+      if (_isDeterminingRoute) return;
+
+      // ✅ Handle ONLY logout after app is running
+      if (user == null) {
+        _navigatorKey.currentState?.pushNamedAndRemoveUntil(
+          AppRoutes.welcome,
+          (_) => false,
+        );
       }
-      // After initial check, completely ignore all subsequent auth state changes
-      // Manual navigation in VerificationScreen and other screens will handle onboarding
-      // This prevents iOS from jumping back to initial screen after OTP verification
     });
     
     // Debug presence creation - fire-and-forget
     PresenceService().debugCreatePresence();
+  }
+
+  /// Determine initial route based on auth state and profile existence
+  /// 1. If FirebaseAuth.currentUser is null → go to welcome
+  /// 2. If user exists and profile exists → go to home
+  /// 3. If user exists but profile does not exist → go to profile setup
+  Future<void> _determineInitialRoute() async {
+    final user = FirebaseAuth.instance.currentUser;
+    
+    if (user == null) {
+      // No authenticated user → go to welcome (single entry point)
+      _initialRoute = AppRoutes.welcome;
+      _isDeterminingRoute = false;
+      if (mounted) setState(() {});
+      return;
+    }
+
+    // User exists → check if profile exists
+    final userService = UserService();
+    final userData = await userService.getCurrentUserData();
+    
+    if (userData != null) {
+      // Profile exists → go to home
+      final gender = userData['gender']?.toString() ?? 'female';
+      _initialRoute = AppRoutes.home;
+      _routeArguments = gender;
+      _isDeterminingRoute = false;
+      if (mounted) setState(() {});
+    } else {
+      // User exists but profile does not exist → go to profile setup
+      _initialRoute = AppRoutes.profileSetup;
+      _isDeterminingRoute = false;
+      if (mounted) setState(() {});
+    }
   }
 
   @override
@@ -82,18 +122,94 @@ class _AmorAppState extends State<AmorApp> {
 
   @override
   Widget build(BuildContext context) {
+    // ✅ SINGLE MaterialApp - NO FLICKER
     return MaterialApp(
       navigatorKey: _navigatorKey,
       title: 'Amor',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      // ✅ CRITICAL FIX: Use AppRoutes.root instead of AppRoutes.brandPriming
-      // iOS always respects '/' as the true root route
-      // When Firebase auth rebuilds on iOS, the system navigates to '/'
-      // Now '/' is mapped to BrandPrimingScreen (minimal, auth-agnostic screen)
-      // This prevents navigation stack resetting to WelcomeScreen
-      initialRoute: AppRoutes.root,
+      home: const BootShellScreen(),
       onGenerateRoute: AppRoutes.onGenerateRoute,
+      builder: (context, child) {
+        // AppStartGate handles navigation invisibly in the background
+        return AppStartGate(
+          navigatorKey: _navigatorKey,
+          isDetermining: _isDeterminingRoute,
+          resolvedRoute: _initialRoute,
+          routeArguments: _routeArguments,
+          child: child ?? const BootShellScreen(),
+        );
+      },
     );
+  }
+}
+
+/// 🔒 ROCK-SOLID GATE WIDGET WITH ONE-TIME NAVIGATION GUARD
+/// Prevents any route from building before decision is made
+/// Ensures navigation happens exactly once
+/// Invisibly handles navigation while BootShellScreen is displayed
+class AppStartGate extends StatefulWidget {
+  final GlobalKey<NavigatorState> navigatorKey;
+  final bool isDetermining;
+  final String? resolvedRoute;
+  final Object? routeArguments;
+  final Widget child;
+
+  const AppStartGate({
+    Key? key,
+    required this.navigatorKey,
+    required this.isDetermining,
+    required this.resolvedRoute,
+    this.routeArguments,
+    required this.child,
+  }) : super(key: key);
+
+  @override
+  State<AppStartGate> createState() => _AppStartGateState();
+}
+
+class _AppStartGateState extends State<AppStartGate> {
+  bool _hasNavigated = false;
+
+  @override
+  void didUpdateWidget(covariant AppStartGate oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    // 🔄 Reset navigation flag if route changes
+    // This handles edge cases like:
+    // - Hot restart during development
+    // - Logout → re-login while app stays alive
+    // - Widget rebuilds in rare lifecycle scenarios
+    if (oldWidget.resolvedRoute != widget.resolvedRoute) {
+      _hasNavigated = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // While determining route, show child (BootShellScreen)
+    if (widget.isDetermining || widget.resolvedRoute == null) {
+      return widget.child;
+    }
+
+    // 🔥 Navigate ONCE AND ONLY ONCE when route is determined
+    // ✅ FIXED: Use global navigatorKey instead of Navigator.of(context)
+    if (!_hasNavigated) {
+      _hasNavigated = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          final navigator = widget.navigatorKey.currentState;
+          if (navigator != null) {
+            navigator.pushReplacementNamed(
+              widget.resolvedRoute!,
+              arguments: widget.routeArguments,
+            );
+          }
+        }
+      });
+    }
+
+    // Always return child (BootShellScreen) - no Scaffold, no Container, no spinner
+    return widget.child;
   }
 }

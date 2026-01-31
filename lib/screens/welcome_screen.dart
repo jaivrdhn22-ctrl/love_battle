@@ -8,8 +8,17 @@ import '../shared/widgets/buttons.dart';
 /// Welcome / Front Page
 /// Premium minimal design: brand text, tagline, single CTA
 /// Calm, confident, luxury feel with strong whitespace
+/// 
+/// Modes:
+/// 1. Interactive (default) - Shows button for new users
+/// 2. Auto-pass (returning users) - No button, auto-navigates after 2 seconds
 class WelcomeScreen extends StatefulWidget {
-  const WelcomeScreen({super.key});
+  final bool autoPass;
+
+  const WelcomeScreen({
+    super.key,
+    this.autoPass = false,
+  });
 
   @override
   State<WelcomeScreen> createState() => _WelcomeScreenState();
@@ -98,6 +107,17 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     _animationController.forward();
     // Continuous reverse loop for seamless ambient drift
     _backgroundController.repeat(reverse: true);
+
+    // ✅ AUTO-PASS FOR RETURNING USERS
+    if (widget.autoPass) {
+      Future.delayed(const Duration(seconds: 2), () {
+        if (!mounted) return;
+        Navigator.pushReplacementNamed(
+          context,
+          AppRoutes.home,
+        );
+      });
+    }
   }
 
   @override
@@ -202,22 +222,24 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                   const SizedBox(height: AppThemeKit.spacingXL * 4),
 
                   // Single "Get Started" button - positioned lower, feels invited
-                  AnimatedBuilder(
-                    animation: _animationController,
-                    builder: (context, child) {
-                      return Transform.translate(
-                        offset: Offset(0, _buttonTranslateAnimation.value),
-                        child: Opacity(
-                          opacity: _buttonFadeAnimation.value,
-                          child: PremiumCTAButton(
-                            label: 'Get Started',
-                            onPressed: _navigateToVerification,
-                            expanded: true,
+                  // ✅ HIDDEN FOR AUTO-PASS MODE (RETURNING USERS)
+                  if (!widget.autoPass)
+                    AnimatedBuilder(
+                      animation: _animationController,
+                      builder: (context, child) {
+                        return Transform.translate(
+                          offset: Offset(0, _buttonTranslateAnimation.value),
+                          child: Opacity(
+                            opacity: _buttonFadeAnimation.value,
+                            child: PremiumCTAButton(
+                              label: 'Get Started',
+                              onPressed: _navigateToVerification,
+                              expanded: true,
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                  ),
+                        );
+                      },
+                    ),
 
                   // Increased spacer to move button lower, feels invited not pushed
                   const Spacer(flex: 4),

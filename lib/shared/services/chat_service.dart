@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'auth_service.dart';
+import 'match_service.dart';
 
 /// Chat message model
 class ChatMessage {
@@ -53,19 +54,79 @@ class ChatService {
     final sortedUids = [currentUid, otherUserId]..sort();
     final chatId = '${sortedUids[0]}_${sortedUids[1]}';
 
+    // Optimistic timestamp for instant UI updates
+    final now = DateTime.now();
+    final clientNow = Timestamp.fromDate(now); // Client timestamp for instant UI
+    final serverNow = FieldValue.serverTimestamp(); // Server timestamp for consistency
+
+    // Get match status once
+    final isMatched = await MatchService().areMatched(currentUid, otherUserId);
+
     // Retry logic: attempt up to 3 times with exponential backoff
     int attempts = 0;
     const maxAttempts = 3;
     
     while (attempts < maxAttempts) {
       try {
-        await _messagesCollection.add({
+        // Create a batch to write both message and chat list updates
+        final batch = _firestore.batch();
+        
+        // 1. Add the message to messages collection
+        final messageRef = _messagesCollection.doc();
+        batch.set(messageRef, {
           'chatId': chatId,
           'from': currentUid,
           'to': otherUserId,
           'text': trimmedText,
-          'createdAt': FieldValue.serverTimestamp(),
+          
+          // Optimistic timestamp for instant UI updates
+          'createdAt': clientNow, // Client-side timestamp (instant)
+          'serverCreatedAt': serverNow, // Server-side timestamp (consistency)
         });
+        
+        // 2. Update sender's chat list with optimistic timestamp and match status
+        batch.set(
+          _firestore
+              .collection('userChats')
+              .doc(currentUid)
+              .collection('chats')
+              .doc(otherUserId),
+          {
+            'otherUserId': otherUserId,
+            'lastMessage': trimmedText,
+
+            // 🔥 THIS IS THE KEY: Both timestamps for instant UI + consistency
+            'lastMessageAt': clientNow,        // instant UI (optimistic)
+            'serverLastMessageAt': serverNow,  // eventual consistency
+
+            'unreadCount': 0,
+            'isMatched': isMatched, // ✅ Store match status in chat document
+          },
+          SetOptions(merge: true),
+        );
+
+        // 3. Update receiver's chat list with optimistic timestamp and match status
+        batch.set(
+          _firestore
+              .collection('userChats')
+              .doc(otherUserId)
+              .collection('chats')
+              .doc(currentUid),
+          {
+            'otherUserId': currentUid,
+            'lastMessage': trimmedText,
+
+            // 🔥 SAME HERE: Both timestamps for instant UI + consistency
+            'lastMessageAt': clientNow,        // instant UI (optimistic)
+            'serverLastMessageAt': serverNow,  // eventual consistency
+
+            'unreadCount': FieldValue.increment(1),
+            'isMatched': isMatched, // ✅ Store match status in chat document
+          },
+          SetOptions(merge: true),
+        );
+
+        await batch.commit();
         return true; // Success
       } catch (e) {
         attempts++;
@@ -215,7 +276,7 @@ class ChatService {
 
     return _messagesCollection
         .where('chatId', isEqualTo: chatId)
-        .orderBy('createdAt', descending: false)
+        .orderBy('createdAt', descending: false) // Now works because createdAt is NEVER null
         .snapshots()
         .map((snapshot) {
       try {
@@ -290,120 +351,92 @@ class ChatService {
   }
 
   /// Get all chats for the current user
+  /// ✅ TEMPORARY WORKAROUND: Manual sorting while fixing Firestore index issue
   Stream<List<Map<String, dynamic>>> getChats() {
-    final currentUser = _authService.currentUser;
-    if (currentUser == null) {
-      return Stream.value([]);
-    }
+    final uid = _authService.currentUser?.uid;
+    if (uid == null) return const Stream.empty();
 
-    final currentUid = currentUser.uid;
+    return _firestore
+        .collection('userChats')
+        .doc(uid)
+        .collection('chats')
+        .snapshots() // ⚠️ TEMPORARY: Remove orderBy to prevent Firestore index error
+        .asyncMap((snapshot) async {
+          final List<Map<String, dynamic>> chats = [];
 
-    // Query messages where current user is sender
-    final fromStream = _messagesCollection
-        .where('from', isEqualTo: currentUid)
-        .snapshots();
+          for (final doc in snapshot.docs) {
+            final data = doc.data();
+            final otherUserId = data['otherUserId'] as String?;
 
-    // Query messages where current user is receiver
-    final toStream = _messagesCollection
-        .where('to', isEqualTo: currentUid)
-        .snapshots();
+            if (otherUserId == null || otherUserId.isEmpty) continue;
 
-    // Combine both streams using StreamController
-    final controller = StreamController<List<Map<String, dynamic>>>();
-    QuerySnapshot<Map<String, dynamic>>? fromSnapshot;
-    QuerySnapshot<Map<String, dynamic>>? toSnapshot;
+            // Use stored isMatched or check dynamically
+            final isMatched = data['isMatched'] as bool? ?? 
+                             await MatchService().areMatched(uid, otherUserId);
+            final lastMessageAt = data['lastMessageAt'] as Timestamp?;
 
-    void processSnapshots() {
-      if (fromSnapshot == null || toSnapshot == null) return;
-
-      // Combine both snapshots
-      final allDocs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-      allDocs.addAll(fromSnapshot!.docs);
-      allDocs.addAll(toSnapshot!.docs);
-
-      // Group by chatId and get latest message for each chat
-      final Map<String, QueryDocumentSnapshot<Map<String, dynamic>>> latestMessages = {};
-      final Set<String> chatIds = {};
-
-      for (var doc in allDocs) {
-        final data = doc.data();
-        final chatId = data['chatId'] as String?;
-        if (chatId == null) continue;
-
-        chatIds.add(chatId);
-
-        // Get the latest message for this chat
-        if (!latestMessages.containsKey(chatId)) {
-          latestMessages[chatId] = doc;
-        } else {
-          final existingTime = latestMessages[chatId]!.data()['createdAt'] as Timestamp?;
-          final currentTime = data['createdAt'] as Timestamp?;
-          if (currentTime != null &&
-              (existingTime == null || currentTime.compareTo(existingTime) > 0)) {
-            latestMessages[chatId] = doc;
+            chats.add({
+              'otherUserId': otherUserId,
+              'lastMessage': data['lastMessage'] ?? '',
+              'lastMessageAt': lastMessageAt,
+              'serverLastMessageAt': data['serverLastMessageAt'],
+              'unreadCount': data['unreadCount'] ?? 0,
+              'isMatched': isMatched,
+            });
           }
-        }
-      }
 
-      // Build chat list with other user IDs
-      final List<Map<String, dynamic>> chats = [];
-
-      for (var chatId in chatIds) {
-        final parts = chatId.split('_');
-        if (parts.length != 2) continue;
-
-        final otherUserId = parts[0] == currentUid ? parts[1] : parts[0];
-
-        final latestMessage = latestMessages[chatId];
-        if (latestMessage != null) {
-          final data = latestMessage.data();
-          chats.add({
-            'otherUserId': otherUserId,
-            'lastMessage': data['text'] as String? ?? '',
+          // Manual sorting in Dart (temporary workaround)
+          chats.sort((a, b) {
+            final aTime = a['lastMessageAt'] as Timestamp?;
+            final bTime = b['lastMessageAt'] as Timestamp?;
+            
+            // Handle null values (old documents without lastMessageAt)
+            if (aTime == null && bTime == null) return 0;
+            if (aTime == null) return 1; // Nulls at bottom
+            if (bTime == null) return -1; // Nulls at bottom
+            
+            return bTime.compareTo(aTime); // Descending order
           });
+
+          return chats;
+        });
+  }
+
+  /// 🔧 UTILITY: Fix old chat documents missing lastMessageAt
+  /// Run this once to migrate old data
+  Future<void> migrateOldChats() async {
+    try {
+      final uid = _authService.currentUser?.uid;
+      if (uid == null) return;
+
+      final chatsCollection = _firestore
+          .collection('userChats')
+          .doc(uid)
+          .collection('chats');
+      
+      final snapshot = await chatsCollection.get();
+      
+      final batch = _firestore.batch();
+      int count = 0;
+      
+      for (final doc in snapshot.docs) {
+        final data = doc.data();
+        
+        // If missing lastMessageAt, add a default timestamp
+        if (!data.containsKey('lastMessageAt')) {
+          batch.update(doc.reference, {
+            'lastMessageAt': Timestamp.fromDate(DateTime(2024, 1, 1)), // Default old date
+          });
+          count++;
         }
       }
-
-      // Sort by latest message timestamp
-      chats.sort((a, b) {
-        final aChatId = chatIds.firstWhere(
-            (id) => id.contains(a['otherUserId'] as String),
-            orElse: () => '');
-        final bChatId = chatIds.firstWhere(
-            (id) => id.contains(b['otherUserId'] as String),
-            orElse: () => '');
-
-        final aDoc = latestMessages[aChatId];
-        final bDoc = latestMessages[bChatId];
-        final aTime = aDoc?.data()['createdAt'] as Timestamp?;
-        final bTime = bDoc?.data()['createdAt'] as Timestamp?;
-        if (aTime == null && bTime == null) return 0;
-        if (aTime == null) return 1;
-        if (bTime == null) return -1;
-        return bTime.compareTo(aTime);
-      });
-
-      controller.add(chats);
+      
+      if (count > 0) {
+        await batch.commit();
+        print('✅ Migrated $count old chat documents for user $uid');
+      }
+    } catch (e) {
+      // Silently fail migration
     }
-
-    StreamSubscription? fromSub;
-    StreamSubscription? toSub;
-
-    fromSub = fromStream.listen((snap) {
-      fromSnapshot = snap;
-      processSnapshots();
-    });
-
-    toSub = toStream.listen((snap) {
-      toSnapshot = snap;
-      processSnapshots();
-    });
-
-    controller.onCancel = () {
-      fromSub?.cancel();
-      toSub?.cancel();
-    };
-
-    return controller.stream;
   }
 }
