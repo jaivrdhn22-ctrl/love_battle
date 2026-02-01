@@ -14,7 +14,11 @@ class PresenceService with WidgetsBindingObserver {
     if (_isInitialized) return;
     WidgetsBinding.instance.addObserver(this);
     _isInitialized = true;
-    _updatePresence(true);
+
+    // ✅ Only mark online when app is actually foregrounded
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _updatePresence(true);
+    });
   }
 
   void dispose() {
@@ -51,26 +55,12 @@ class PresenceService with WidgetsBindingObserver {
     try {
       _firestore.collection('presence').doc(uid).set({
         'isOnline': isOnline,
-        'lastActive': FieldValue.serverTimestamp(),
+        // ✅ STANDARDIZED: Use lastActiveAt consistently
+        'lastActiveAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     } catch (e) {
       // Silently handle errors
     }
-  }
-
-  /// DEBUG: Create presence document for current user
-  /// Fire-and-forget method for debugging purposes
-  void debugCreatePresence() {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return;
-
-    _firestore.collection('presence').doc(uid).set({
-      'isOnline': true,
-      'showOnlineStatus': true,
-      'lastActiveAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true)).catchError((_) {
-      // Silently handle errors
-    });
   }
 
   /// Update showOnlineStatus field in Firestore presence document
@@ -128,4 +118,3 @@ class PresenceService with WidgetsBindingObserver {
     return null;
   }
 }
-

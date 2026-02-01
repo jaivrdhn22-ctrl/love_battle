@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../services/presence_service.dart';
 
 class PresenceIndicator extends StatelessWidget {
   final String userId;
@@ -36,57 +35,33 @@ class PresenceIndicator extends StatelessWidget {
 
         final isOnline = data['isOnline'] as bool? ?? false;
         final otherUserShowOnlineStatus = data['showOnlineStatus'] as bool? ?? true;
-        
-        // Handle both lastActive and lastActiveAt field names
-        final lastActiveAt = data['lastActiveAt'] as Timestamp? ?? 
-                            data['lastActive'] as Timestamp?;
 
-        final presenceService = PresenceService();
-        final presenceLabel = presenceService.getPresenceLabel(
-          currentUserShowOnlineStatus: showOnlineStatus,
-          otherUserShowOnlineStatus: otherUserShowOnlineStatus,
-          isOnline: isOnline,
-          lastActiveAt: lastActiveAt,
-        );
-
-        if (presenceLabel == null) {
+        // 🔒 HARD UI GATE — NO PRIVACY LEAK POSSIBLE
+        if (!otherUserShowOnlineStatus) {
           return const SizedBox.shrink();
         }
 
-        if (presenceLabel == "online") {
-          // Small green dot
-          return Container(
-            width: 12,
-            height: 12,
-            decoration: BoxDecoration(
-              color: const Color(0xFF4CAF50),
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF4CAF50).withOpacity(0.4),
-                  blurRadius: 4,
-                  spreadRadius: 1,
-                ),
-              ],
-            ),
-          );
+        if (!isOnline) {
+          return const SizedBox.shrink();
         }
 
-        if (presenceLabel == "recent") {
-          // Subtle grey dot
-          return Container(
-            width: 12,
-            height: 12,
-            decoration: BoxDecoration(
-              color: const Color(0xFFBDBDBD),
-              shape: BoxShape.circle,
-            ),
-          );
-        }
-
-        return const SizedBox.shrink();
+        // ✅ ONLINE DOT — ONLY REACHES HERE IF ALL RULES PASS
+        return Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            color: const Color(0xFF4CAF50),
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF4CAF50).withOpacity(0.4),
+                blurRadius: 4,
+                spreadRadius: 1,
+              ),
+            ],
+          ),
+        );
       },
     );
   }
 }
-

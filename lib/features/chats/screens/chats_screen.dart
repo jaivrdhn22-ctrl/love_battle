@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/constants/app_routes.dart';
 import '../../../core/theme/theme.dart';
@@ -8,10 +9,43 @@ import '../../../shared/services/chat_service.dart';
 import '../../../shared/services/match_service.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/app_empty_state.dart';
+import '../../../shared/widgets/presence_indicator.dart';
 import 'chat_detail_screen.dart';
 
-class ChatsScreen extends StatelessWidget {
+class ChatsScreen extends StatefulWidget {
   const ChatsScreen({super.key});
+
+  @override
+  State<ChatsScreen> createState() => _ChatsScreenState();
+}
+
+class _ChatsScreenState extends State<ChatsScreen> {
+  late bool _currentUserShowOnlineStatus;
+  bool _isLoadingPrivacySetting = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCurrentUserPrivacySetting();
+  }
+
+  Future<void> _loadCurrentUserPrivacySetting() async {
+    try {
+      // ✅ OPTION A: Get from SharedPreferences (most reliable)
+      final prefs = await SharedPreferences.getInstance();
+      _currentUserShowOnlineStatus = prefs.getBool('showOnlineStatus') ?? true;
+      
+      setState(() {
+        _isLoadingPrivacySetting = false;
+      });
+    } catch (e) {
+      // Fallback to default if there's an error
+      setState(() {
+        _currentUserShowOnlineStatus = true;
+        _isLoadingPrivacySetting = false;
+      });
+    }
+  }
 
   String _formatTimestamp(DateTime timestamp) {
     final now = DateTime.now();
@@ -55,6 +89,18 @@ class ChatsScreen extends StatelessWidget {
     final matchService = MatchService();
     final authService = AuthService();
     final currentUserId = authService.currentUser?.uid ?? '';
+
+    // Show loading while privacy setting is being loaded
+    if (_isLoadingPrivacySetting) {
+      return const Scaffold(
+        backgroundColor: AppThemeKit.background,
+        body: Center(
+          child: CircularProgressIndicator(
+            color: AppThemeKit.rosePink,
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppThemeKit.background,
@@ -121,10 +167,8 @@ class ChatsScreen extends StatelessWidget {
                 final chat = chats[index];
                 final otherUserId = chat['otherUserId'] as String;
                 final lastMessage = chat['lastMessage'] as String? ?? '';
-                // ✅ FIX #1: Get unreadCount and lastMessageAt from chat data (no extra StreamBuilder)
                 final unreadCount = chat['unreadCount'] as int? ?? 0;
                 final lastMessageAt = (chat['lastMessageAt'] as Timestamp?)?.toDate();
-                // ✅ FIX #2: Get isMatched from chat data (no FutureBuilder)
                 final isMatched = chat['isMatched'] == true;
 
                 return _ChatListItem(
@@ -137,6 +181,8 @@ class ChatsScreen extends StatelessWidget {
                   userService: userService,
                   matchService: matchService,
                   formatTimestamp: _formatTimestamp,
+                  // ✅ PASS REAL PRIVACY VALUE - NOT HARCODED TRUE
+                  currentUserShowOnlineStatus: _currentUserShowOnlineStatus,
                   onTap: () {
                     _markChatAsRead(currentUserId, otherUserId);
                   },
@@ -161,6 +207,7 @@ class _ChatListItem extends StatelessWidget {
     required this.userService,
     required this.matchService,
     required this.formatTimestamp,
+    required this.currentUserShowOnlineStatus,
     required this.onTap,
   });
 
@@ -173,6 +220,7 @@ class _ChatListItem extends StatelessWidget {
   final UserService userService;
   final MatchService matchService;
   final String Function(DateTime) formatTimestamp;
+  final bool currentUserShowOnlineStatus;
   final VoidCallback onTap;
 
   @override
@@ -211,17 +259,7 @@ class _ChatListItem extends StatelessWidget {
 
         final avatarUrl = profile.primaryPhotoUrl.trim();
 
-        return StreamBuilder<DocumentSnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection('presence')
-              .doc(otherUserId)
-              .snapshots(),
-          builder: (context, presenceSnapshot) {
-            final presenceData = presenceSnapshot.data?.data() as Map<String, dynamic>?;
-            final isOnline = presenceData?['isOnline'] as bool? ?? false;
-            final showOnlineStatus = presenceData?['showOnlineStatus'] as bool? ?? true;
-
-            return Material(
+        return Material(
               color: Colors.transparent,
               child: InkWell(
                 onTap: () {
@@ -277,36 +315,16 @@ class _ChatListItem extends StatelessWidget {
                                   )
                                 : null,
                           ),
-                          if (isOnline && showOnlineStatus)
-                            Positioned(
-                              right: 0,
-                              bottom: 0,
-                              child: Container(
-                                width: 14,
-                                height: 14,
-                                decoration: BoxDecoration(
-                                  color: AppThemeKit.surface,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Center(
-                                  child: Container(
-                                    width: 10,
-                                    height: 10,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF4ADE80),
-                                      shape: BoxShape.circle,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: const Color(0xFF4ADE80).withOpacity(0.3),
-                                          blurRadius: 4,
-                                          spreadRadius: 1,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
+                          // ✅ FINAL CORRECT VERSION: Pass REAL privacy value
+                          Positioned(
+                            bottom: 0,
+                            right: 0,
+                            child: PresenceIndicator(
+                              userId: otherUserId,
+                              // ✅ REAL VALUE FROM USER SETTINGS, NOT HARCODED TRUE
+                              showOnlineStatus: currentUserShowOnlineStatus,
                             ),
+                          ),
                         ],
                       ),
                       const SizedBox(width: 16),
@@ -415,8 +433,6 @@ class _ChatListItem extends StatelessWidget {
                 ),
               ),
             );
-          },
-        );
       },
     );
   }

@@ -66,17 +66,24 @@ class _AmorAppState extends State<AmorApp> {
       // 🚫 Ignore auth changes during cold start route determination
       if (_isDeterminingRoute) return;
 
-      // ✅ Handle ONLY logout after app is running
       if (user == null) {
+        // ✅ Handle logout: Stop presence tracking and navigate to welcome
+        PresenceService().dispose();
         _navigatorKey.currentState?.pushNamedAndRemoveUntil(
           AppRoutes.welcome,
           (_) => false,
         );
+      } else {
+        // ✅ Handle login (or session restore): Start presence tracking
+        PresenceService().initialize();
       }
     });
-    
-    // Debug presence creation - fire-and-forget
-    PresenceService().debugCreatePresence();
+
+    // ✅ Initialize PresenceService if user is logged in at startup
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      PresenceService().initialize();
+    }
   }
 
   /// Determine initial route based on auth state and profile existence
@@ -115,6 +122,9 @@ class _AmorAppState extends State<AmorApp> {
 
   @override
   void dispose() {
+    // ✅ Clean up PresenceService
+    PresenceService().dispose();
+    
     // Ensure subscription is cancelled on dispose
     _authStateSubscription?.cancel();
     super.dispose();
