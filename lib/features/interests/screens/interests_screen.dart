@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/constants/app_routes.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../../shared/services/like_service.dart';
+import '../../../shared/services/match_service.dart';
 import '../../../shared/services/user_service.dart';
+import '../../../shared/services/auth_service.dart';
 import '../../../shared/widgets/app_empty_state.dart';
 import '../../profile/screens/full_profile_screen.dart';
+import '../../profile/models/profile_model.dart';
 
 class InterestsScreen extends StatefulWidget {
   const InterestsScreen({super.key});
@@ -17,11 +22,23 @@ class InterestsScreen extends StatefulWidget {
 
 class _InterestsScreenState extends State<InterestsScreen> {
   final LikeService _likeService = LikeService();
+  final MatchService _matchService = MatchService();
   final UserService _userService = UserService();
+  final AuthService _authService = AuthService();
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final currentUid = _authService.currentUser?.uid;
+    if (currentUid == null) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Interest'),
+        ),
+        body: const Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -30,25 +47,27 @@ class _InterestsScreenState extends State<InterestsScreen> {
       body: SafeArea(
         child: StreamBuilder<List<String>>(
           stream: _likeService.getLikedUserIds(),
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
+          builder: (context, likedSnapshot) {
+            if (likedSnapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
             }
 
-            if (snapshot.hasError) {
+            if (likedSnapshot.hasError) {
               return Center(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
                       'Error loading interests',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.error,
+                      style: AppThemeKit.bodyMedium.copyWith(
+                        color: AppColors.error,
                       ),
                     ),
                     const SizedBox(height: 16),
                     TextButton(
-                      onPressed: () {},
+                      onPressed: () {
+                        setState(() {});
+                      },
                       child: const Text('Retry'),
                     ),
                   ],
@@ -56,151 +75,58 @@ class _InterestsScreenState extends State<InterestsScreen> {
               );
             }
 
-            final likedUserIds = snapshot.data ?? [];
-            
-            // Get last 5 liked profiles (most recent first)
-            final last5Ids = likedUserIds.take(5).toList();
+            final likedUserIds = likedSnapshot.data ?? [];
 
-            if (last5Ids.isEmpty) {
-              return const Padding(
-                padding: EdgeInsets.all(18),
-                child: AppEmptyState(
-                  icon: Icons.favorite_rounded,
-                  title: 'No likes yet',
-                  subtitle:
-                      'Profiles you like will be saved here so you can revisit them anytime.',
-                ),
-              );
-            }
+            // Get matched user IDs to filter them out
+            return StreamBuilder<List<String>>(
+              stream: _matchService.getMatchedUserIds(),
+              builder: (context, matchedSnapshot) {
+                final matchedUserIds = matchedSnapshot.data ?? <String>{};
 
-            // Build list of liked profiles only (no game card)
-            return ListView.separated(
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
-              itemCount: last5Ids.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final userId = last5Ids[index];
-                
-                return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                  future: FirebaseFirestore.instance
-                      .collection('users')
-                      .doc(userId)
-                      .get(),
-                  builder: (context, userSnapshot) {
-                    if (userSnapshot.connectionState == ConnectionState.waiting) {
-                      return Container(
-                        height: 200,
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surface,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: theme.colorScheme.outlineVariant,
-                            width: 1,
-                          ),
-                        ),
-                        child: const Center(child: CircularProgressIndicator()),
-                      );
-                    }
+                // Filter out matched users only (profileViews filtering removed - handled per-row)
+                final filteredUserIds = likedUserIds
+                    .where((userId) => !matchedUserIds.contains(userId))
+                    .toList();
 
-                    if (!userSnapshot.hasData || !userSnapshot.data!.exists) {
-                      return const SizedBox.shrink();
-                    }
+                if (filteredUserIds.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: AppEmptyState(
+                      icon: Icons.favorite_rounded,
+                      title: 'No interests right now',
+                      subtitle: 'People you like will appear here ✨',
+                    ),
+                  );
+                }
 
-                    final profile = _userService.documentToProfile(userSnapshot.data!);
-                    if (profile == null) {
-                      return const SizedBox.shrink();
-                    }
+                return ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
+                  itemCount: filteredUserIds.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final userId = filteredUserIds[index];
+                    
+                    return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                      future: FirebaseFirestore.instance
+                          .collection('users')
+                          .doc(userId)
+                          .get(),
+                      builder: (context, userSnapshot) {
+                        if (userSnapshot.connectionState == ConnectionState.waiting) {
+                          return _buildLoadingRow();
+                        }
 
-                    // Photo dominant card (75% minimum photo, text below)
-                    return GestureDetector(
-                      onTap: () {
-                        Navigator.pushNamed(
-                          context,
-                          AppRoutes.profile,
-                          arguments: FullProfileArgs(profile: profile),
-                        );
+                        if (!userSnapshot.hasData || !userSnapshot.data!.exists) {
+                          return const SizedBox.shrink();
+                        }
+
+                        final profile = _userService.documentToProfile(userSnapshot.data!);
+                        if (profile == null) {
+                          return const SizedBox.shrink();
+                        }
+
+                        return _buildInterestRow(profile, currentUid);
                       },
-                      child: Container(
-                        height: 200,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(AppThemeKit.radius20),
-                          color: AppThemeKit.surface,
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(AppThemeKit.radius20),
-                          child: Stack(
-                            children: [
-                              // Photo dominant area (75% of card)
-                              Positioned.fill(
-                                child: FractionallySizedBox(
-                                  heightFactor: 0.75,
-                                  child: Image.network(
-                                    profile.primaryPhotoUrl,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => Container(
-                                      color: AppThemeKit.surfaceVariant,
-                                      alignment: Alignment.center,
-                                      child: Icon(
-                                        Icons.person_rounded,
-                                        size: 64,
-                                        color: AppThemeKit.textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              // Text block below image (25% of card)
-                              Positioned(
-                                left: 0,
-                                right: 0,
-                                bottom: 0,
-                                height: 50,
-                                child: Container(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    AppThemeKit.spacingMD,
-                                    AppThemeKit.spacingSM,
-                                    AppThemeKit.spacingMD,
-                                    AppThemeKit.spacingSM,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        Colors.transparent,
-                                        Colors.black.withOpacity(0.7),
-                                      ],
-                                    ),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      // Name (weight 600)
-                                      Text(
-                                        profile.name,
-                                        style: AppThemeKit.headlineSmall.copyWith(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      // Year only (weight 300)
-                                      if (profile.year.isNotEmpty)
-                                        Text(
-                                          profile.year,
-                                          style: AppThemeKit.bodySmall.copyWith(
-                                            color: Colors.white.withOpacity(0.9),
-                                            fontWeight: FontWeight.w300,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
                     );
                   },
                 );
@@ -210,5 +136,276 @@ class _InterestsScreenState extends State<InterestsScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildLoadingRow() {
+    return Container(
+      height: 72,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppThemeKit.surface,
+        borderRadius: BorderRadius.circular(AppThemeKit.radius16),
+        border: Border.all(
+          color: AppThemeKit.border,
+          width: 1,
+        ),
+      ),
+      child: const Center(child: CircularProgressIndicator()),
+    );
+  }
+
+  Widget _buildInterestRow(AmityProfile profile, String currentUid) {
+    final targetUid = profile.id;
+    
+    // Fetch like and profileView documents to determine status
+    // Like document: likes/{currentUid}_{targetUid}
+    // ProfileView document: profileViews/{targetUid}_{currentUid}
+    // Using StreamBuilder to reactively update status when documents change
+    final likeStream = FirebaseFirestore.instance
+        .collection('likes')
+        .doc('${currentUid}_$targetUid')
+        .snapshots();
+    final profileViewStream = FirebaseFirestore.instance
+        .collection('profileViews')
+        .doc('${targetUid}_$currentUid')
+        .snapshots();
+    
+    return StreamBuilder<DocumentSnapshot>(
+      stream: likeStream,
+      builder: (context, likeSnapshot) {
+        return StreamBuilder<DocumentSnapshot>(
+          stream: profileViewStream,
+          builder: (context, profileViewSnapshot) {
+            // ✅ FIXED: Remove the like existence check - let the list handle filtering
+            if (!likeSnapshot.hasData) {
+              return _buildLoadingRow();
+            }
+
+            // ✅ FIXED: Removed the check that was hiding rows when like didn't exist
+            // The list has already filtered out non-existent likes
+            // This row should always show if it's in the filteredUserIds list
+
+            // ✅ SIMPLIFIED & CORRECT STATUS LOGIC
+            String statusText = 'Interest sent';
+
+            // Only flip status if the view happened via PASS / SKIP
+            if (profileViewSnapshot.hasData &&
+                profileViewSnapshot.data!.exists) {
+              final viewData =
+                  profileViewSnapshot.data!.data() as Map<String, dynamic>?;
+
+              if (viewData?['source'] == 'pass') {
+                statusText = 'Profile viewed';
+              }
+            }
+
+            return Container(
+              decoration: BoxDecoration(
+                color: AppThemeKit.surface,
+                borderRadius: BorderRadius.circular(AppThemeKit.radius16),
+                border: Border.all(
+                  color: AppThemeKit.border,
+                  width: 1,
+                ),
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () {
+                    Navigator.pushNamed(
+                      context,
+                      AppRoutes.profile,
+                      arguments: FullProfileArgs(profile: profile),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(AppThemeKit.radius16),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    child: Row(
+                      children: [
+                        // Circular avatar (48-52px)
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(26),
+                          child: Image.network(
+                            profile.primaryPhotoUrl,
+                            width: 52,
+                            height: 52,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              width: 52,
+                              height: 52,
+                              color: AppThemeKit.surfaceVariant,
+                              child: Icon(
+                                Icons.person_rounded,
+                                size: 28,
+                                color: AppThemeKit.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        // Name and status
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                profile.name,
+                                style: AppThemeKit.bodyLarge.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: AppThemeKit.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                statusText,
+                                style: AppThemeKit.bodySmall.copyWith(
+                                  color: AppThemeKit.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        // Three-dot menu
+                        PopupMenuButton<String>(
+                          icon: Icon(
+                            Icons.more_vert_rounded,
+                            color: AppThemeKit.textSecondary,
+                            size: 20,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppThemeKit.radius16),
+                          ),
+                          itemBuilder: (context) => [
+                            PopupMenuItem<String>(
+                              value: 'remove',
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.close_rounded,
+                                    size: 18,
+                                    color: AppColors.error,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Text(
+                                    'Remove interest',
+                                    style: AppThemeKit.bodyMedium.copyWith(
+                                      color: AppColors.error,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          onSelected: (value) {
+                            if (value == 'remove') {
+                              _handleRemoveInterest(profile.id, currentUid);
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _handleRemoveInterest(String targetUid, String currentUid) async {
+    // Show confirmation dialog
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppThemeKit.radius20),
+        ),
+        title: Text(
+          'Remove interest?',
+          style: AppThemeKit.headlineSmall,
+        ),
+        content: Text(
+          'This will remove your interest quietly.',
+          style: AppThemeKit.bodyMedium,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(
+              'Cancel',
+              style: AppThemeKit.bodyMedium.copyWith(
+                color: AppThemeKit.textSecondary,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              Navigator.of(context).pop(true);
+            },
+            child: Text(
+              'Remove',
+              style: AppThemeKit.bodyMedium.copyWith(
+                color: AppColors.error,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      // Delete the like document
+      final docId = '${currentUid}_${targetUid}';
+      await FirebaseFirestore.instance
+          .collection('likes')
+          .doc(docId)
+          .delete();
+      
+      // The list will update automatically via StreamBuilder
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Interest removed',
+              style: AppThemeKit.bodyMedium.copyWith(
+                color: AppColors.onPrimary,
+              ),
+            ),
+            backgroundColor: AppThemeKit.textSecondary,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppThemeKit.radius16),
+            ),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Error removing interest',
+              style: AppThemeKit.bodyMedium.copyWith(
+                color: AppColors.onError,
+              ),
+            ),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppThemeKit.radius16),
+            ),
+          ),
+        );
+      }
+    }
   }
 }
