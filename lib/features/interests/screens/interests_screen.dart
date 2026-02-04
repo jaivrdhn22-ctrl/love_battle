@@ -215,7 +215,7 @@ class _InterestsScreenState extends State<InterestsScreen> {
                     Navigator.pushNamed(
                       context,
                       AppRoutes.profile,
-                      arguments: FullProfileArgs(profile: profile),
+                      arguments: FullProfileArgs(profile: profile, readOnly: true),
                     );
                   },
                   borderRadius: BorderRadius.circular(AppThemeKit.radius16),

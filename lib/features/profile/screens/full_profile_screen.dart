@@ -8,9 +8,13 @@ import '../../../shared/services/auth_service.dart';
 import '../models/profile_model.dart';
 
 class FullProfileArgs {
-  const FullProfileArgs({required this.profile});
+  const FullProfileArgs({
+    required this.profile,
+    this.readOnly = false,
+  });
 
   final AmityProfile profile;
+  final bool readOnly;
 }
 
 class FullProfileScreen extends StatefulWidget {
@@ -345,66 +349,69 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                             ),
                           ],
 
-                          // Vertical spacing before action section
-                          const SizedBox(height: 24),
+                          // Action section - only show when not in read-only mode
+                          if (!widget.args.readOnly) ...[
+                            // Vertical spacing before action section
+                            const SizedBox(height: 24),
 
-                          // Helper text - part of the content flow
-                          Text(
-                            'You can remove this match anytime',
-                            style: AppThemeKit.bodySmall.copyWith(
-                              color: AppColors.textSecondary.withOpacity(0.85),
-                              fontSize: 12,
-                            ),
-                          ),
-
-                          const SizedBox(height: 12),
-
-                          // Remove button - centered but connected to content
-                          Center(
-                            child: SizedBox(
-                              width: 220,
-                              child: OutlinedButton(
-                                onPressed:
-                                    _isRemovingMatch ? null : _handleRemoveMatch,
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor:
-                                      AppThemeKit.rosePink.withOpacity(0.85),
-                                  side: BorderSide(
-                                    color: AppThemeKit.rosePink
-                                        .withOpacity(0.45),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 12,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(22),
-                                  ),
-                                ),
-                                child: _isRemovingMatch
-                                    ? SizedBox(
-                                        width: 14,
-                                        height: 14,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          valueColor: AlwaysStoppedAnimation(
-                                            AppThemeKit.rosePink
-                                                .withOpacity(0.7),
-                                          ),
-                                        ),
-                                      )
-                                    : Text(
-                                        'Remove match',
-                                        style: AppThemeKit.bodySmall.copyWith(
-                                          color: AppThemeKit.rosePink
-                                              .withOpacity(0.85),
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w500,
-                                          letterSpacing: 0.2,
-                                        ),
-                                      ),
+                            // Helper text - part of the content flow
+                            Text(
+                              'You can remove this match anytime',
+                              style: AppThemeKit.bodySmall.copyWith(
+                                color: AppColors.textSecondary.withOpacity(0.85),
+                                fontSize: 12,
                               ),
                             ),
-                          ),
+
+                            const SizedBox(height: 12),
+
+                            // Remove button - centered but connected to content
+                            Center(
+                              child: SizedBox(
+                                width: 220,
+                                child: OutlinedButton(
+                                  onPressed:
+                                      _isRemovingMatch ? null : _handleRemoveMatch,
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor:
+                                        AppThemeKit.rosePink.withOpacity(0.85),
+                                    side: BorderSide(
+                                      color: AppThemeKit.rosePink
+                                          .withOpacity(0.45),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 12,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(22),
+                                    ),
+                                  ),
+                                  child: _isRemovingMatch
+                                      ? SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            valueColor: AlwaysStoppedAnimation(
+                                              AppThemeKit.rosePink
+                                                  .withOpacity(0.7),
+                                            ),
+                                          ),
+                                        )
+                                      : Text(
+                                          'Remove match',
+                                          style: AppThemeKit.bodySmall.copyWith(
+                                            color: AppThemeKit.rosePink
+                                                .withOpacity(0.85),
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w500,
+                                            letterSpacing: 0.2,
+                                          ),
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ],
 
                           // Bottom spacing
                           const SizedBox(height: 20),

@@ -191,21 +191,22 @@ class AppRoutes {
           settings: settings,
         );
       case profile:
-        final AmityProfile profile = args is FullProfileArgs
-            ? args.profile
+        final FullProfileArgs resolvedArgs = args is FullProfileArgs
+            ? args
             : args is AmityProfile
-                ? args
-                : const AmityProfile(
-                    id: 'fallback',
-                    name: 'Amity Student',
-                    branch: 'B.Tech',
-                    year: '3rd Year',
-                    imageUrl:
-                        'https://images.pexels.com/photos/614810/pexels-photo-614810.jpeg',
-                    bio: 'Amor profile.',
-                    interests: ['Campus', 'Clubs', 'Sports'],
+                ? FullProfileArgs(profile: args)
+                : FullProfileArgs(
+                    profile: const AmityProfile(
+                      id: 'fallback',
+                      name: 'Amity Student',
+                      branch: 'B.Tech',
+                      year: '3rd Year',
+                      imageUrl:
+                          'https://images.pexels.com/photos/614810/pexels-photo-614810.jpeg',
+                      bio: 'Amor profile.',
+                      interests: ['Campus', 'Clubs', 'Sports'],
+                    ),
                   );
-        final resolvedArgs = FullProfileArgs(profile: profile);
         return MaterialPageRoute(
           builder: (_) => FullProfileScreen(args: resolvedArgs),
           settings: settings,
