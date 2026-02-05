@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // For haptic feedback
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/services/match_service.dart';
 import '../../../shared/services/auth_service.dart';
 import '../models/profile_model.dart';
+import 'photo_viewer_screen.dart';
 
 class FullProfileArgs {
   const FullProfileArgs({
@@ -66,7 +68,6 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final profile = widget.args.profile;
-    final heroTag = 'profile-photo-${profile.id}';
     final screenHeight = MediaQuery.sizeOf(context).height;
     final imageHeight = screenHeight * 0.75;
 
@@ -90,6 +91,9 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                       setState(() => _activePhotoIndex = i),
                   itemBuilder: (context, index) {
                     final url = profile.photos[index];
+                    // Unique hero tag for each photo to enable smooth animation
+                    final heroTag = 'profile-photo-full-${profile.id}-$index';
+                    
                     if (url.trim().isEmpty) {
                       final placeholder = Container(
                         color: AppColors.surfaceVariant,
@@ -100,9 +104,22 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                           color: AppColors.textSecondary,
                         ),
                       );
-                      return index == 0
-                          ? Hero(tag: heroTag, child: placeholder)
-                          : placeholder;
+                      return GestureDetector(
+                        // ✅ FIXED: Changed from onTap to onDoubleTap
+                        onDoubleTap: () {
+                          debugPrint('📸 DOUBLE TAP → PHOTO VIEWER (index: $index)');
+                          Navigator.pushNamed(
+                            context,
+                            AppRoutes.photoViewer,
+                            arguments: PhotoViewerArgs(
+                              photos: profile.photos,
+                              initialIndex: index,
+                              profileId: profile.id,
+                            ),
+                          );
+                        },
+                        child: Hero(tag: heroTag, child: placeholder),
+                      );
                     }
                     final image = Image.network(
                       url,
@@ -117,9 +134,22 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                         ),
                       ),
                     );
-                    return index == 0
-                        ? Hero(tag: heroTag, child: image)
-                        : image;
+                    return GestureDetector(
+                      // ✅ FIXED: Changed from onTap to onDoubleTap
+                      onDoubleTap: () {
+                        debugPrint('📸 DOUBLE TAP → PHOTO VIEWER (index: $index)');
+                        Navigator.pushNamed(
+                          context,
+                          AppRoutes.photoViewer,
+                          arguments: PhotoViewerArgs(
+                            photos: profile.photos,
+                            initialIndex: index,
+                            profileId: profile.id,
+                          ),
+                        );
+                      },
+                      child: Hero(tag: heroTag, child: image),
+                    );
                   },
                 ),
                 // Bottom gradient overlay

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_routes.dart';
 import '../../core/theme/theme.dart';
 import '../../features/profile/models/profile_model.dart';
+import '../../features/profile/screens/photo_viewer_screen.dart';
 
 // AMOR Design System v1 Colors
 class _AmorColors {
@@ -12,16 +13,15 @@ class _AmorColors {
 
 /// Bumble-like Discover Profile Card
 /// Clean, deterministic layout with content-driven sizing
+/// PURE UI COMPONENT - NO GESTURE HANDLING
 class PremiumProfileCard extends StatefulWidget {
   const PremiumProfileCard({
     super.key,
     required this.profile,
-    this.onTap,
     this.onScrollProgress,
   });
 
   final AmityProfile profile;
-  final VoidCallback? onTap;
   final ValueChanged<double>? onScrollProgress;
 
   @override
@@ -74,11 +74,9 @@ class _PremiumProfileCardState extends State<PremiumProfileCard> {
       return const SizedBox.shrink();
     }
     
-    return GestureDetector(
-      onDoubleTap: widget.onTap,
-      child: Container(
-        color: _AmorColors.backgroundBase,
-        child: Stack(
+    return Container(
+      color: _AmorColors.backgroundBase,
+      child: Stack(
           children: [
             CustomScrollView(
               controller: _scrollController,
@@ -107,7 +105,6 @@ class _PremiumProfileCardState extends State<PremiumProfileCard> {
             ),
           ],
         ),
-      ),
     );
   }
 }
@@ -156,6 +153,8 @@ class _StorytellingFeedSliver extends StatelessWidget {
             height: heroHeight,
             profile: profile,
             scrollProgress: scrollProgress,
+            allPhotos: photos,
+            photoIndex: 0,
           ),
         ),
 
@@ -193,11 +192,13 @@ class _StorytellingFeedSliver extends StatelessWidget {
         const SizedBox(height: 32),
 
         // ✅ REMAINING PHOTOS (after About Me)
-        for (final photo in remainingPhotos) ...[
+        for (int i = 0; i < remainingPhotos.length; i++) ...[
           _PhotoBlock(
-            photoUrl: photo,
+            photoUrl: remainingPhotos[i],
             screenWidth: screenWidth,
             height: screenHeight * 0.65, // FIX 4: Taller photos
+            allPhotos: photos,
+            photoIndex: i + 1, // Index in full photos list (hero is 0, so remaining start at 1)
           ),
           const SizedBox(height: 28),
         ],
@@ -305,6 +306,8 @@ class _HeroPhotoBlock extends StatelessWidget {
     required this.height,
     required this.profile,
     required this.scrollProgress,
+    required this.allPhotos,
+    required this.photoIndex,
   });
 
   final String photoUrl;
@@ -313,6 +316,8 @@ class _HeroPhotoBlock extends StatelessWidget {
   final double height;
   final AmityProfile profile;
   final double scrollProgress;
+  final List<String> allPhotos;
+  final int photoIndex;
 
   @override
   Widget build(BuildContext context) {
@@ -330,29 +335,43 @@ class _HeroPhotoBlock extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               // Photo - edge-to-edge width with error handling
-              Image.network(
-                photoUrl,
-                width: screenWidth,
-                height: height,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  // Soft neutral placeholder on image load failure (production-safe)
-                  return Container(
-                    width: screenWidth,
-                    height: height,
-                    color: _AmorColors.textSecondary.withValues(alpha: 0.1),
+              // Wrapped in GestureDetector to open fullscreen photo viewer on tap
+              GestureDetector(
+                onTap: () {
+                  Navigator.pushNamed(
+                    context,
+                    AppRoutes.photoViewer,
+                    arguments: PhotoViewerArgs(
+                      photos: allPhotos,
+                      initialIndex: photoIndex,
+                      profileId: profile.id,
+                    ),
                   );
                 },
-                loadingBuilder: (context, child, loadingProgress) {
-                  if (loadingProgress == null) return child;
-                  // Subtle loading state
-                  return Container(
-                    width: screenWidth,
-                    height: height,
-                    color: _AmorColors.textSecondary.withValues(alpha: 0.05),
-                    child: child,
-                  );
-                },
+                child: Image.network(
+                  photoUrl,
+                  width: screenWidth,
+                  height: height,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    // Soft neutral placeholder on image load failure (production-safe)
+                    return Container(
+                      width: screenWidth,
+                      height: height,
+                      color: _AmorColors.textSecondary.withValues(alpha: 0.1),
+                    );
+                  },
+                  loadingBuilder: (context, child, loadingProgress) {
+                    if (loadingProgress == null) return child;
+                    // Subtle loading state
+                    return Container(
+                      width: screenWidth,
+                      height: height,
+                      color: _AmorColors.textSecondary.withValues(alpha: 0.05),
+                      child: child,
+                    );
+                  },
+                ),
               ),
               // Discover header with scroll-based animations
               Positioned(
@@ -443,11 +462,15 @@ class _PhotoBlock extends StatelessWidget {
     required this.photoUrl,
     required this.screenWidth,
     required this.height,
+    required this.allPhotos,
+    required this.photoIndex,
   });
 
   final String photoUrl;
   final double screenWidth;
   final double height;
+  final List<String> allPhotos;
+  final int photoIndex;
 
   @override
   Widget build(BuildContext context) {
@@ -458,29 +481,42 @@ class _PhotoBlock extends StatelessWidget {
         child: SizedBox(
           width: screenWidth - 32,
           height: height,
-          child: Image.network(
-            photoUrl,
-            width: screenWidth - 32,
-            height: height,
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) {
-              // Soft neutral placeholder on image load failure (production-safe)
-              return Container(
-                width: screenWidth - 32,
-                height: height,
-                color: _AmorColors.textSecondary.withValues(alpha: 0.1),
+          child: GestureDetector(
+            onTap: () {
+              Navigator.pushNamed(
+                context,
+                AppRoutes.photoViewer,
+                arguments: PhotoViewerArgs(
+                  photos: allPhotos,
+                  initialIndex: photoIndex,
+                  profileId: null, // Optional: can be added if needed
+                ),
               );
             },
-            loadingBuilder: (context, child, loadingProgress) {
-              if (loadingProgress == null) return child;
-              // Subtle loading state
-              return Container(
-                width: screenWidth - 32,
-                height: height,
-                color: _AmorColors.textSecondary.withValues(alpha: 0.05),
-                child: child,
-              );
-            },
+            child: Image.network(
+              photoUrl,
+              width: screenWidth - 32,
+              height: height,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) {
+                // Soft neutral placeholder on image load failure (production-safe)
+                return Container(
+                  width: screenWidth - 32,
+                  height: height,
+                  color: _AmorColors.textSecondary.withValues(alpha: 0.1),
+                );
+              },
+              loadingBuilder: (context, child, loadingProgress) {
+                if (loadingProgress == null) return child;
+                // Subtle loading state
+                return Container(
+                  width: screenWidth - 32,
+                  height: height,
+                  color: _AmorColors.textSecondary.withValues(alpha: 0.05),
+                  child: child,
+                );
+              },
+            ),
           ),
         ),
       ),

@@ -13,6 +13,7 @@ import '../../features/home/screens/main_tabs_screen.dart';
 import '../../features/chats/screens/chat_detail_screen.dart';
 import '../../features/profile/models/profile_model.dart';
 import '../../features/profile/screens/full_profile_screen.dart';
+import '../../features/profile/screens/photo_viewer_screen.dart';
 import '../../features/profile/screens/account_settings_screen.dart';
 import '../../features/profile/screens/my_profile_screen.dart';
 import '../../features/profile/screens/privacy_visibility_screen.dart';
@@ -41,6 +42,7 @@ class AppRoutes {
   static const String accountSettings = '/account-settings';
   static const String privacyVisibility = '/privacy-visibility';
   static const String profile = '/profile';
+  static const String photoViewer = '/photo-viewer';
   static const String chatDetail = '/chat-detail';
   static const String soulmateQuestions = '/soulmate-questions';
   static const String soulmateGuessGame = '/soulmate-guess-game';
@@ -209,6 +211,14 @@ class AppRoutes {
                   );
         return MaterialPageRoute(
           builder: (_) => FullProfileScreen(args: resolvedArgs),
+          settings: settings,
+        );
+      case photoViewer:
+        final PhotoViewerArgs photoViewerArgs = args is PhotoViewerArgs
+            ? args
+            : const PhotoViewerArgs(photos: [], initialIndex: 0);
+        return MaterialPageRoute(
+          builder: (_) => PhotoViewerScreen(args: photoViewerArgs),
           settings: settings,
         );
       case chatDetail:

@@ -27,6 +27,7 @@ dependencies:
   
   # Fonts
   google_fonts: ^6.2.1
+  photo_view: ^0.15.0
 
 dev_dependencies:
   flutter_test:

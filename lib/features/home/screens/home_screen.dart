@@ -492,9 +492,7 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
         ? Stack(
             children: [
               // Swipeable profile card - content-driven, scrollable
-              GestureDetector(
-                onDoubleTap: () => widget.onProfileTap(activeProfile),
-                child: Dismissible(
+              Dismissible(
                   key: ValueKey(activeProfile.id),
                   direction: DismissDirection.horizontal,
                   movementDuration: const Duration(milliseconds: 300),
@@ -541,7 +539,6 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
                     color: _AmorColors.backgroundBase,
                     child: PremiumProfileCard(
                       profile: activeProfile,
-                      onTap: () => widget.onProfileTap(activeProfile),
                       onScrollProgress: (progress) {
                         setState(() {
                           _scrollProgress = progress;
@@ -550,7 +547,6 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
                     ),
                   ),
                 ),
-              ),
 
               // Action buttons - fixed at viewport bottom, NOT part of scroll
               // Appear after scrolling through content

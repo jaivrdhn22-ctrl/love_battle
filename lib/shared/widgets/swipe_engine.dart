@@ -456,150 +456,176 @@ class _SwipeCard extends StatelessWidget {
     final theme = Theme.of(context);
     final heroTag = 'profile-photo-${profile.id}';
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(AppUI.r28),
-      onTap: onProfileTap,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppUI.r28),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 3),
-              blurRadius: 11,
-              offset: const Offset(0, 5),
-            ),
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 2.5),
-              blurRadius: 4,
-              offset: const Offset(0, 1),
-            ),
-          ],
-        ),
-        child: Card(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppUI.r28),
-            side: BorderSide(color: theme.colorScheme.outlineVariant),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppUI.r28),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 3),
+            blurRadius: 11,
+            offset: const Offset(0, 5),
           ),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: Hero(
-                  tag: heroTag,
-                  child: Image.network(
-                    profile.primaryPhotoUrl,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      color: theme.colorScheme.surfaceContainerHighest,
-                      alignment: Alignment.center,
-                      child: Icon(
-                        Icons.person_rounded,
-                        size: 48,
-                        color: theme.colorScheme.onSurfaceVariant,
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 2.5),
+            blurRadius: 4,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          // Main card content - wrapped in GestureDetector to absorb vertical drags
+          GestureDetector(
+            onVerticalDragUpdate: (_) {}, // Absorbs vertical drags to prevent conflicts
+            child: Card(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppUI.r28),
+                side: BorderSide(color: theme.colorScheme.outlineVariant),
+              ),
+              child: Stack(
+                children: [
+                  // IMAGE ONLY — NO TAP HERE
+                  Positioned.fill(
+                    child: Hero(
+                      tag: heroTag,
+                      child: Image.network(
+                        profile.primaryPhotoUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(
+                          color: theme.colorScheme.surfaceContainerHighest,
+                          alignment: Alignment.center,
+                          child: Icon(
+                            Icons.person_rounded,
+                            size: 48,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
-              // Online status indicator - top-right overlay
-              FutureBuilder<bool>(
-                future: SharedPreferences.getInstance().then((prefs) => prefs.getBool('showOnlineStatus') ?? true),
-                builder: (context, snapshot) {
-                  final showOnlineStatus = snapshot.data ?? true;
-                  return Positioned(
-                    top: AppThemeKit.spacingMD,
-                    right: AppThemeKit.spacingMD,
-                    child: PresenceIndicator(
-                      userId: profile.id,
-                      showOnlineStatus: showOnlineStatus,
+                  
+                  // Online status indicator - top-right overlay
+                  FutureBuilder<bool>(
+                    future: SharedPreferences.getInstance().then((prefs) => prefs.getBool('showOnlineStatus') ?? true),
+                    builder: (context, snapshot) {
+                      final showOnlineStatus = snapshot.data ?? true;
+                      return Positioned(
+                        top: AppThemeKit.spacingMD,
+                        right: AppThemeKit.spacingMD,
+                        child: PresenceIndicator(
+                          userId: profile.id,
+                          showOnlineStatus: showOnlineStatus,
+                        ),
+                      );
+                    },
+                  ),
+                  
+                  // Overlay bottom 20% of the PHOTO with gradient
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: (MediaQuery.sizeOf(context).height * 0.56 * 0.20).clamp(60, 120).toDouble(),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withOpacity(0.7),
+                          ],
+                        ),
+                      ),
                     ),
-                  );
-                },
-              ),
-              // Overlay bottom 20% of the PHOTO with gradient
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: (MediaQuery.sizeOf(context).height * 0.56 * 0.20).clamp(60, 120).toDouble(),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.transparent,
-                        Colors.black.withOpacity(0.7),
+                  ),
+                  
+                  // Text overlay on bottom 20% of photo
+                  Positioned(
+                    left: AppThemeKit.spacingMD,
+                    right: AppThemeKit.spacingMD,
+                    bottom: AppThemeKit.spacingMD,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Name (weight 600)
+                        Text(
+                          profile.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppThemeKit.headlineSmall.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        // Course + year (weight 300)
+                        Text(
+                          '${profile.branch} • ${profile.year}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppThemeKit.subtitle.copyWith(
+                            color: Colors.white.withOpacity(0.9),
+                            fontWeight: FontWeight.w300,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        // 2 interests chips grey default
+                        if (profile.interests.isNotEmpty)
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: profile.interests.take(2).map((interest) {
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.2),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: Colors.white.withOpacity(0.3),
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Text(
+                                  interest,
+                                  style: AppThemeKit.caption.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w300,
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
                       ],
                     ),
                   ),
-                ),
+                ],
               ),
-              // Text overlay on bottom 20% of photo
-              Positioned(
-                left: AppThemeKit.spacingMD,
-                right: AppThemeKit.spacingMD,
-                bottom: AppThemeKit.spacingMD,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Name (weight 600)
-                    Text(
-                      profile.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppThemeKit.headlineSmall.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    // Course + year (weight 300)
-                    Text(
-                      '${profile.branch} • ${profile.year}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppThemeKit.subtitle.copyWith(
-                        color: Colors.white.withOpacity(0.9),
-                        fontWeight: FontWeight.w300,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    // 2 interests chips grey default
-                    if (profile.interests.isNotEmpty)
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        children: profile.interests.take(2).map((interest) {
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: Colors.white.withOpacity(0.3),
-                                width: 1,
-                              ),
-                            ),
-                            child: Text(
-                              interest,
-                              style: AppThemeKit.caption.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w300,
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+          
+          // 👉 PROFILE OPEN BUTTON (small icon - ONLY tappable element)
+          // Positioned OVER the GestureDetector to receive taps
+          Positioned(
+            top: 12,
+            right: 12,
+            child: GestureDetector(
+              onTap: onProfileTap,
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.4),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.open_in_full, color: Colors.white, size: 20),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
