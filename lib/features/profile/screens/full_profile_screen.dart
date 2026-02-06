@@ -84,11 +84,12 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                // Image PageView
+                // Image PageView with smooth physics
                 PageView.builder(
                   itemCount: profile.photos.length,
                   onPageChanged: (i) =>
                       setState(() => _activePhotoIndex = i),
+                  physics: const BouncingScrollPhysics(),
                   itemBuilder: (context, index) {
                     final url = profile.photos[index];
                     // Unique hero tag for each photo to enable smooth animation
@@ -124,6 +125,15 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                     final image = Image.network(
                       url,
                       fit: BoxFit.cover,
+                      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                        if (wasSynchronouslyLoaded) return child;
+                        return AnimatedOpacity(
+                          opacity: frame == null ? 0 : 1,
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOutCubic,
+                          child: child,
+                        );
+                      },
                       errorBuilder: (_, __, ___) => Container(
                         color: AppColors.surfaceVariant,
                         alignment: Alignment.center,
@@ -152,12 +162,12 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                     );
                   },
                 ),
-                // Bottom gradient overlay
+                // Ultra-soft cinematic gradient overlay
                 Positioned(
                   bottom: 0,
                   left: 0,
                   right: 0,
-                  height: imageHeight * 0.4,
+                  height: imageHeight * 0.45,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
@@ -165,8 +175,11 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                         end: Alignment.bottomCenter,
                         colors: [
                           Colors.transparent,
-                          Colors.black.withOpacity(0.35),
+                          Colors.black.withOpacity(0.20),
+                          Colors.black.withOpacity(0.45),
+                          Colors.black.withOpacity(0.65),
                         ],
+                        stops: const [0.0, 0.4, 0.7, 1.0],
                       ),
                     ),
                   ),
@@ -180,17 +193,30 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                     ),
                     child: Align(
                       alignment: Alignment.topLeft,
-                      child: IconButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: Icon(
-                          Icons.arrow_back_rounded,
-                          color: Colors.white.withOpacity(0.9),
-                          size: 24,
-                        ),
-                        style: IconButton.styleFrom(
-                          backgroundColor: Colors.black.withOpacity(0.35),
+                      child: _PremiumTapButton(
+                        onTap: () => Navigator.of(context).pop(),
+                        child: Container(
                           padding: const EdgeInsets.all(11),
-                          shape: const CircleBorder(),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withOpacity(0.40),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withOpacity(0.15),
+                              width: 0.5,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.25),
+                                blurRadius: 12,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: Icon(
+                            Icons.arrow_back_rounded,
+                            color: Colors.white.withOpacity(0.95),
+                            size: 22,
+                          ),
                         ),
                       ),
                     ),
@@ -209,14 +235,18 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 12),
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(16),
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                             colors: [
-                              Colors.black.withOpacity(0.25),
-                              Colors.black.withOpacity(0.05),
+                              Colors.black.withOpacity(0.30),
+                              Colors.black.withOpacity(0.08),
                             ],
+                          ),
+                          border: Border.all(
+                            color: Colors.white.withOpacity(0.10),
+                            width: 0.5,
                           ),
                         ),
                         child: Column(
@@ -261,18 +291,18 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
               ],
             ),
           ),
-          // Bottom Info Section - slides up
+          // Bottom Info Section - premium slide-up animation
           Positioned(
             bottom: 0,
             left: 0,
             right: 0,
             child: TweenAnimationBuilder<double>(
               tween: Tween(begin: 0.0, end: 1.0),
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeOut,
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOutCubic,
               builder: (context, value, child) {
                 return Transform.translate(
-                  offset: Offset(0, 20 * (1 - value)),
+                  offset: Offset(0, 24 * (1 - value)),
                   child: Opacity(
                     opacity: value,
                     child: child,
@@ -297,15 +327,15 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Ultra-soft gradient transition from image to sheet
+                    // Ultra-soft premium gradient transition from image to sheet
                     Container(
-                      height: 24,
+                      height: 28,
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [
-                            Colors.black.withOpacity(0.08),
+                            Colors.black.withOpacity(0.06),
                             Colors.transparent,
                           ],
                         ),
@@ -313,7 +343,8 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                     ),
                     // Content with LEFT HEAVIER SPINE - INCLUDES HELPER TEXT & BUTTON
                     SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(28, 16, 20, 16),
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(28, 20, 20, 20),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -395,27 +426,29 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
 
                             const SizedBox(height: 12),
 
-                            // Remove button - centered but connected to content
+                            // Remove button - centered but connected to content with premium press animation
                             Center(
-                              child: SizedBox(
-                                width: 220,
-                                child: OutlinedButton(
-                                  onPressed:
-                                      _isRemovingMatch ? null : _handleRemoveMatch,
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor:
-                                        AppThemeKit.rosePink.withOpacity(0.85),
-                                    side: BorderSide(
-                                      color: AppThemeKit.rosePink
-                                          .withOpacity(0.45),
+                              child: _PremiumTapButton(
+                                onTap: _isRemovingMatch ? () {} : _handleRemoveMatch,
+                                child: SizedBox(
+                                  width: 220,
+                                  child: OutlinedButton(
+                                    onPressed:
+                                        _isRemovingMatch ? null : _handleRemoveMatch,
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor:
+                                          AppThemeKit.rosePink.withOpacity(0.85),
+                                      side: BorderSide(
+                                        color: AppThemeKit.rosePink
+                                            .withOpacity(0.45),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 13,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(22),
+                                      ),
                                     ),
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 12,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(22),
-                                    ),
-                                  ),
                                   child: _isRemovingMatch
                                       ? SizedBox(
                                           width: 14,
@@ -438,6 +471,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                                             letterSpacing: 0.2,
                                           ),
                                         ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -454,6 +488,73 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Premium tap button with soft press animation
+class _PremiumTapButton extends StatefulWidget {
+  const _PremiumTapButton({
+    required this.onTap,
+    required this.child,
+  });
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_PremiumTapButton> createState() => _PremiumTapButtonState();
+}
+
+class _PremiumTapButtonState extends State<_PremiumTapButton>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      duration: const Duration(milliseconds: 120),
+      vsync: this,
+    );
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.96).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: Curves.easeOutCubic,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _handleTapDown(TapDownDetails details) {
+    _controller.forward();
+  }
+
+  void _handleTapUp(TapUpDetails details) {
+    _controller.reverse();
+    widget.onTap();
+  }
+
+  void _handleTapCancel() {
+    _controller.reverse();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: _scaleAnimation,
+      child: GestureDetector(
+        onTapDown: _handleTapDown,
+        onTapUp: _handleTapUp,
+        onTapCancel: _handleTapCancel,
+        child: widget.child,
       ),
     );
   }
@@ -479,13 +580,23 @@ class _DotsIndicator extends StatelessWidget {
       children: List.generate(
         count,
         (i) => AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
           margin: const EdgeInsets.only(right: 6),
           width: i == activeIndex ? 20 : 8,
           height: 8,
           decoration: BoxDecoration(
             color: i == activeIndex ? activeColor : inactiveColor,
             borderRadius: BorderRadius.circular(999),
+            boxShadow: i == activeIndex
+                ? [
+                    BoxShadow(
+                      color: activeColor.withOpacity(0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
           ),
         ),
       ),

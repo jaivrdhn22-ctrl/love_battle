@@ -351,29 +351,42 @@ class _SwipeEngineState extends State<SwipeEngine> {
               widget.title,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w600,
+                letterSpacing: 0.3,
+                fontSize: 20,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Text(
               widget.subtitle,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: AppColors.textSecondary,
+                fontSize: 13,
+                letterSpacing: 0.1,
+                height: 1.4,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
             SizedBox(
               height: cardHeight,
               child: hasMore && activeProfile != null
                   ? Center(
                       child: AnimatedSwitcher(
-                        duration: AppUI.med,
-                        switchInCurve: AppUI.curve,
-                        switchOutCurve: AppUI.curve,
+                        duration: const Duration(milliseconds: 300),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
                         transitionBuilder: (child, anim) {
                           return FadeTransition(
-                            opacity: anim,
+                            opacity: CurvedAnimation(
+                              parent: anim,
+                              curve: Curves.easeOutCubic,
+                            ),
                             child: ScaleTransition(
-                              scale: Tween<double>(begin: 0.98, end: 1).animate(anim),
+                              scale: Tween<double>(begin: 0.97, end: 1.0).animate(
+                                CurvedAnimation(
+                                  parent: anim,
+                                  curve: Curves.easeOutCubic,
+                                ),
+                              ),
                               child: child,
                             ),
                           );
@@ -385,14 +398,14 @@ class _SwipeEngineState extends State<SwipeEngine> {
                             icon: Icons.favorite_rounded,
                             label: 'Like',
                             alignment: Alignment.centerLeft,
-                            color: theme.colorScheme.primary.withValues(alpha: 16),
+                            color: theme.colorScheme.primary.withValues(alpha: 10),
                             iconColor: theme.colorScheme.primary,
                           ),
                           secondaryBackground: _SwipeBackground(
                             icon: Icons.close_rounded,
                             label: 'Pass',
                             alignment: Alignment.centerRight,
-                            color: theme.colorScheme.error.withValues(alpha: 12),
+                            color: theme.colorScheme.error.withValues(alpha: 6),
                             iconColor: theme.colorScheme.error,
                           ),
                           onDismissed: (direction) {
@@ -456,22 +469,45 @@ class _SwipeCard extends StatelessWidget {
     final theme = Theme.of(context);
     final heroTag = 'profile-photo-${profile.id}';
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppUI.r28),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 3),
-            blurRadius: 11,
-            offset: const Offset(0, 5),
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) {
+        return Transform.translate(
+          offset: Offset(0, 8 * (1 - value)),
+          child: Opacity(
+            opacity: value,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppUI.r28),
+                boxShadow: [
+                  // Premium layered shadows - floating effect
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 3),
+                    blurRadius: 24,
+                    offset: const Offset(0, 8),
+                    spreadRadius: -2,
+                  ),
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 2),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                    spreadRadius: -1,
+                  ),
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 1.5),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                    spreadRadius: 0,
+                  ),
+                ],
+              ),
+              child: child,
+            ),
           ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 2.5),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
+        );
+      },
       child: Stack(
         children: [
           // Main card content - wrapped in GestureDetector to absorb vertical drags
@@ -480,7 +516,10 @@ class _SwipeCard extends StatelessWidget {
             child: Card(
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppUI.r28),
-                side: BorderSide(color: theme.colorScheme.outlineVariant),
+                side: BorderSide(
+                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+                  width: 0.5,
+                ),
               ),
               child: Stack(
                 children: [
@@ -520,12 +559,12 @@ class _SwipeCard extends StatelessWidget {
                     },
                   ),
                   
-                  // Overlay bottom 20% of the PHOTO with gradient
+                  // 🎬 CINEMATIC GRADIENT OVERLAY - Ultra-soft premium gradient
                   Positioned(
                     left: 0,
                     right: 0,
                     bottom: 0,
-                    height: (MediaQuery.sizeOf(context).height * 0.56 * 0.20).clamp(60, 120).toDouble(),
+                    height: (MediaQuery.sizeOf(context).height * 0.56 * 0.30).clamp(90, 160).toDouble(),
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
@@ -533,61 +572,112 @@ class _SwipeCard extends StatelessWidget {
                           end: Alignment.bottomCenter,
                           colors: [
                             Colors.transparent,
-                            Colors.black.withOpacity(0.7),
+                            Colors.black.withOpacity(0.25),
+                            Colors.black.withOpacity(0.50),
+                            Colors.black.withOpacity(0.70), // Premium deep black for readability
                           ],
+                          stops: const [0.0, 0.4, 0.7, 1.0],
                         ),
                       ),
                     ),
                   ),
                   
-                  // Text overlay on bottom 20% of photo
+                  // 🎨 LUXURY NAME SECTION - Premium magazine feel with glass depth
                   Positioned(
-                    left: AppThemeKit.spacingMD,
-                    right: AppThemeKit.spacingMD,
-                    bottom: AppThemeKit.spacingMD,
+                    left: AppThemeKit.spacingMD + 4,
+                    right: AppThemeKit.spacingMD + 4,
+                    bottom: AppThemeKit.spacingMD + 8,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        // Name (weight 600)
-                        Text(
-                          profile.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppThemeKit.headlineSmall.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
+                        // 💎 Glass depth effect - very subtle (5-8% white blur feel)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            // Very subtle glass effect using gradient only (performance-safe)
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.white.withOpacity(0.06),
+                                Colors.white.withOpacity(0.08),
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: Colors.white.withOpacity(0.12),
+                              width: 0.5,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // Name - elegant serif feel, stronger presence
+                              Text(
+                                profile.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppThemeKit.headlineSmall.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 26,
+                                  letterSpacing: 0.5,
+                                  shadows: [
+                                    // Subtle text shadow for premium readability
+                                    Shadow(
+                                      color: Colors.black.withOpacity(0.3),
+                                      offset: const Offset(0, 1),
+                                      blurRadius: 3,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              // Course + year - softer, lighter opacity
+                              Text(
+                                '${profile.branch} • ${profile.year}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppThemeKit.subtitle.copyWith(
+                                  color: Colors.white.withOpacity(0.85),
+                                  fontWeight: FontWeight.w300,
+                                  fontSize: 15,
+                                  letterSpacing: 0.2,
+                                  shadows: [
+                                    Shadow(
+                                      color: Colors.black.withOpacity(0.2),
+                                      offset: const Offset(0, 1),
+                                      blurRadius: 2,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        // Course + year (weight 300)
-                        Text(
-                          '${profile.branch} • ${profile.year}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppThemeKit.subtitle.copyWith(
-                            color: Colors.white.withOpacity(0.9),
-                            fontWeight: FontWeight.w300,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        // 2 interests chips grey default
+                        const SizedBox(height: 10),
+                        // 2 interests chips - premium styling
                         if (profile.interests.isNotEmpty)
                           Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
+                            spacing: 8,
+                            runSpacing: 6,
                             children: profile.interests.take(2).map((interest) {
                               return Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
+                                  horizontal: 12,
+                                  vertical: 6,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.2),
-                                  borderRadius: BorderRadius.circular(12),
+                                  color: Colors.white.withOpacity(0.18),
+                                  borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
-                                    color: Colors.white.withOpacity(0.3),
-                                    width: 1,
+                                    color: Colors.white.withOpacity(0.25),
+                                    width: 0.8,
                                   ),
                                 ),
                                 child: Text(
@@ -595,6 +685,8 @@ class _SwipeCard extends StatelessWidget {
                                   style: AppThemeKit.caption.copyWith(
                                     color: Colors.white,
                                     fontWeight: FontWeight.w300,
+                                    fontSize: 12,
+                                    letterSpacing: 0.2,
                                   ),
                                 ),
                               );
@@ -608,24 +700,105 @@ class _SwipeCard extends StatelessWidget {
             ),
           ),
           
-          // 👉 PROFILE OPEN BUTTON (small icon - ONLY tappable element)
-          // Positioned OVER the GestureDetector to receive taps
+          // 👉 PROFILE OPEN BUTTON - Premium floating feel with press animation
           Positioned(
-            top: 12,
-            right: 12,
-            child: GestureDetector(
+            top: 16,
+            right: 16,
+            child: _PremiumTapButton(
               onTap: onProfileTap,
               child: Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(11),
                 decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.4),
+                  color: Colors.black.withOpacity(0.40),
                   shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withOpacity(0.20),
+                    width: 0.6,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.25),
+                      blurRadius: 12,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
-                child: const Icon(Icons.open_in_full, color: Colors.white, size: 20),
+                child: const Icon(
+                  Icons.open_in_full_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Premium tap button with soft press animation
+class _PremiumTapButton extends StatefulWidget {
+  const _PremiumTapButton({
+    required this.onTap,
+    required this.child,
+  });
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_PremiumTapButton> createState() => _PremiumTapButtonState();
+}
+
+class _PremiumTapButtonState extends State<_PremiumTapButton>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      duration: const Duration(milliseconds: 120),
+      vsync: this,
+    );
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.96).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: Curves.easeOutCubic,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _handleTapDown(TapDownDetails details) {
+    _controller.forward();
+  }
+
+  void _handleTapUp(TapUpDetails details) {
+    _controller.reverse();
+    widget.onTap();
+  }
+
+  void _handleTapCancel() {
+    _controller.reverse();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: _scaleAnimation,
+      child: GestureDetector(
+        onTapDown: _handleTapDown,
+        onTapUp: _handleTapUp,
+        onTapCancel: _handleTapCancel,
+        child: widget.child,
       ),
     );
   }
@@ -652,23 +825,28 @@ class _SwipeBackground extends StatelessWidget {
     final isLeft = alignment == Alignment.centerLeft;
     return Container(
       alignment: alignment,
-      padding: const EdgeInsets.symmetric(horizontal: 22),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(AppUI.r28),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+          width: 0.5,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: isLeft
             ? [
-                Icon(icon, color: iconColor),
-                const SizedBox(width: 10),
+                Icon(icon, color: iconColor, size: 30),
+                const SizedBox(width: 14),
                 Text(
                   label,
                   style: theme.textTheme.titleMedium?.copyWith(
                     color: iconColor,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                    fontSize: 19,
                   ),
                 ),
               ]
@@ -677,11 +855,13 @@ class _SwipeBackground extends StatelessWidget {
                   label,
                   style: theme.textTheme.titleMedium?.copyWith(
                     color: iconColor,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                    fontSize: 19,
                   ),
                 ),
-                const SizedBox(width: 10),
-                Icon(icon, color: iconColor),
+                const SizedBox(width: 14),
+                Icon(icon, color: iconColor, size: 30),
               ],
       ),
     );

@@ -3,6 +3,7 @@ import '../../core/constants/app_routes.dart';
 import '../../core/theme/theme.dart';
 import '../../features/profile/models/profile_model.dart';
 import '../../features/profile/screens/photo_viewer_screen.dart';
+import '../services/user_service.dart';
 
 // AMOR Design System v1 Colors
 class _AmorColors {
@@ -80,7 +81,9 @@ class _PremiumProfileCardState extends State<PremiumProfileCard> {
           children: [
             CustomScrollView(
               controller: _scrollController,
-              physics: const BouncingScrollPhysics(),
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
               slivers: [
                 _StorytellingFeedSliver(
                   photos: validPhotos,
@@ -189,7 +192,8 @@ class _StorytellingFeedSliver extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 32),
+        // Premium rhythm between cards
+        const SizedBox(height: 20),
 
         // ✅ REMAINING PHOTOS (after About Me)
         for (int i = 0; i < remainingPhotos.length; i++) ...[
@@ -230,10 +234,11 @@ class _StorytellingFeedSliver extends StatelessWidget {
                           vertical: 8,
                         ),
                         decoration: BoxDecoration(
-                          color: _AmorColors.backgroundBase,
+                          // Premium chip: clean white with soft border (Hinge-like)
+                          color: Colors.white,
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(
-                            color: _AmorColors.textSecondary.withValues(alpha: 0.2),
+                            color: Colors.black.withValues(alpha: 0.08),
                             width: 1,
                           ),
                         ),
@@ -253,7 +258,7 @@ class _StorytellingFeedSliver extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 20),
         ],
 
         // ✅ BASIC INFO CARD
@@ -321,6 +326,7 @@ class _HeroPhotoBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = scrollProgress.clamp(0.0, 1.0);
     return ClipRRect(
       borderRadius: const BorderRadius.only(
         bottomLeft: Radius.circular(28),
@@ -348,29 +354,32 @@ class _HeroPhotoBlock extends StatelessWidget {
                     ),
                   );
                 },
-                child: Image.network(
-                  photoUrl,
-                  width: screenWidth,
-                  height: height,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    // Soft neutral placeholder on image load failure (production-safe)
-                    return Container(
-                      width: screenWidth,
-                      height: height,
-                      color: _AmorColors.textSecondary.withValues(alpha: 0.1),
-                    );
-                  },
-                  loadingBuilder: (context, child, loadingProgress) {
-                    if (loadingProgress == null) return child;
-                    // Subtle loading state
-                    return Container(
-                      width: screenWidth,
-                      height: height,
-                      color: _AmorColors.textSecondary.withValues(alpha: 0.05),
-                      child: child,
-                    );
-                  },
+                child: Opacity(
+                  // Ultra-subtle cinematic fade while scrolling (keeps everything feeling "alive")
+                  opacity: (1.0 - (p * 0.04)).clamp(0.96, 1.0),
+                  child: Image.network(
+                    photoUrl,
+                    width: screenWidth,
+                    height: height,
+                    fit: BoxFit.cover,
+                    frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                      if (wasSynchronouslyLoaded) return child;
+                      return AnimatedOpacity(
+                        opacity: frame == null ? 0 : 1,
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeOutCubic,
+                        child: child,
+                      );
+                    },
+                    errorBuilder: (context, error, stackTrace) {
+                      // Soft neutral placeholder on image load failure (production-safe)
+                      return Container(
+                        width: screenWidth,
+                        height: height,
+                        color: _AmorColors.textSecondary.withValues(alpha: 0.1),
+                      );
+                    },
+                  ),
                 ),
               ),
               // Discover header with scroll-based animations
@@ -385,21 +394,50 @@ class _HeroPhotoBlock extends StatelessWidget {
                   ),
                 ),
               ),
-              // Bottom gradient overlay (~40% height) for text readability
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: height * 0.4,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.transparent,
-                        Colors.black.withValues(alpha: 0.8),
-                      ],
+              // 🎬 Ultra-soft cinematic overlays (performance-safe: gradients only)
+              Positioned.fill(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: FractionallySizedBox(
+                    heightFactor: 0.50, // bottom 50% for better readability
+                    widthFactor: 1,
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Color.fromRGBO(0, 0, 0, 0.25),
+                            Color.fromRGBO(0, 0, 0, 0.50),
+                            Color.fromRGBO(0, 0, 0, 0.70),
+                          ],
+                          stops: [0.0, 0.4, 0.7, 1.0],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: FractionallySizedBox(
+                    heightFactor: 0.20,
+                    widthFactor: 1,
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color.fromRGBO(0, 0, 0, 0.20),
+                            Color.fromRGBO(0, 0, 0, 0.08),
+                            Colors.transparent,
+                          ],
+                          stops: [0.0, 0.5, 1.0],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -411,41 +449,54 @@ class _HeroPhotoBlock extends StatelessWidget {
                 bottom: height * (screenHeight < 700 ? 0.08 : screenHeight < 900 ? 0.09 : 0.10),
                 left: 22,
                 right: 22,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Name - visually dominant, elegant, premium (hero focus)
-                    Text(
-                      profile.name,
-                      style: AppThemeKit.headlineLarge.copyWith(
-                        color: Colors.white.withValues(alpha: 0.95),
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.5,
-                        fontSize: AppThemeKit.headlineLarge.fontSize! + 6, // +6px from headlineLarge
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    // Year • Course - secondary, softer contrast, readable
-                    if (profile.year.isNotEmpty || profile.branch.isNotEmpty) ...[
-                      SizedBox(height: screenHeight * 0.024), // Subtle luxury spacing (2.4% of screen height)
+                child: Transform.translate(
+                  // Hero text floats up subtly as you scroll (premium cinematic motion)
+                  offset: Offset(0, -10 * p),
+                  child: Opacity(
+                    opacity: (1.0 - (p * 0.15)).clamp(0.85, 1.0),
+                    child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Name — premium typography
                       Text(
-                        [
-                          if (profile.year.isNotEmpty) profile.year,
-                          if (profile.branch.isNotEmpty) profile.branch,
-                        ].join(' • '),
-                        style: AppThemeKit.bodyMedium.copyWith(
-                          color: Colors.white.withValues(alpha: 0.75), // Softer contrast
-                          fontSize: 20,
-                          fontWeight: FontWeight.w400,
-                          letterSpacing: 0.2,
+                        profile.name,
+                        style: AppThemeKit.headlineLarge.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.4,
+                          fontSize: AppThemeKit.headlineLarge.fontSize! + 6,
+                          shadows: const [
+                            Shadow(
+                              color: Color.fromRGBO(0, 0, 0, 0.25),
+                              offset: Offset(0, 2),
+                              blurRadius: 12,
+                            ),
+                          ],
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      const SizedBox(height: 6),
+                      // Year • Course — elegant secondary line
+                      if (profile.year.isNotEmpty || profile.branch.isNotEmpty)
+                        Text(
+                          [
+                            if (profile.year.isNotEmpty) profile.year,
+                            if (profile.branch.isNotEmpty) profile.branch,
+                          ].join(' • '),
+                          style: AppThemeKit.bodyMedium.copyWith(
+                            color: Colors.white.withValues(alpha: 0.70),
+                            fontSize: 16,
+                            fontWeight: FontWeight.w400,
+                            letterSpacing: 0.2,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                     ],
-                  ],
+                  ),
+                  ),
                 ),
               ),
             ],
@@ -477,7 +528,7 @@ class _PhotoBlock extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(26),
         child: SizedBox(
           width: screenWidth - 32,
           height: height,
@@ -498,6 +549,15 @@ class _PhotoBlock extends StatelessWidget {
               width: screenWidth - 32,
               height: height,
               fit: BoxFit.cover,
+              frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                if (wasSynchronouslyLoaded) return child;
+                return AnimatedOpacity(
+                  opacity: frame == null ? 0 : 1,
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOutCubic,
+                  child: child,
+                );
+              },
               errorBuilder: (context, error, stackTrace) {
                 // Soft neutral placeholder on image load failure (production-safe)
                 return Container(
@@ -536,17 +596,25 @@ class _InfoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 24,
-        vertical: 24,
-      ),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: _AmorColors.backgroundBase,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: _AmorColors.textSecondary.withValues(alpha: 0.1),
-          width: 1,
-        ),
+        color: Colors.white.withValues(alpha: 0.95),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.black.withValues(alpha: 0.05), width: 0.5),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 32,
+            offset: const Offset(0, 8),
+            spreadRadius: -2,
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+            spreadRadius: -1,
+          ),
+        ],
       ),
       child: child,
     );
@@ -648,43 +716,66 @@ class _FloatingAmor extends StatelessWidget {
 }
 
 /// Premium circular Profile icon button (TOP-RIGHT)
-class _PremiumProfileButton extends StatelessWidget {
+class _PremiumProfileButton extends StatefulWidget {
   const _PremiumProfileButton();
 
   @override
+  State<_PremiumProfileButton> createState() => _PremiumProfileButtonState();
+}
+
+class _PremiumProfileButtonState extends State<_PremiumProfileButton> {
+  bool _pressed = false;
+  final UserService _userService = UserService();
+
+  @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          Navigator.pushNamed(context, AppRoutes.myProfile);
-        },
-        borderRadius: BorderRadius.circular(22),
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.95),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: AppThemeKit.rosePink.withValues(alpha: 0.3),
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.08),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: _userService.getCurrentUserData(),
+      builder: (context, snapshot) {
+        final data = snapshot.data;
+        final photosDynamic = data?['photos'];
+        final photos = photosDynamic is List
+            ? photosDynamic.map((e) => e?.toString() ?? '').where((s) => s.trim().isNotEmpty).toList()
+            : const <String>[];
+        final photoUrl = photos.isNotEmpty ? photos.first.trim() : null;
+
+        return GestureDetector(
+          onTap: () => Navigator.pushNamed(context, AppRoutes.myProfile),
+          onTapDown: (_) => setState(() => _pressed = true),
+          onTapCancel: () => setState(() => _pressed = false),
+          onTapUp: (_) => setState(() => _pressed = false),
+          child: AnimatedScale(
+            scale: _pressed ? 0.92 : 1.0,
+            duration: const Duration(milliseconds: 120),
+            curve: Curves.easeOutCubic,
+            child: Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.18),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+                image: photoUrl != null
+                    ? DecorationImage(
+                        image: NetworkImage(photoUrl),
+                        fit: BoxFit.cover,
+                      )
+                    : null,
+                color: Colors.white,
               ),
-            ],
+              child: photoUrl == null
+                  ? const Icon(Icons.person, color: Colors.pink, size: 20)
+                  : null,
+            ),
           ),
-          child: Icon(
-            Icons.person_outline_rounded,
-            color: AppThemeKit.rosePink,
-            size: 22,
-          ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

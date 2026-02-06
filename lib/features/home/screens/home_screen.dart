@@ -41,6 +41,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final RecommendationService _recommendationService = RecommendationService();
   final SoulmateGuessService _guessService = SoulmateGuessService();
+  final UserService _userService = UserService();
   List<AmityProfile> _profiles = [];
   List<AmityProfile> _recommendedProfiles = [];
   bool _isLoading = true;
@@ -159,6 +160,49 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildPremiumMyProfileAvatar({required VoidCallback onTap}) {
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: _userService.getCurrentUserData(),
+      builder: (context, snapshot) {
+        final data = snapshot.data;
+        final photosDynamic = data?['photos'];
+        final photos = photosDynamic is List
+            ? photosDynamic.map((e) => e?.toString() ?? '').where((s) => s.trim().isNotEmpty).toList()
+            : const <String>[];
+        final photoUrl = photos.isNotEmpty ? photos.first.trim() : null;
+
+        return _PressScale(
+          onTap: onTap,
+          child: Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 2),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.18),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+              image: photoUrl != null
+                  ? DecorationImage(
+                      image: NetworkImage(photoUrl),
+                      fit: BoxFit.cover,
+                    )
+                  : null,
+              color: Colors.white,
+            ),
+            child: photoUrl == null
+                ? const Icon(Icons.person, color: Colors.pink, size: 20)
+                : null,
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -243,29 +287,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               // Empty space to balance layout
                               const SizedBox.shrink(),
                               // Profile menu icon (circle minimal)
-                              Container(
-                                width: 40,
-                                height: 40,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: _AmorColors.backgroundBase.withValues(alpha: 0.9),
-                                  border: Border.all(
-                                    color: _AmorColors.textSecondary.withValues(alpha: 0.2),
-                                    width: 1,
-                                  ),
-                                ),
-                                child: Material(
-                                  color: Colors.transparent,
-                                  child: InkWell(
-                                    onTap: () => _openMyProfile(context),
-                                    borderRadius: BorderRadius.circular(20),
-                                    child: Icon(
-                                      Icons.person_rounded,
-                                      color: _AmorColors.textPrimary,
-                                      size: 20,
-                                    ),
-                                  ),
-                                ),
+                              _buildPremiumMyProfileAvatar(
+                                onTap: () => _openMyProfile(context),
                               ),
                             ],
                           ),
@@ -277,6 +300,39 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PressScale extends StatefulWidget {
+  const _PressScale({
+    required this.child,
+    required this.onTap,
+  });
+
+  final Widget child;
+  final VoidCallback onTap;
+
+  @override
+  State<_PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<_PressScale> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: widget.onTap,
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapCancel: () => setState(() => _pressed = false),
+      onTapUp: (_) => setState(() => _pressed = false),
+      child: AnimatedScale(
+        scale: _pressed ? 0.92 : 1.0,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOutCubic,
+        child: widget.child,
       ),
     );
   }
@@ -492,7 +548,7 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
         ? Stack(
             children: [
               // Swipeable profile card - content-driven, scrollable
-              Dismissible(
+                  Dismissible(
                   key: ValueKey(activeProfile.id),
                   direction: DismissDirection.horizontal,
                   movementDuration: const Duration(milliseconds: 300),
@@ -683,16 +739,22 @@ class _ActionButtonState extends State<_ActionButton>
     return ScaleTransition(
       scale: _scaleAnimation,
       child: Container(
-        width: 56,
-        height: 56,
+        width: 58,
+        height: 58,
         decoration: BoxDecoration(
           color: _AmorColors.backgroundBase,
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
-              color: _AmorColors.primaryBrandPink.withValues(alpha: 0.15),
-              blurRadius: 12,
+              color: _AmorColors.primaryBrandPink.withValues(alpha: 0.12),
+              blurRadius: 16,
               offset: const Offset(0, 4),
+              spreadRadius: -1,
+            ),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.06),
+              blurRadius: 12,
+              offset: const Offset(0, 2),
             ),
           ],
         ),
@@ -705,7 +767,7 @@ class _ActionButtonState extends State<_ActionButton>
             child: Icon(
               widget.icon,
               color: widget.color,
-              size: 28,
+              size: 30,
             ),
           ),
         ),
@@ -737,13 +799,13 @@ class _AmorButtonState extends State<_AmorButton>
   void initState() {
     super.initState();
     _scaleController = AnimationController(
-      duration: const Duration(milliseconds: 100),
+      duration: const Duration(milliseconds: 120),
       vsync: this,
     );
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.975).animate(
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.96).animate(
       CurvedAnimation(
         parent: _scaleController,
-        curve: Curves.easeOut,
+        curve: Curves.easeOutCubic,
       ),
     );
   }
@@ -772,16 +834,22 @@ class _AmorButtonState extends State<_AmorButton>
     return ScaleTransition(
       scale: _scaleAnimation,
       child: Container(
-        height: 52,
-        padding: const EdgeInsets.symmetric(horizontal: 40),
+        height: 54,
+        padding: const EdgeInsets.symmetric(horizontal: 42),
         decoration: BoxDecoration(
           color: _AmorColors.primaryMutedPink,
           borderRadius: BorderRadius.circular(999),
           boxShadow: [
             BoxShadow(
-              color: _AmorColors.primaryBrandPink.withValues(alpha: 0.25),
-              blurRadius: 24,
+              color: _AmorColors.primaryBrandPink.withValues(alpha: 0.20),
+              blurRadius: 28,
               offset: const Offset(0, 8),
+              spreadRadius: -2,
+            ),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
