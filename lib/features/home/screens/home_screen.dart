@@ -48,6 +48,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _errorMessage;
   Timer? _gameCheckTimer;
   bool _gameAvailable = false;
+  bool? _canSwipe; // null = checking, true = can swipe, false = blocked
 
   bool get _isFemale => widget.gender.toLowerCase() == 'female';
 
@@ -55,7 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _guessService.startSession();
-    _loadProfiles();
+    _checkVisibilityAndLoad();
     _markHomeAsSeen();
     
     _gameCheckTimer = Timer.periodic(const Duration(seconds: 5), (_) {
@@ -114,6 +115,47 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  /// Check user visibility settings before loading profiles
+  Future<void> _checkVisibilityAndLoad() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+      _canSwipe = null;
+    });
+
+    try {
+      final userData = await _userService.getCurrentUserData();
+      final showInDiscover = userData?['showInDiscover'] ?? true;
+      final profilePaused = userData?['profilePaused'] ?? false;
+
+      // Check if user can swipe
+      final canSwipe = showInDiscover == true && profilePaused == false;
+
+      if (!canSwipe) {
+        // User is hidden or paused - block swiping
+        setState(() {
+          _canSwipe = false;
+          _isLoading = false;
+          _profiles = [];
+          _recommendedProfiles = [];
+        });
+        return;
+      }
+
+      // User can swipe - proceed with loading profiles
+      setState(() {
+        _canSwipe = true;
+      });
+      await _loadProfiles();
+    } catch (e) {
+      setState(() {
+        _errorMessage = e.toString();
+        _isLoading = false;
+        _canSwipe = null;
+      });
+    }
+  }
+
   Future<void> _loadProfiles() async {
     setState(() {
       _isLoading = true;
@@ -150,6 +192,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _openMyProfile(BuildContext context) {
     Navigator.pushNamed(context, AppRoutes.myProfile);
+  }
+
+  void _openPrivacyVisibility(BuildContext context) {
+    Navigator.pushNamed(context, AppRoutes.privacyVisibility).then((_) {
+      // Reload visibility check when returning from privacy settings
+      if (mounted) {
+        _checkVisibilityAndLoad();
+      }
+    });
   }
 
   void _openProfile(BuildContext context, AmityProfile profile) {
@@ -217,6 +268,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: _AmorColors.primaryMutedPink,
                 ),
               )
+            else if (_canSwipe == false)
+              // Profile is hidden or paused - show blocked message
+              _VisibilityBlockedView(
+                onEnableDiscover: () => _openPrivacyVisibility(context),
+              )
             else if (_errorMessage != null)
               Center(
                 child: Padding(
@@ -232,7 +288,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 24),
                       _AmorButton(
-                        onPressed: _loadProfiles,
+                        onPressed: _checkVisibilityAndLoad,
                         child: const Text('Retry'),
                       ),
                     ],
@@ -253,8 +309,8 @@ class _HomeScreenState extends State<HomeScreen> {
             
             // Refined top bar with verified strip and profile icon
             // Hide when PremiumProfileCard is visible (has animated _DiscoverHeader)
-            // Only show during loading/error states
-            if (_isLoading || _errorMessage != null)
+            // Show during loading/error/blocked states
+            if (_isLoading || _errorMessage != null || _canSwipe == false)
               Positioned(
                 top: 0,
                 left: 0,
@@ -765,6 +821,61 @@ class _ActionButtonState extends State<_ActionButton>
               size: 30,
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Visibility blocked view - shown when profile is hidden or paused
+class _VisibilityBlockedView extends StatelessWidget {
+  const _VisibilityBlockedView({
+    required this.onEnableDiscover,
+  });
+
+  final VoidCallback onEnableDiscover;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 40),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            // Soft icon
+            Container(
+              width: 96,
+              height: 96,
+              decoration: BoxDecoration(
+                color: _AmorColors.primaryMutedPink.withValues(alpha: 0.08),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.visibility_off_rounded,
+                size: 48,
+                color: _AmorColors.primaryMutedPink,
+              ),
+            ),
+            const SizedBox(height: 32),
+            // Message
+            Text(
+              'Your profile is hidden.\nTurn on visibility to start matching.',
+              textAlign: TextAlign.center,
+              style: AppThemeKit.bodyMedium.copyWith(
+                color: _AmorColors.textPrimary,
+                fontSize: 18,
+                fontWeight: FontWeight.w500,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 40),
+            // Enable Discover button
+            _AmorButton(
+              onPressed: onEnableDiscover,
+              child: const Text('Enable Discover'),
+            ),
+          ],
         ),
       ),
     );

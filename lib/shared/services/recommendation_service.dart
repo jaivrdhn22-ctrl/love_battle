@@ -95,11 +95,19 @@ class RecommendationService {
       for (var doc in documents) {
         if (doc.id == currentUid) continue;
 
-        final profile = _userService.documentToProfile(doc);
-        if (profile == null) continue;
-
         final data = doc.data();
         if (data == null) continue;
+        
+        // Filter out paused profiles or profiles not shown in discover
+        // Treat missing profilePaused as false (visible)
+        final profilePaused = data['profilePaused'] as bool? ?? false;
+        if (profilePaused == true) continue;
+        
+        final showInDiscover = data['showInDiscover'] as bool? ?? true;
+        if (showInDiscover != true) continue;
+
+        final profile = _userService.documentToProfile(doc);
+        if (profile == null) continue;
         
         final profileCampus = data['campus']?.toString() ?? '';
         
@@ -268,6 +276,8 @@ class RecommendationService {
           .collection('users')
           .where('gender', isEqualTo: 'male')
           .where('amityVerified', isEqualTo: true)
+          .where('profilePaused', isEqualTo: false)
+          .where('showInDiscover', isEqualTo: true)
           .limit(limit * 2)
           .get();
 
@@ -297,6 +307,8 @@ class RecommendationService {
             .collection('users')
             .where('gender', isEqualTo: 'male')
             .where('amityVerified', isEqualTo: true)
+            .where('profilePaused', isEqualTo: false)
+            .where('showInDiscover', isEqualTo: true)
             .limit(limit)
             .get();
 
@@ -331,6 +343,8 @@ class RecommendationService {
           .collection('users')
           .where('gender', isEqualTo: 'male')
           .where('amityVerified', isEqualTo: true)
+          .where('profilePaused', isEqualTo: false)
+          .where('showInDiscover', isEqualTo: true)
           .limit(200)
           .get();
 
@@ -357,6 +371,8 @@ class RecommendationService {
             .collection('users')
             .where('gender', isEqualTo: 'male')
             .where('amityVerified', isEqualTo: true)
+            .where('profilePaused', isEqualTo: false)
+            .where('showInDiscover', isEqualTo: true)
             .get();
 
         // Phase-2: Filter out soulmate in fallback too
@@ -388,6 +404,8 @@ class RecommendationService {
           .collection('users')
           .where('gender', isEqualTo: 'female')
           .where('amityVerified', isEqualTo: true)
+          .where('profilePaused', isEqualTo: false)
+          .where('showInDiscover', isEqualTo: true)
           .get();
 
       // Filter out self
@@ -413,6 +431,8 @@ class RecommendationService {
             .collection('users')
             .where('gender', isEqualTo: 'female')
             .where('amityVerified', isEqualTo: true)
+            .where('profilePaused', isEqualTo: false)
+            .where('showInDiscover', isEqualTo: true)
             .get();
 
         // Phase-2: Filter out soulmate in fallback too
@@ -445,6 +465,8 @@ class RecommendationService {
     return _db
         .collection('users')
         .where('amityVerified', isEqualTo: true)
+        .where('profilePaused', isEqualTo: false)
+        .where('showInDiscover', isEqualTo: true)
         .snapshots()
         .asyncMap((snapshot) async {
       // Get current user data to determine opposite gender and preferences
@@ -477,6 +499,15 @@ class RecommendationService {
         if (soulmateUid != null && doc.id == soulmateUid) continue;
 
         final data = doc.data();
+        
+        // Filter out paused profiles or profiles not shown in discover
+        // Treat missing profilePaused as false (visible)
+        final profilePaused = data['profilePaused'] as bool? ?? false;
+        if (profilePaused == true) continue;
+        
+        final showInDiscover = data['showInDiscover'] as bool? ?? true;
+        if (showInDiscover != true) continue;
+        
         final gender = data['gender']?.toString().toLowerCase() ?? '';
         
         // Filter by opposite gender and amityVerified

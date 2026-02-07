@@ -84,6 +84,8 @@ class UserService {
         userData['home_seen'] = false;
         userData['game_unlocked'] = false;
         userData['soulmateLinkedCount'] = 0;
+        userData['showInDiscover'] = true; // Default: show in discover
+        userData['profilePaused'] = false; // Default: profile not paused
         // If gender wasn't provided, set defaults for new users
         if (gender == null) {
           userData['amityVerified'] = true; // Always set to true for Phase-1 testing
@@ -106,6 +108,12 @@ class UserService {
           }
           if (!existingData.containsKey('soulmateLinkedCount')) {
             userData['soulmateLinkedCount'] = 0;
+          }
+          if (!existingData.containsKey('showInDiscover')) {
+            userData['showInDiscover'] = true;
+          }
+          if (!existingData.containsKey('profilePaused')) {
+            userData['profilePaused'] = false;
           }
         }
       }
@@ -158,6 +166,16 @@ class UserService {
         if (!data.containsKey('soulmateLinkedCount')) {
           updates['soulmateLinkedCount'] = 0;
           data['soulmateLinkedCount'] = 0;
+          needsUpdate = true;
+        }
+        if (!data.containsKey('showInDiscover')) {
+          updates['showInDiscover'] = true;
+          data['showInDiscover'] = true;
+          needsUpdate = true;
+        }
+        if (!data.containsKey('profilePaused')) {
+          updates['profilePaused'] = false;
+          data['profilePaused'] = false;
           needsUpdate = true;
         }
         
@@ -326,6 +344,8 @@ class UserService {
         userData['home_seen'] = false;
         userData['game_unlocked'] = false;
         userData['soulmateLinkedCount'] = 0;
+        userData['showInDiscover'] = true; // Default: show in discover
+        userData['profilePaused'] = false; // Default: profile not paused
       } else {
         // Ensure flags exist with defaults if missing
         final existingData = docSnapshot.data();
@@ -341,6 +361,12 @@ class UserService {
           }
           if (!existingData.containsKey('soulmateLinkedCount')) {
             userData['soulmateLinkedCount'] = 0;
+          }
+          if (!existingData.containsKey('showInDiscover')) {
+            userData['showInDiscover'] = true;
+          }
+          if (!existingData.containsKey('profilePaused')) {
+            userData['profilePaused'] = false;
           }
         }
       }
@@ -409,6 +435,8 @@ class UserService {
         userData['home_seen'] = false;
         userData['game_unlocked'] = false;
         userData['soulmateLinkedCount'] = 0;
+        userData['showInDiscover'] = true; // Default: show in discover
+        userData['profilePaused'] = false; // Default: profile not paused
       } else {
         userData['lastActiveAt'] = FieldValue.serverTimestamp();
         // Ensure flags exist with defaults if missing
@@ -425,6 +453,12 @@ class UserService {
           }
           if (!existingData.containsKey('soulmateLinkedCount')) {
             userData['soulmateLinkedCount'] = 0;
+          }
+          if (!existingData.containsKey('showInDiscover')) {
+            userData['showInDiscover'] = true;
+          }
+          if (!existingData.containsKey('profilePaused')) {
+            userData['profilePaused'] = false;
           }
         }
       }

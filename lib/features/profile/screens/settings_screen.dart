@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/state/user_state.dart';
@@ -16,17 +17,49 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends State<SettingsScreen>
+    with TickerProviderStateMixin {
   final AuthService _authService = AuthService();
   final UserService _userService = UserService();
   String? _email;
   String? _phone;
   bool _isLoading = true;
 
+  late AnimationController _fadeController;
+  late AnimationController _slideController;
+  late Animation<double> _fadeAnimation;
+  late Animation<Offset> _slideAnimation;
+
   @override
   void initState() {
     super.initState();
+    _fadeController = AnimationController(
+      duration: const Duration(milliseconds: 250),
+      vsync: this,
+    );
+    _slideController = AnimationController(
+      duration: const Duration(milliseconds: 250),
+      vsync: this,
+    );
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _fadeController, curve: Curves.easeOut),
+    );
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, 0.02),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(parent: _slideController, curve: Curves.easeOut),
+    );
+    _fadeController.forward();
+    _slideController.forward();
     _loadUserData();
+  }
+
+  @override
+  void dispose() {
+    _fadeController.dispose();
+    _slideController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadUserData() async {
@@ -133,62 +166,76 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         centerTitle: true,
-        title: Text(
-          'Settings',
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w600,
-            letterSpacing: -0.3,
+        title: Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Settings',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 22,
+                  letterSpacing: -0.2,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Private. Secure. Under your control.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 13,
+                  color: Colors.grey.shade500,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+            ],
           ),
         ),
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            AppUI.sm,
-            20,
-            bottomPadding + AppUI.xl + 8,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(height: 20),
-              // Premium subtitle
-              Text(
-                'Private. Secure. Under your control.',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontSize: 13.5,
-                  color: theme.colorScheme.onSurfaceVariant.withOpacity(0.7),
-                  fontWeight: FontWeight.w400,
-                  letterSpacing: 0.2,
-                ),
-              ),
-              SizedBox(height: 28),
-              // Account Section
-              _buildAccountSection(theme),
-              SizedBox(height: 18),
+        child: FadeTransition(
+          opacity: _fadeAnimation,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              0,
+              0,
+              0,
+              bottomPadding + AppUI.xl + 8,
+            ),
+            child: SlideTransition(
+              position: _slideAnimation,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 18),
+                  // Account Section
+                  _buildAccountSection(theme),
+                  const SizedBox(height: 22),
 
-              // Privacy & Visibility Section
-              _buildPrivacyVisibilitySection(theme),
-              SizedBox(height: 28),
+                  // Privacy & Visibility Section
+                  _buildPrivacyVisibilitySection(theme),
+                  const SizedBox(height: 32),
 
-              // Logout Button
-              _buildLogoutButton(theme),
-              SizedBox(height: 20),
-              
-              // Version footer
-              Text(
-                'AMOR v1.0 • Amity Edition',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontSize: 11,
-                  color: theme.colorScheme.onSurfaceVariant.withOpacity(0.6),
-                  fontWeight: FontWeight.w400,
-                  letterSpacing: 0.2,
-                ),
+                  // Logout Button
+                  _buildLogoutButton(theme),
+                  const SizedBox(height: 18),
+                  
+                  // Version footer
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 28),
+                    child: Text(
+                      'AMOR v1.0 • Amity Edition',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 12,
+                        color: Colors.grey.withOpacity(0.6),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -197,26 +244,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _buildAccountSection(ThemeData theme) {
     return Container(
+      margin: const EdgeInsets.fromLTRB(16, 28, 16, 0),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.1),
-          width: 1,
-        ),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(30),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.06),
+            blurRadius: 25,
+            offset: const Offset(0, 12),
+          ),
+        ],
       ),
-      padding: const EdgeInsets.all(28),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Account',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.2,
-            ),
-          ),
-          SizedBox(height: AppUI.lg + 4),
           if (_isLoading)
             const Center(
               child: Padding(
@@ -232,14 +275,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 return _buildProfileIdentityRow(theme, profile);
               },
             ),
-            SizedBox(height: AppUI.lg + 4),
+            const SizedBox(height: 18),
             _buildInfoRow(
               theme,
               icon: Icons.phone_rounded,
               label: 'Phone',
               value: _phone?.isNotEmpty == true ? _phone! : 'Not set',
             ),
-            SizedBox(height: 10),
+            const SizedBox(height: 14),
             _buildInfoRow(
               theme,
               icon: Icons.email_rounded,
@@ -258,30 +301,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Row(
       children: [
         Container(
-          width: 60,
-          height: 60,
+          width: 54,
+          height: 54,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(
-              color: theme.colorScheme.outlineVariant.withOpacity(0.2),
-              width: 1.5,
-            ),
             image: photoUrl.isNotEmpty
                 ? DecorationImage(
                     image: NetworkImage(photoUrl),
                     fit: BoxFit.cover,
                   )
                 : null,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.15),
+                blurRadius: 10,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
           child: photoUrl.isEmpty
               ? Icon(
                   Icons.person_rounded,
-                  size: 30,
-                  color: theme.colorScheme.onSurfaceVariant.withOpacity(0.6),
+                  size: 28,
+                  color: Colors.grey.shade400,
                 )
               : null,
         ),
-        SizedBox(width: AppUI.md),
+        const SizedBox(width: 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -290,15 +336,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 profile.name,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w600,
-                  letterSpacing: -0.2,
-                  color: theme.colorScheme.onSurface,
+                  fontSize: 16,
+                  color: Colors.black87,
                 ),
               ),
-              SizedBox(height: 2),
+              const SizedBox(height: 2),
               Text(
                 '${profile.branch} • ${profile.year}',
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant.withOpacity(0.6),
+                  color: Colors.grey.shade500,
                   fontSize: 13,
                   fontWeight: FontWeight.w400,
                 ),
@@ -321,21 +367,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.all(9),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.4),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(
-            icon,
-            size: 18,
-            color: isEmail && isNotSet
-                ? theme.colorScheme.onSurfaceVariant.withOpacity(0.4)
-                : theme.colorScheme.onSurfaceVariant.withOpacity(0.7),
-          ),
+        Icon(
+          icon,
+          size: 18,
+          color: Colors.grey.shade500,
         ),
-        SizedBox(width: AppUI.md),
+        const SizedBox(width: 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -343,21 +380,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Text(
                 label,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
+                  color: Colors.grey.shade500,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w400,
                 ),
               ),
-              SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
                 value,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: isEmail ? FontWeight.w400 : FontWeight.w500,
-                  fontSize: isEmail ? 14.5 : 16,
-                  letterSpacing: -0.1,
-                  color: isNotSet
-                      ? theme.colorScheme.onSurfaceVariant.withOpacity(0.6)
-                      : theme.colorScheme.onSurface,
+                  fontWeight: FontWeight.w500,
+                  fontSize: 14,
+                  color: isNotSet ? Colors.grey.shade400 : Colors.grey.shade800,
                 ),
               ),
             ],
@@ -368,42 +402,51 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildPrivacyVisibilitySection(ThemeData theme) {
-    return _InteractiveCard(
-      onTap: () {
-        Navigator.of(context).pushNamed(AppRoutes.privacyVisibility);
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.4),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.06),
+            blurRadius: 25,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: _InteractivePrivacyCard(
+        onTap: () {
+          Navigator.of(context).pushNamed(AppRoutes.privacyVisibility);
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+          constraints: const BoxConstraints(minHeight: 58),
+          child: Row(
+            children: [
+              Icon(
                 Icons.visibility_rounded,
                 size: 20,
-                color: theme.colorScheme.onSurface.withOpacity(0.8),
+                color: Colors.grey.shade600,
               ),
-            ),
-            SizedBox(width: AppUI.md),
-            Expanded(
-              child: Text(
-                'Privacy & Visibility',
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.1,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  'Privacy & Visibility',
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                    color: Colors.black87,
+                  ),
                 ),
               ),
-            ),
-            Icon(
-              Icons.arrow_forward_ios_rounded,
-              size: 16,
-              color: theme.colorScheme.onSurfaceVariant.withOpacity(0.4),
-            ),
-          ],
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: Colors.grey.shade400,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -411,19 +454,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _buildLogoutButton(ThemeData theme) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      margin: const EdgeInsets.symmetric(horizontal: 20),
       child: _AnimatedLogoutButton(
         onPressed: _handleLogout,
         child: Container(
-          height: 48,
+          height: 58,
           decoration: BoxDecoration(
-            color: theme.colorScheme.primary.withOpacity(0.9),
-            borderRadius: BorderRadius.circular(999),
+            gradient: LinearGradient(
+              colors: [
+                AppColors.primary,
+                AppColors.primaryDark,
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(32),
             boxShadow: [
               BoxShadow(
-                color: theme.colorScheme.primary.withOpacity(0.2),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
+                color: AppColors.primary.withOpacity(0.25),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
               ),
             ],
           ),
@@ -433,7 +483,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               Icon(
                 Icons.logout_outlined,
-                size: 18,
+                size: 20,
                 color: Colors.white,
               ),
               const SizedBox(width: 10),
@@ -545,7 +595,7 @@ class _AnimatedLogoutButtonState extends State<_AnimatedLogoutButton>
       duration: const Duration(milliseconds: 120),
       vsync: this,
     );
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.97).animate(
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.96).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
     );
   }
@@ -563,6 +613,60 @@ class _AnimatedLogoutButtonState extends State<_AnimatedLogoutButton>
       onTapUp: (_) {
         _controller.reverse();
         widget.onPressed();
+      },
+      onTapCancel: () => _controller.reverse(),
+      child: ScaleTransition(
+        scale: _scaleAnimation,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Interactive privacy card with press animation
+class _InteractivePrivacyCard extends StatefulWidget {
+  const _InteractivePrivacyCard({
+    required this.onTap,
+    required this.child,
+  });
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_InteractivePrivacyCard> createState() => _InteractivePrivacyCardState();
+}
+
+class _InteractivePrivacyCardState extends State<_InteractivePrivacyCard>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      duration: const Duration(milliseconds: 150),
+      vsync: this,
+    );
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.97).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => _controller.forward(),
+      onTapUp: (_) {
+        _controller.reverse();
+        widget.onTap();
       },
       onTapCancel: () => _controller.reverse(),
       child: ScaleTransition(

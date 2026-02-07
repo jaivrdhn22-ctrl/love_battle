@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../shared/services/presence_service.dart';
+import '../../../shared/services/user_service.dart';
 
 class PrivacyVisibilityScreen extends StatefulWidget {
   const PrivacyVisibilityScreen({super.key});
@@ -10,19 +13,81 @@ class PrivacyVisibilityScreen extends StatefulWidget {
   State<PrivacyVisibilityScreen> createState() => _PrivacyVisibilityScreenState();
 }
 
-class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen> {
+class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen>
+    with SingleTickerProviderStateMixin {
   // Default all toggles to ON
   bool _showProfileInDiscover = true;
   bool _pauseProfile = false;
   bool _showOnlineStatus = true;
-  bool _allowMessagesFromMatchesOnly = true;
+  bool _isLoading = true;
   
   final PresenceService _presenceService = PresenceService();
+  final UserService _userService = UserService();
+
+  late AnimationController _animationController;
+  late Animation<double> _fadeAnimation;
+  late Animation<Offset> _slideAnimation;
 
   @override
   void initState() {
     super.initState();
+    _animationController = AnimationController(
+      duration: const Duration(milliseconds: 280),
+      vsync: this,
+    );
+    _fadeAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(
+      parent: _animationController,
+      curve: Curves.easeOut,
+    ));
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, 0.06),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(
+      parent: _animationController,
+      curve: Curves.easeOut,
+    ));
+    _animationController.forward();
+    _loadUserSettings();
     _loadShowOnlineStatus();
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    super.dispose();
+  }
+
+  /// Load user settings from Firestore
+  Future<void> _loadUserSettings() async {
+    try {
+      final userData = await _userService.getCurrentUserData();
+      if (userData != null) {
+        setState(() {
+          // Load showInDiscover (default: true)
+          _showProfileInDiscover = userData['showInDiscover'] as bool? ?? true;
+          // Load profilePaused (default: false)
+          _pauseProfile = userData['profilePaused'] as bool? ?? false;
+          _isLoading = false;
+        });
+      } else {
+        // No user data - use defaults
+        setState(() {
+          _showProfileInDiscover = true;
+          _pauseProfile = false;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      // On error, use defaults
+      setState(() {
+        _showProfileInDiscover = true;
+        _pauseProfile = false;
+        _isLoading = false;
+      });
+    }
   }
 
   Future<void> _loadShowOnlineStatus() async {
@@ -39,45 +104,78 @@ class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen> {
     _presenceService.updateShowOnlineStatus(value);
   }
 
-  void _showTurnOffOnlineStatusConfirmation(BuildContext context, ThemeData theme) {
-    showDialog(
+  /// Save showInDiscover to Firestore
+  Future<void> _saveShowInDiscover(bool value) async {
+    try {
+      final userDoc = _userService.currentUserDoc;
+      if (userDoc != null) {
+        await userDoc.update({
+          'showInDiscover': value,
+        });
+      }
+    } catch (e) {
+      // Silently handle errors - premium feel, no error messages
+    }
+  }
+
+  /// Save profilePaused to Firestore
+  Future<void> _saveProfilePaused(bool value) async {
+    try {
+      final userDoc = _userService.currentUserDoc;
+      if (userDoc != null) {
+        await userDoc.update({
+          'profilePaused': value,
+        });
+      }
+    } catch (e) {
+      // Silently handle errors - premium feel, no error messages
+    }
+  }
+
+
+  /// Generic confirmation dialog matching the online status popup style
+  Future<bool> _showConfirmationDialog({
+    required String title,
+    required String message,
+    required String confirmButtonText,
+  }) async {
+    final theme = Theme.of(context);
+    final result = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppUI.r20),
         ),
         title: Text(
-          'Turn off online status?',
+          title,
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w700,
           ),
         ),
         content: Text(
-          'If you turn this off, you won\'t be able to see when others are online or recently active.',
+          message,
           style: theme.textTheme.bodyMedium,
         ),
         actions: [
           TextButton(
             onPressed: () {
-              // Cancel - revert toggle to ON
-              setState(() {
-                _showOnlineStatus = true;
-              });
-              Navigator.of(context).pop();
+              Navigator.of(context).pop(false);
             },
             child: Text('Cancel'),
           ),
           OutlinedButton(
             onPressed: () {
-              // Turn Off - save false
-              _saveShowOnlineStatus(false);
-              Navigator.of(context).pop();
+              Navigator.of(context).pop(true);
             },
-            child: Text('Turn Off'),
+            style: OutlinedButton.styleFrom(
+              side: BorderSide(color: AppColors.primary),
+            ),
+            child: Text(confirmButtonText),
           ),
         ],
       ),
     );
+    return result ?? false;
   }
 
   @override
@@ -98,19 +196,29 @@ class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen> {
         ),
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(AppUI.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Profile Visibility Section
-              _buildProfileVisibilitySection(theme),
-              SizedBox(height: AppUI.md),
-
-              // Privacy & Messaging Section
-              _buildPrivacyMessagingSection(theme),
-              SizedBox(height: AppUI.xl),
-            ],
+        child: FadeTransition(
+          opacity: _fadeAnimation,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 18),
+                // Profile Visibility Section
+                SlideTransition(
+                  position: _slideAnimation,
+                  child: _buildProfileVisibilitySection(theme),
+                ),
+                const SizedBox(height: 18),
+                // Privacy & Messaging Section
+                SlideTransition(
+                  position: _slideAnimation,
+                  child: _buildPrivacyMessagingSection(theme),
+                ),
+                const SizedBox(height: 30),
+                const SizedBox(height: 40),
+              ],
+            ),
           ),
         ),
       ),
@@ -118,17 +226,20 @@ class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen> {
   }
 
   Widget _buildProfileVisibilitySection(ThemeData theme) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppUI.r20),
-        side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.3),
-          width: 1,
-        ),
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Padding(
-        padding: EdgeInsets.all(AppUI.md),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -137,83 +248,118 @@ class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen> {
                 Icon(
                   Icons.visibility_rounded,
                   size: 20,
-                  color: theme.colorScheme.primary,
+                  color: AppColors.primary,
                 ),
-                SizedBox(width: AppUI.sm),
+                const SizedBox(width: 10),
                 Text(
                   'Profile Visibility',
                   style: theme.textTheme.titleMedium?.copyWith(
+                    fontSize: 18,
                     fontWeight: FontWeight.w700,
+                    color: const Color(0xFF1A1A1A),
                   ),
                 ),
               ],
             ),
-            SizedBox(height: AppUI.sm),
+            const SizedBox(height: 6),
             Text(
-              'Control who can discover and see your profile',
+              'Manage how your profile appears to others',
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                fontSize: 13,
+                color: Colors.grey.shade600,
               ),
             ),
-            SizedBox(height: AppUI.md),
+            const SizedBox(height: 16),
             Divider(color: theme.colorScheme.outlineVariant),
-            SizedBox(height: AppUI.sm),
+            const SizedBox(height: 16),
             // Show profile in Discover toggle
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              secondary: Icon(
-                Icons.explore_rounded,
-                size: 22,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              title: Text(
-                'Show profile in Discover',
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              subtitle: Text(
-                'Let others find and view your profile',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
+            _buildToggleRow(
+              theme: theme,
+              icon: Icons.explore_rounded,
+              title: 'Show in Discover',
+              subtitle: 'Allow others to see your profile while swiping',
               value: _showProfileInDiscover,
-              onChanged: (value) {
-                setState(() {
-                  _showProfileInDiscover = value;
-                });
+              onChanged: _isLoading ? null : (value) async {
+                HapticFeedback.selectionClick();
+                
+                // Show confirmation BEFORE changing state
+                if (!value) {
+                  // CASE 3: Turning OFF Show in Discover
+                  final confirmed = await _showConfirmationDialog(
+                    title: 'Hide from Discover?',
+                    message: 'Your profile won\'t appear while others swipe.\nYou can still chat with existing matches.',
+                    confirmButtonText: 'Hide',
+                  );
+                  
+                  if (confirmed) {
+                    setState(() {
+                      _showProfileInDiscover = false;
+                    });
+                    _saveShowInDiscover(false);
+                  }
+                  // If cancelled, toggle stays as-is (no state change)
+                } else {
+                  // CASE 4: Turning ON Show in Discover
+                  final confirmed = await _showConfirmationDialog(
+                    title: 'Show profile in Discover?',
+                    message: 'Your profile will be visible and you can start receiving matches.',
+                    confirmButtonText: 'Enable',
+                  );
+                  
+                  if (confirmed) {
+                    setState(() {
+                      _showProfileInDiscover = true;
+                    });
+                    _saveShowInDiscover(true);
+                  }
+                  // If cancelled, toggle stays as-is (no state change)
+                }
               },
-              activeColor: theme.colorScheme.primary,
             ),
-            SizedBox(height: AppUI.xs),
+            const SizedBox(height: 14),
             // Pause profile toggle
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              secondary: Icon(
-                Icons.pause_circle_outline_rounded,
-                size: 22,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              title: Text(
-                'Pause profile',
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              subtitle: Text(
-                'Temporarily hide your profile from everyone',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
+            _buildToggleRow(
+              theme: theme,
+              icon: Icons.pause_circle_outline_rounded,
+              title: 'Pause Profile',
+              subtitle: 'Hide your profile and stop new matches',
               value: _pauseProfile,
-              onChanged: (value) {
-                setState(() {
-                  _pauseProfile = value;
-                });
+              onChanged: _isLoading ? null : (value) async {
+                HapticFeedback.selectionClick();
+                
+                // Show confirmation BEFORE changing state
+                if (value) {
+                  // CASE 1: Turning ON Pause Profile
+                  final confirmed = await _showConfirmationDialog(
+                    title: 'Pause your profile?',
+                    message: 'Your profile will be hidden from Discover and you won\'t get new matches.\nExisting matches can still chat with you.',
+                    confirmButtonText: 'Pause',
+                  );
+                  
+                  if (confirmed) {
+                    setState(() {
+                      _pauseProfile = true;
+                    });
+                    _saveProfilePaused(true);
+                  }
+                  // If cancelled, toggle stays as-is (no state change)
+                } else {
+                  // CASE 2: Turning OFF Pause Profile
+                  final confirmed = await _showConfirmationDialog(
+                    title: 'Resume profile?',
+                    message: 'Your profile will become visible in Discover again and you can start matching.',
+                    confirmButtonText: 'Resume',
+                  );
+                  
+                  if (confirmed) {
+                    setState(() {
+                      _pauseProfile = false;
+                    });
+                    _saveProfilePaused(false);
+                  }
+                  // If cancelled, keep paused (no state change)
+                }
               },
-              activeColor: theme.colorScheme.primary,
             ),
           ],
         ),
@@ -222,17 +368,20 @@ class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen> {
   }
 
   Widget _buildPrivacyMessagingSection(ThemeData theme) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppUI.r20),
-        side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.3),
-          width: 1,
-        ),
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Padding(
-        padding: EdgeInsets.all(AppUI.md),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -241,96 +390,157 @@ class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen> {
                 Icon(
                   Icons.lock_outline_rounded,
                   size: 20,
-                  color: theme.colorScheme.primary,
+                  color: AppColors.primary,
                 ),
-                SizedBox(width: AppUI.sm),
+                const SizedBox(width: 10),
                 Text(
                   'Privacy & Messaging',
                   style: theme.textTheme.titleMedium?.copyWith(
+                    fontSize: 18,
                     fontWeight: FontWeight.w700,
+                    color: const Color(0xFF1A1A1A),
                   ),
                 ),
               ],
             ),
-            SizedBox(height: AppUI.sm),
+            const SizedBox(height: 6),
             Text(
-              'Manage your privacy and who can contact you',
+              'Control your activity visibility',
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                fontSize: 13,
+                color: Colors.grey.shade600,
               ),
             ),
-            SizedBox(height: AppUI.md),
+            const SizedBox(height: 16),
             Divider(color: theme.colorScheme.outlineVariant),
-            SizedBox(height: AppUI.sm),
+            const SizedBox(height: 16),
             // Show online status toggle
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              secondary: Icon(
-                Icons.circle_outlined,
-                size: 22,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              title: Text(
-                'Show online status',
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              subtitle: Text(
-                'Let others see when you\'re active',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
+            _buildToggleRow(
+              theme: theme,
+              icon: Icons.circle_outlined,
+              title: 'Show Online Status',
+              subtitle: 'Let matches see when you\'re active',
               value: _showOnlineStatus,
-              onChanged: (value) {
+              onChanged: (value) async {
                 if (value) {
-                  // Turning ON - save immediately
+                  // Turning ON - no confirmation needed
                   setState(() {
                     _showOnlineStatus = value;
                   });
                   _saveShowOnlineStatus(value);
                 } else {
-                  // Turning OFF - show confirmation dialog
-                  setState(() {
-                    _showOnlineStatus = value;
-                  });
-                  _showTurnOffOnlineStatusConfirmation(context, theme);
+                  // Turning OFF - show confirmation BEFORE changing state
+                  final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppUI.r20),
+                        ),
+                        title: Text(
+                          'Turn off online status?',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        content: Text(
+                          'If you turn this off, you won\'t be able to see when others are online or recently active.',
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () {
+                              Navigator.of(context).pop(false);
+                            },
+                            child: Text('Cancel'),
+                          ),
+                          OutlinedButton(
+                            onPressed: () {
+                              Navigator.of(context).pop(true);
+                            },
+                            style: OutlinedButton.styleFrom(
+                              side: BorderSide(color: AppColors.primary),
+                            ),
+                            child: Text('Turn Off'),
+                          ),
+                        ],
+                      ),
+                    ) ?? false;
+                  
+                  if (confirmed) {
+                    setState(() {
+                      _showOnlineStatus = false;
+                    });
+                    _saveShowOnlineStatus(false);
+                  }
+                  // If cancelled, toggle stays as-is (no state change)
                 }
               },
-              activeColor: theme.colorScheme.primary,
-            ),
-            SizedBox(height: AppUI.xs),
-            // Allow messages from matches only toggle
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              secondary: Icon(
-                Icons.chat_bubble_outline_rounded,
-                size: 22,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              title: Text(
-                'Allow messages from matches only',
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              subtitle: Text(
-                'Only people you\'ve matched with can message you',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              value: _allowMessagesFromMatchesOnly,
-              onChanged: (value) {
-                setState(() {
-                  _allowMessagesFromMatchesOnly = value;
-                });
-              },
-              activeColor: theme.colorScheme.primary,
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildToggleRow({
+    required ThemeData theme,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool>? onChanged,
+  }) {
+    return SizedBox(
+      height: 64,
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: AppColors.primaryLight,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              icon,
+              size: 20,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 12,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Transform.scale(
+            scale: 1.05,
+            child: Switch(
+              value: value,
+              onChanged: onChanged,
+              activeColor: AppColors.primary,
+              inactiveTrackColor: Colors.grey.shade300,
+            ),
+          ),
+        ],
       ),
     );
   }
