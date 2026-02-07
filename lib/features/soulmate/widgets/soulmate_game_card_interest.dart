@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../../core/constants/app_ui.dart';
 import '../../../core/theme/theme.dart';
 
 /// Soulmate game card for Interest tab
@@ -18,80 +17,120 @@ class SoulmateGameCardInterest extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     if (isGameAvailable) {
-      // STATE 1: Purple/Lavender card - Game available
+      // STATE 1: Premium glassmorphism card - Game available
       return Container(
         margin: const EdgeInsets.only(bottom: 16),
         decoration: BoxDecoration(
-          color: AppThemeKit.lavenderLight,
-          borderRadius: BorderRadius.circular(AppUI.r24),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              AppThemeKit.rosePink.withOpacity(0.25),
+              AppThemeKit.lavender.withOpacity(0.20),
+              AppThemeKit.rosePink.withOpacity(0.15),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(24),
           border: Border.all(
-            color: AppThemeKit.lavender.withOpacity(0.3),
+            color: Colors.white.withOpacity(0.3),
             width: 1.5,
           ),
           boxShadow: [
             BoxShadow(
-              color: AppThemeKit.lavender.withOpacity(0.18),
-              blurRadius: 18,
+              color: AppThemeKit.rosePink.withOpacity(0.25),
+              blurRadius: 24,
+              spreadRadius: 0,
+              offset: const Offset(0, 8),
+            ),
+            BoxShadow(
+              color: AppThemeKit.lavender.withOpacity(0.15),
+              blurRadius: 16,
+              spreadRadius: -4,
               offset: const Offset(0, 4),
+            ),
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 12,
+              offset: const Offset(0, 2),
             ),
           ],
         ),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(AppUI.r24),
+            borderRadius: BorderRadius.circular(24),
             onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
               child: Row(
                 children: [
-                  // Premium icon container (lavender)
+                  // Premium gradient icon container
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppThemeKit.lavender,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          AppThemeKit.rosePink,
+                          AppThemeKit.lavender,
+                        ],
+                      ),
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: AppThemeKit.lavender.withOpacity(0.3),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
+                          color: AppThemeKit.rosePink.withOpacity(0.4),
+                          blurRadius: 12,
+                          spreadRadius: 2,
+                          offset: const Offset(0, 4),
                         ),
                         BoxShadow(
-                          color: Colors.white.withOpacity(0.1),
+                          color: Colors.white.withOpacity(0.3),
                           blurRadius: 8,
                           spreadRadius: -2,
-                          offset: const Offset(0, -1),
+                          offset: const Offset(0, -2),
                         ),
                       ],
                     ),
                     child: const Icon(
                       Icons.auto_awesome_rounded,
-                      size: 24,
+                      size: 26,
                       color: Colors.white,
                     ),
                   ),
-                  const SizedBox(width: 16),
-                  // Message and CTA
-                  Flexible(
+                  const SizedBox(width: 18),
+                  // Message and premium arrow
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
                           'Start Soulmate Game',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: theme.colorScheme.onSurface,
-                            fontWeight: FontWeight.w600,
-                            height: 1.3,
+                          style: AppThemeKit.headlineSmall.copyWith(
+                            color: AppThemeKit.textPrimary,
+                            fontWeight: FontWeight.w700,
+                            height: 1.2,
                           ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  // Premium arrow icon
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.3),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.arrow_forward_rounded,
+                      color: AppThemeKit.rosePink,
+                      size: 20,
                     ),
                   ),
                 ],
@@ -101,21 +140,34 @@ class SoulmateGameCardInterest extends StatelessWidget {
         ),
       );
     } else {
-      // STATE 2: Soft Pink card - Game not available (teaser)
+      // STATE 2: Premium glassmorphism card - Game not available (teaser)
       return Container(
         margin: const EdgeInsets.only(bottom: 16),
         decoration: BoxDecoration(
-          color: AppThemeKit.rosePinkLight.withOpacity(0.95),
-          borderRadius: BorderRadius.circular(AppUI.r24),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              AppThemeKit.rosePinkLight.withOpacity(0.4),
+              AppThemeKit.rosePink.withOpacity(0.15),
+              AppThemeKit.rosePinkLight.withOpacity(0.3),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(24),
           border: Border.all(
-            color: AppThemeKit.rosePink.withOpacity(0.19),
+            color: Colors.white.withOpacity(0.25),
             width: 1.5,
           ),
           boxShadow: [
             BoxShadow(
-              color: AppThemeKit.rosePink.withOpacity(0.08),
-              blurRadius: 12,
+              color: AppThemeKit.rosePink.withOpacity(0.15),
+              blurRadius: 20,
               spreadRadius: 0,
+              offset: const Offset(0, 6),
+            ),
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 10,
               offset: const Offset(0, 2),
             ),
           ],
@@ -123,24 +175,33 @@ class SoulmateGameCardInterest extends StatelessWidget {
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(AppUI.r24),
+            borderRadius: BorderRadius.circular(24),
             onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
               child: Row(
                 children: [
-                  // Icon container (soft pink)
+                  // Premium icon container (soft pink)
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppThemeKit.rosePink.withOpacity(0.2),
+                      gradient: LinearGradient(
+                        colors: [
+                          AppThemeKit.rosePink.withOpacity(0.3),
+                          AppThemeKit.rosePink.withOpacity(0.2),
+                        ],
+                      ),
                       shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withOpacity(0.3),
+                        width: 1,
+                      ),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.white.withOpacity(0.1),
+                          color: AppThemeKit.rosePink.withOpacity(0.2),
                           blurRadius: 8,
-                          spreadRadius: -2,
-                          offset: const Offset(0, -1),
+                          spreadRadius: 1,
+                          offset: const Offset(0, 2),
                         ),
                       ],
                     ),
@@ -150,19 +211,19 @@ class SoulmateGameCardInterest extends StatelessWidget {
                       color: AppThemeKit.rosePink,
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 18),
                   // Message
-                  Flexible(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
                           'Soulmate Feature 💗',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: theme.colorScheme.onSurface,
+                          style: AppThemeKit.headlineSmall.copyWith(
+                            color: AppThemeKit.textPrimary,
                             fontWeight: FontWeight.w600,
-                            height: 1.3,
+                            height: 1.2,
                           ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,

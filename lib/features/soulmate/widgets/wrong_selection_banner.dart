@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/constants/app_ui.dart';
 
 /// Wrong Selection Banner
 /// Shows for 2 seconds when user picks a NON-soulmate profile
@@ -59,11 +60,25 @@ class _WrongSelectionBannerState extends State<WrongSelectionBanner>
         padding: const EdgeInsets.all(AppThemeKit.spacingMD),
         decoration: BoxDecoration(
           color: AppThemeKit.surface,
-          borderRadius: BorderRadius.circular(AppThemeKit.radius20),
+          borderRadius: BorderRadius.circular(AppUI.r28),
           border: Border.all(
             color: AppThemeKit.border,
             width: AppThemeKit.borderWidth,
           ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.10),
+              blurRadius: 32,
+              offset: const Offset(0, 6),
+              spreadRadius: 0,
+            ),
+            BoxShadow(
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 16,
+              offset: const Offset(0, 2),
+              spreadRadius: 0,
+            ),
+          ],
         ),
         child: Row(
           children: [

@@ -218,28 +218,67 @@ class _MatchesScreenState extends State<MatchesScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Soulmate'),
-        backgroundColor: AppThemeKit.background,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
       ),
+      extendBodyBehindAppBar: true,
       body: SafeArea(
         child: Stack(
           children: [
-            // Subtle top-only gradient background
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: 170,
+            // Global romantic cinematic gradient background
+            Positioned.fill(
               child: Container(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                     colors: [
-                      const Color(0xFFFFF5F8),
+                      const Color(0xFFFFF0F5), // Soft pink
+                      const Color(0xFFF3E5F5), // Soft lavender
+                      const Color(0xFFFFF5F8), // Soft pink-white
                       AppThemeKit.background,
                     ],
-                    stops: const [0.0, 1.0],
+                    stops: const [0.0, 0.3, 0.6, 1.0],
                   ),
+                ),
+                child: Stack(
+                  children: [
+                    // Floating light blobs for depth
+                    Positioned(
+                      top: -50,
+                      right: -50,
+                      width: 200,
+                      height: 200,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              AppThemeKit.rosePink.withOpacity(0.15),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      bottom: -80,
+                      left: -80,
+                      width: 250,
+                      height: 250,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              AppThemeKit.lavender.withOpacity(0.12),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -248,6 +287,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const SizedBox(height: 8),
                   // Verified Amity strip at top of this tab
                   Opacity(
                     opacity: 0.8,
@@ -514,13 +554,33 @@ class _MatchesScreenState extends State<MatchesScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Premium header
+          Row(
+            children: [
+              Icon(
+                Icons.auto_awesome_rounded,
+                color: AppThemeKit.rosePink,
+                size: 28,
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Soulmate',
+                style: AppThemeKit.headlineMedium.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppThemeKit.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Text(
-            'Track',
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
+            'Your universe is aligning someone special',
+            style: AppThemeKit.bodyMedium.copyWith(
+              color: AppThemeKit.textSecondary,
+              fontWeight: FontWeight.w400,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 24),
           const Center(child: CircularProgressIndicator()),
         ],
       );
@@ -540,10 +600,42 @@ class _MatchesScreenState extends State<MatchesScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Premium header with sparkle icon
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    AppThemeKit.rosePink.withOpacity(0.2),
+                    AppThemeKit.lavender.withOpacity(0.2),
+                  ],
+                ),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.auto_awesome_rounded,
+                color: AppThemeKit.rosePink,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              'Soulmate',
+              style: AppThemeKit.headlineMedium.copyWith(
+                fontWeight: FontWeight.w700,
+                color: AppThemeKit.textPrimary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
         Text(
-          'Track',
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
+          'Your universe is aligning someone special',
+          style: AppThemeKit.bodyMedium.copyWith(
+            color: AppThemeKit.textSecondary,
+            fontWeight: FontWeight.w400,
           ),
         ),
         const SizedBox(height: 24),

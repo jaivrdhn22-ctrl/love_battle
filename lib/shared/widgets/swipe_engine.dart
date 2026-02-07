@@ -586,7 +586,7 @@ class _SwipeCard extends StatelessWidget {
                   Positioned(
                     left: AppThemeKit.spacingMD + 4,
                     right: AppThemeKit.spacingMD + 4,
-                    bottom: AppThemeKit.spacingMD + 8,
+                    bottom: MediaQuery.of(context).padding.bottom + 110,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
