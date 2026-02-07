@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -16,7 +17,7 @@ class MyProfileScreen extends StatefulWidget {
   State<MyProfileScreen> createState() => _MyProfileScreenState();
 }
 
-class _MyProfileScreenState extends State<MyProfileScreen> {
+class _MyProfileScreenState extends State<MyProfileScreen> with TickerProviderStateMixin {
   late AmityProfile _profile;
   late final TextEditingController _nameController;
   late final TextEditingController _branchController;
@@ -31,6 +32,10 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
   final AuthService _authService = AuthService();
   bool _isSaving = false;
 
+  late AnimationController _entranceController;
+  late Animation<double> _fadeAnimation;
+  late Animation<Offset> _slideAnimation;
+
   @override
   void initState() {
     super.initState();
@@ -42,6 +47,25 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     _selectedInterests = {..._profile.interests};
     _photos = [..._profile.photos.where((p) => p.trim().isNotEmpty)];
     if (_photos.isEmpty) _photos.add('');
+    
+    // Subtle entrance animations
+    _entranceController = AnimationController(
+      duration: const Duration(milliseconds: 300),
+      vsync: this,
+    );
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: Curves.easeOut,
+      ),
+    );
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, 0.02),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(parent: _entranceController, curve: Curves.easeOut),
+    );
+    _entranceController.forward();
     
     // Listen to profile changes from Firestore stream
     // This ensures UI updates when profile changes (e.g., from another device)
@@ -98,6 +122,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
 
   @override
   void dispose() {
+    _entranceController.dispose();
     userProfileNotifier.removeListener(_onProfileChanged);
     _nameController.dispose();
     _branchController.dispose();
@@ -106,55 +131,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     super.dispose();
   }
 
-  Future<void> _addPhoto() async {
-    final controller = TextEditingController();
-    final url = await showDialog<String>(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('Add photo URL'),
-          content: TextField(
-            controller: controller,
-            keyboardType: TextInputType.url,
-            decoration: const InputDecoration(
-              labelText: 'Photo URL',
-              hintText: 'Paste an image link',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(controller.text.trim()),
-              child: const Text('Add'),
-            ),
-          ],
-        );
-      },
-    );
-
-    final trimmed = (url ?? '').trim();
-    if (trimmed.isEmpty) return;
-    setState(() {
-      if (_photos.length == 1 && _photos.first.trim().isEmpty) {
-        _photos[0] = trimmed;
-      } else {
-        _photos.add(trimmed);
-      }
-      _activePhotoIndex = (_photos.length - 1).clamp(0, _photos.length - 1);
-    });
-  }
-
-  void _removeActivePhoto() {
-    if (_photos.isEmpty) return;
-    setState(() {
-      _photos.removeAt(_activePhotoIndex.clamp(0, _photos.length - 1));
-      if (_photos.isEmpty) _photos.add('');
-      _activePhotoIndex = _activePhotoIndex.clamp(0, _photos.length - 1);
-    });
-  }
 
   void _toggleInterest(String interest) {
     setState(() {
@@ -302,129 +278,136 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     final keyboardHeight = mediaQuery.viewInsets.bottom;
 
     return Scaffold(
-      backgroundColor: theme.colorScheme.background,
+      backgroundColor: const Color(0xFFFFF9F9),
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: theme.colorScheme.background,
-        centerTitle: false,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'My Profile',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.3,
+        backgroundColor: const Color(0xFFFFF9F9),
+        centerTitle: true,
+        toolbarHeight: 76,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
+          color: theme.colorScheme.onSurface,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'My Profile',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 21,
+                  letterSpacing: -0.3,
+                ),
               ),
-            ),
-            Text(
-              'Your identity in AMOR',
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 11,
-                color: theme.colorScheme.onSurfaceVariant.withOpacity(0.6),
-                fontWeight: FontWeight.w400,
+              const SizedBox(height: 2),
+              Text(
+                'Your identity in AMOR',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 13,
+                  color: Colors.grey.shade600,
+                  fontWeight: FontWeight.w400,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         actions: [
-          IconButton(
-            icon: Icon(
-              Icons.settings_rounded,
-              color: theme.colorScheme.onSurface,
+          Padding(
+            padding: const EdgeInsets.only(right: 20),
+            child: IconButton(
+              icon: Icon(
+                Icons.settings_rounded,
+                color: theme.colorScheme.onSurface,
+              ),
+              onPressed: () {
+                Navigator.of(context).pushNamed(AppRoutes.settings);
+              },
             ),
-            onPressed: () {
-              Navigator.of(context).pushNamed(AppRoutes.settings);
-            },
           ),
         ],
       ),
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.only(
-                  left: AppUI.md,
-                  right: AppUI.md,
-                  top: AppUI.sm,
-                  bottom: keyboardHeight > 0 ? AppUI.md : AppUI.xl + 80,
+        child: FadeTransition(
+          opacity: _fadeAnimation,
+          child: SlideTransition(
+            position: _slideAnimation,
+            child: Column(
+              children: [
+                Expanded(
+                    child: SingleChildScrollView(
+                    padding: EdgeInsets.only(
+                      left: 20,
+                      right: 20,
+                      top: 0,
+                      bottom: keyboardHeight > 0 ? 16 : 140,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildProfileHeader(context, theme),
+                        _buildBasicInfoCard(context, theme),
+                        _buildBioCard(context, theme),
+                        _buildInterestsSection(context, theme),
+                      ],
+                    ),
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildProfileHeader(context, theme),
-                    SizedBox(height: AppUI.lg),
-                    _buildBasicInfoCard(context, theme),
-                    SizedBox(height: AppUI.md),
-                    _buildBioCard(context, theme),
-                    SizedBox(height: AppUI.lg),
-                    _buildInterestsSection(context, theme),
-                    SizedBox(height: AppUI.xl),
-                  ],
-                ),
-              ),
+                _buildStickySaveButton(context, theme, bottomPadding),
+              ],
             ),
-            _buildStickySaveButton(context, theme, bottomPadding),
-          ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildProfileHeader(BuildContext context, ThemeData theme) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppUI.r24),
-        boxShadow: AppUI.softShadow(Colors.black),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppUI.r24),
-        child: Stack(
-          children: [
-            InkWell(
-              onTap: () {
-                Navigator.of(context).pushNamed(AppRoutes.profilePreview);
-              },
-              borderRadius: BorderRadius.circular(AppUI.r24),
-              child: AspectRatio(
-                aspectRatio: 3 / 4,
-                child: Stack(
-                  children: [
-                    PageView.builder(
-                    itemCount: _photos.length,
-                    onPageChanged: (i) => setState(() => _activePhotoIndex = i),
-                    itemBuilder: (context, index) {
-                      final url = _photos[index];
-                      if (url.trim().isEmpty) {
-                        return Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                theme.colorScheme.surfaceContainerHighest,
-                                theme.colorScheme.surfaceContainerHighest.withOpacity(0.7),
-                              ],
-                            ),
-                          ),
-                          alignment: Alignment.center,
-                          child: Icon(
-                            Icons.person_rounded,
-                            size: 64,
-                            color: theme.colorScheme.onSurfaceVariant.withOpacity(0.5),
-                          ),
-                        );
-                      }
-                      return Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Image.network(
-                            url,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Container(
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+      builder: (context, value, child) {
+        return Transform.translate(
+          offset: Offset(0, 15 * (1 - value)),
+          child: Opacity(opacity: value, child: child),
+        );
+      },
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(26),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.12),
+              blurRadius: 25,
+              offset: const Offset(0, 12),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(26),
+          child: Stack(
+            children: [
+              InkWell(
+                onTap: () {
+                  Navigator.of(context).pushNamed(AppRoutes.profilePreview);
+                },
+                borderRadius: BorderRadius.circular(26),
+                child: AspectRatio(
+                  aspectRatio: 3 / 4,
+                  child: Stack(
+                    children: [
+                      PageView.builder(
+                        itemCount: _photos.length,
+                        onPageChanged: (i) => setState(() => _activePhotoIndex = i),
+                        itemBuilder: (context, index) {
+                          final url = _photos[index];
+                          if (url.trim().isEmpty) {
+                            return Container(
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
                                   begin: Alignment.topCenter,
@@ -437,357 +420,471 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                               ),
                               alignment: Alignment.center,
                               child: Icon(
-                                Icons.broken_image_rounded,
-                                size: 48,
+                                Icons.person_rounded,
+                                size: 64,
                                 color: theme.colorScheme.onSurfaceVariant.withOpacity(0.5),
                               ),
-                            ),
-                          ),
-                          Container(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  Colors.black.withOpacity(0.0),
-                                  Colors.black.withOpacity(0.15),
-                                ],
-                                stops: const [0.6, 1.0],
+                            );
+                          }
+                          return Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Image.network(
+                                url,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Container(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        theme.colorScheme.surfaceContainerHighest,
+                                        theme.colorScheme.surfaceContainerHighest.withOpacity(0.7),
+                                      ],
+                                    ),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Icon(
+                                    Icons.broken_image_rounded,
+                                    size: 48,
+                                    color: theme.colorScheme.onSurfaceVariant.withOpacity(0.5),
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
+                              Container(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.bottomCenter,
+                                    end: Alignment.center,
+                                    colors: [
+                                      Colors.black.withOpacity(0.18),
+                                      Colors.transparent,
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                      Positioned(
+                        bottom: AppUI.md,
+                        left: 0,
+                        right: 0,
+                        child: _DotsIndicator(
+                          count: _photos.length,
+                          activeIndex: _activePhotoIndex,
+                        ),
+                      ),
+                    ],
                   ),
-                  Positioned(
-                    bottom: AppUI.md,
-                    left: 0,
-                    right: 0,
-                    child: _DotsIndicator(
-                      count: _photos.length,
-                      activeIndex: _activePhotoIndex,
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-            ),
-            Positioned(
-              top: AppUI.md,
-              right: AppUI.md,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _buildFloatingButton(
-                    context: context,
-                    theme: theme,
-                    icon: Icons.add_photo_alternate_rounded,
-                    onTap: _addPhoto,
-                    backgroundColor: theme.colorScheme.surface.withOpacity(0.95),
-                    iconColor: theme.colorScheme.onSurface,
-                  ),
-                  SizedBox(width: AppUI.sm),
-                  if (_photos.isNotEmpty &&
-                      _photos[_activePhotoIndex.clamp(0, _photos.length - 1)].trim().isNotEmpty)
-                    _buildFloatingButton(
-                      context: context,
-                      theme: theme,
-                      icon: Icons.delete_outline_rounded,
-                      onTap: _removeActivePhoto,
-                      backgroundColor: theme.colorScheme.errorContainer.withOpacity(0.95),
-                      iconColor: theme.colorScheme.onErrorContainer,
-                    ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildFloatingButton({
-    required BuildContext context,
-    required ThemeData theme,
-    required IconData icon,
-    required VoidCallback onTap,
-    required Color backgroundColor,
-    required Color iconColor,
-  }) {
-    return Material(
-      color: backgroundColor,
-      borderRadius: BorderRadius.circular(AppUI.r20),
-      elevation: 2,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppUI.r20),
-        child: Container(
-          width: 48,
-          height: 48,
-          alignment: Alignment.center,
-          child: Icon(icon, size: 24, color: iconColor),
-        ),
-      ),
-    );
-  }
 
   Widget _buildBasicInfoCard(BuildContext context, ThemeData theme) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppUI.r20),
-        side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.3),
-          width: 1,
-        ),
-      ),
-      child: Padding(
-        padding: EdgeInsets.all(AppUI.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Basic Info',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.2,
-              ),
-            ),
-            SizedBox(height: AppUI.md),
-            TextField(
-              controller: _nameController,
-              textCapitalization: TextCapitalization.words,
-              style: theme.textTheme.bodyLarge,
-              decoration: InputDecoration(
-                labelText: 'Name',
-                labelStyle: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                filled: true,
-                fillColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.4),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppUI.r12),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: AppUI.md,
-                  vertical: AppUI.md,
-                ),
-              ),
-            ),
-            SizedBox(height: AppUI.sm),
-            TextField(
-              controller: _branchController,
-              textCapitalization: TextCapitalization.words,
-              style: theme.textTheme.bodyLarge,
-              decoration: InputDecoration(
-                labelText: 'Branch',
-                labelStyle: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                filled: true,
-                fillColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.4),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppUI.r12),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: AppUI.md,
-                  vertical: AppUI.md,
-                ),
-              ),
-            ),
-            SizedBox(height: AppUI.sm),
-            TextField(
-              controller: _yearController,
-              style: theme.textTheme.bodyLarge,
-              decoration: InputDecoration(
-                labelText: 'Year',
-                labelStyle: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                filled: true,
-                fillColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.4),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppUI.r12),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: AppUI.md,
-                  vertical: AppUI.md,
-                ),
-              ),
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+      builder: (context, value, child) {
+        return Transform.translate(
+          offset: Offset(0, 15 * (1 - value)),
+          child: Opacity(opacity: value, child: child),
+        );
+      },
+      child: Container(
+        margin: const EdgeInsets.only(top: 18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.06),
+              blurRadius: 22,
+              offset: const Offset(0, 10),
             ),
           ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Basic Info',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 18,
+                  letterSpacing: -0.2,
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _nameController,
+                textCapitalization: TextCapitalization.words,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontSize: 15,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'Name',
+                  labelStyle: theme.textTheme.bodySmall?.copyWith(
+                    color: const Color(0xFF8E8E93),
+                    fontSize: 13,
+                  ),
+                  filled: true,
+                  fillColor: const Color(0xFFFFF7F8),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: const BorderSide(
+                      color: Color(0xFFE88FA3),
+                      width: 1.2,
+                    ),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 18,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _branchController,
+                textCapitalization: TextCapitalization.words,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontSize: 15,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'Branch',
+                  labelStyle: theme.textTheme.bodySmall?.copyWith(
+                    color: const Color(0xFF8E8E93),
+                    fontSize: 13,
+                  ),
+                  filled: true,
+                  fillColor: const Color(0xFFFFF7F8),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: const BorderSide(
+                      color: Color(0xFFE88FA3),
+                      width: 1.2,
+                    ),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 18,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _yearController,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontSize: 15,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'Year',
+                  labelStyle: theme.textTheme.bodySmall?.copyWith(
+                    color: const Color(0xFF8E8E93),
+                    fontSize: 13,
+                  ),
+                  filled: true,
+                  fillColor: const Color(0xFFFFF7F8),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: const BorderSide(
+                      color: Color(0xFFE88FA3),
+                      width: 1.2,
+                    ),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 18,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildBioCard(BuildContext context, ThemeData theme) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppUI.r20),
-        side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.3),
-          width: 1,
-        ),
-      ),
-      child: Padding(
-        padding: EdgeInsets.all(AppUI.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'About Me',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.2,
-              ),
-            ),
-            SizedBox(height: AppUI.md),
-            TextField(
-              controller: _bioController,
-              minLines: 4,
-              maxLines: 6,
-              style: theme.textTheme.bodyLarge,
-              decoration: InputDecoration(
-                labelText: 'Bio',
-                hintText: 'Share a bit about yourself...',
-                hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant.withOpacity(0.6),
-                ),
-                labelStyle: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                filled: true,
-                fillColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.4),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppUI.r12),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding: EdgeInsets.all(AppUI.md),
-              ),
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+      builder: (context, value, child) {
+        return Transform.translate(
+          offset: Offset(0, 15 * (1 - value)),
+          child: Opacity(opacity: value, child: child),
+        );
+      },
+      child: Container(
+        margin: const EdgeInsets.only(top: 22),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.06),
+              blurRadius: 22,
+              offset: const Offset(0, 10),
             ),
           ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'About Me',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 18,
+                  letterSpacing: -0.2,
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _bioController,
+                minLines: 4,
+                maxLines: 6,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontSize: 15,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'Bio',
+                  hintText: 'Share a bit about yourself...',
+                  hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant.withOpacity(0.6),
+                  ),
+                  labelStyle: theme.textTheme.bodySmall?.copyWith(
+                    color: const Color(0xFF8E8E93),
+                    fontSize: 13,
+                  ),
+                  filled: true,
+                  fillColor: const Color(0xFFFFF7F8),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: const BorderSide(
+                      color: Color(0xFFE88FA3),
+                      width: 1.2,
+                    ),
+                  ),
+                  contentPadding: const EdgeInsets.all(18),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildInterestsSection(BuildContext context, ThemeData theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Interests',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.2,
-                ),
-              ),
-            ),
-            TextButton.icon(
-              onPressed: _addCustomInterest,
-              icon: Icon(
-                Icons.add_rounded,
-                size: 20,
-                color: theme.colorScheme.primary,
-              ),
-              label: Text(
-                'Add',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              style: TextButton.styleFrom(
-                minimumSize: const Size(44, 44),
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppUI.sm,
-                  vertical: AppUI.xs,
-                ),
-              ),
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+      builder: (context, value, child) {
+        return Transform.translate(
+          offset: Offset(0, 15 * (1 - value)),
+          child: Opacity(opacity: value, child: child),
+        );
+      },
+      child: Container(
+        margin: const EdgeInsets.only(top: 22),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.06),
+              blurRadius: 22,
+              offset: const Offset(0, 10),
             ),
           ],
         ),
-        SizedBox(height: AppUI.md),
-        Wrap(
-          spacing: AppUI.sm,
-          runSpacing: AppUI.sm,
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ...kInterestOptions.map(
-              (interest) => FilterChip(
-                selected: _selectedInterests.contains(interest),
-                label: Text(
-                  interest,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: _selectedInterests.contains(interest)
-                        ? FontWeight.w600
-                        : FontWeight.w400,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Interests',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 18,
+                      letterSpacing: -0.2,
+                    ),
                   ),
                 ),
-                onSelected: (_) => _toggleInterest(interest),
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppUI.sm,
-                  vertical: AppUI.xs,
+                TextButton(
+                  onPressed: _addCustomInterest,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(44, 44),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                  ),
+                  child: Text(
+                    '+ Add',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: const Color(0xFFE88FA3),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
                 ),
-                selectedColor: theme.colorScheme.primaryContainer,
-                checkmarkColor: theme.colorScheme.onPrimaryContainer,
-                side: BorderSide(
-                  color: _selectedInterests.contains(interest)
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.outlineVariant.withOpacity(0.5),
-                  width: 1,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppUI.r20),
-                ),
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
+              ],
             ),
-            ..._selectedInterests
-                .where((i) => !kInterestOptions.contains(i))
-                .map(
-                  (interest) => InputChip(
-                    label: Text(
-                      interest,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
+            Wrap(
+              spacing: 10,
+              runSpacing: 14,
+              children: [
+                ...kInterestOptions.map(
+                  (interest) {
+                    final isSelected = _selectedInterests.contains(interest);
+                    return Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () => _toggleInterest(interest),
+                        borderRadius: BorderRadius.circular(30),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: isSelected
+                                ? const LinearGradient(
+                                    colors: [Color(0xFFF6C1CC), Color(0xFFE88FA3)],
+                                  )
+                                : null,
+                            color: isSelected ? null : Colors.white,
+                            borderRadius: BorderRadius.circular(30),
+                            border: Border.all(
+                              color: isSelected
+                                  ? Colors.transparent
+                                  : Colors.grey.withOpacity(0.3),
+                              width: 1,
+                            ),
+                            boxShadow: isSelected
+                                ? [
+                                    BoxShadow(
+                                      color: const Color(0xFFE88FA3).withOpacity(0.25),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (isSelected)
+                                const Icon(
+                                  Icons.check_rounded,
+                                  size: 18,
+                                  color: Colors.white,
+                                ),
+                              if (isSelected) const SizedBox(width: 6),
+                              Text(
+                                interest,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : const Color(0xFF444444),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                ..._selectedInterests
+                    .where((i) => !kInterestOptions.contains(i))
+                    .map(
+                      (interest) => Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () => _toggleInterest(interest),
+                          borderRadius: BorderRadius.circular(30),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFFF6C1CC), Color(0xFFE88FA3)],
+                              ),
+                              borderRadius: BorderRadius.circular(30),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFFE88FA3).withOpacity(0.25),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.check_rounded,
+                                  size: 18,
+                                  color: Colors.white,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  interest,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                    selected: true,
-                    onPressed: () => _toggleInterest(interest),
-                    onDeleted: () => _toggleInterest(interest),
-                    deleteIcon: Icon(
-                      Icons.close_rounded,
-                      size: 18,
-                      color: theme.colorScheme.onPrimaryContainer,
-                    ),
-                    padding: EdgeInsets.symmetric(
-                      horizontal: AppUI.sm,
-                      vertical: AppUI.xs,
-                    ),
-                    backgroundColor: theme.colorScheme.primaryContainer,
-                    selectedColor: theme.colorScheme.primaryContainer,
-                    side: BorderSide(
-                      color: theme.colorScheme.primary,
-                      width: 1,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppUI.r20),
-                    ),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                ),
+              ],
+            ),
           ],
         ),
-      ],
+      ),
     );
   }
 
@@ -797,55 +894,120 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     ThemeData theme,
     double bottomPadding,
   ) {
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        AppUI.md,
-        AppUI.sm,
-        AppUI.md,
-        bottomPadding + AppUI.md,
+    return _SaveButton(
+      isSaving: _isSaving,
+      onTap: _save,
+    );
+  }
+}
+
+class _SaveButton extends StatefulWidget {
+  const _SaveButton({
+    required this.isSaving,
+    required this.onTap,
+  });
+
+  final bool isSaving;
+  final VoidCallback onTap;
+
+  @override
+  State<_SaveButton> createState() => _SaveButtonState();
+}
+
+class _SaveButtonState extends State<_SaveButton>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      duration: const Duration(milliseconds: 150),
+      vsync: this,
+    );
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.97).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: Curves.easeOut,
       ),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.06),
-            blurRadius: 12,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: FilledButton(
-          onPressed: _isSaving ? null : _save,
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(double.infinity, 56),
-            padding: EdgeInsets.symmetric(vertical: AppUI.md),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppUI.r16),
-            ),
-            elevation: 0,
-          ),
-          child: _isSaving
-              ? SizedBox(
-                  height: 24,
-                  width: 24,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      theme.colorScheme.onPrimary,
-                    ),
-                  ),
-                )
-              : Text(
-                  'Save Changes',
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.3,
-                    color: theme.colorScheme.onPrimary,
-                  ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _handleTapDown(TapDownDetails details) {
+    _controller.forward();
+  }
+
+  void _handleTapUp(TapUpDetails details) {
+    _controller.reverse();
+    if (!widget.isSaving) {
+      widget.onTap();
+    }
+  }
+
+  void _handleTapCancel() {
+    _controller.reverse();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SafeArea(
+      top: false,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: ScaleTransition(
+          scale: _scaleAnimation,
+          child: GestureDetector(
+            onTapDown: _handleTapDown,
+            onTapUp: _handleTapUp,
+            onTapCancel: _handleTapCancel,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              height: 60,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFF6C1CC), Color(0xFFE88FA3)],
                 ),
+                borderRadius: BorderRadius.circular(30),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFE88FA3).withOpacity(0.25),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: Center(
+                child: widget.isSaving
+                    ? SizedBox(
+                        height: 24,
+                        width: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          valueColor: const AlwaysStoppedAnimation<Color>(
+                            Colors.white,
+                          ),
+                        ),
+                      )
+                    : Text(
+                        'Save Changes',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.2,
+                          color: Colors.white,
+                        ),
+                      ),
+              ),
+            ),
+          ),
         ),
       ),
     );

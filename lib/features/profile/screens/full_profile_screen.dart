@@ -34,6 +34,207 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
   final AuthService _authService = AuthService();
   bool _isRemovingMatch = false;
 
+  void _showMenuBottomSheet(BuildContext context) {
+    HapticFeedback.selectionClick();
+    
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) => Container(
+        margin: const EdgeInsets.only(left: 16, right: 16, bottom: 20),
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(.08),
+              blurRadius: 30,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Remove Match option row
+            GestureDetector(
+              onTap: () {
+                Navigator.of(context).pop(); // Close bottom sheet
+                _showRemoveMatchConfirmation(context);
+              },
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: Colors.red.withOpacity(.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.person_remove, color: Colors.red),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          "Remove Match 🔥",
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 16,
+                            color: Colors.red,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          "You won't see each other again",
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Colors.grey,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            const Divider(),
+            const SizedBox(height: 12),
+            // Cancel button
+            Center(
+              child: TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text(
+                  "Cancel",
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: Colors.black87,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showRemoveMatchConfirmation(BuildContext context) {
+    HapticFeedback.selectionClick();
+    
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) {
+        return Container(
+          margin: EdgeInsets.only(left: 16, right: 16, bottom: 20),
+          padding: EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(28),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(.08),
+                blurRadius: 30,
+                offset: Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // drag handle
+              Container(
+                width: 40,
+                height: 4,
+                margin: EdgeInsets.only(bottom: 18),
+                decoration: BoxDecoration(
+                  color: Colors.black12,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: Colors.red.withOpacity(.12),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.person_remove, color: Colors.red),
+                  ),
+                  SizedBox(width: 14),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Remove Match",
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        "You won't see each other again",
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              SizedBox(height: 18),
+              Divider(),
+              SizedBox(height: 18),
+              // REMOVE BUTTON
+              GestureDetector(
+                onTap: () {
+                  Navigator.pop(context);
+                  _handleRemoveMatch();
+                },
+                child: Container(
+                  height: 54,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    gradient: LinearGradient(
+                      colors: [Color(0xFFFF6B6B), Color(0xFFFF8E8E)],
+                    ),
+                  ),
+                  child: Text(
+                    "Remove match",
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(height: 10),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(
+                  "Cancel",
+                  style: TextStyle(color: Colors.grey),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _handleRemoveMatch() async {
     if (_isRemovingMatch) return;
 
@@ -184,40 +385,29 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                     ),
                   ),
                 ),
-                // Top controls - Back button only
-                SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.only(
-                      left: 8,
-                      top: 8,
-                    ),
-                    child: Align(
-                      alignment: Alignment.topLeft,
-                      child: _PremiumTapButton(
-                        onTap: () => Navigator.of(context).pop(),
-                        child: Container(
-                          padding: const EdgeInsets.all(11),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.40),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: Colors.white.withOpacity(0.15),
-                              width: 0.5,
+                // Top controls - Back button and 3-dot menu
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 16, right: 16, top: 12),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          // BACK BUTTON LEFT
+                          _PremiumCircleButton(
+                            icon: Icons.arrow_back_ios_new,
+                            onTap: () => Navigator.pop(context),
+                          ),
+                          // 3 DOT RIGHT (FINAL POSITION)
+                          if (!widget.args.readOnly)
+                            _PremiumCircleButton(
+                              icon: Icons.more_vert,
+                              onTap: () => _showMenuBottomSheet(context),
                             ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.25),
-                                blurRadius: 12,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
-                          ),
-                          child: Icon(
-                            Icons.arrow_back_rounded,
-                            color: Colors.white.withOpacity(0.95),
-                            size: 22,
-                          ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
@@ -410,73 +600,6 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                             ),
                           ],
 
-                          // Action section - only show when not in read-only mode
-                          if (!widget.args.readOnly) ...[
-                            // Vertical spacing before action section
-                            const SizedBox(height: 24),
-
-                            // Helper text - part of the content flow
-                            Text(
-                              'You can remove this match anytime',
-                              style: AppThemeKit.bodySmall.copyWith(
-                                color: AppColors.textSecondary.withOpacity(0.85),
-                                fontSize: 12,
-                              ),
-                            ),
-
-                            const SizedBox(height: 12),
-
-                            // Remove button - centered but connected to content with premium press animation
-                            Center(
-                              child: _PremiumTapButton(
-                                onTap: _isRemovingMatch ? () {} : _handleRemoveMatch,
-                                child: SizedBox(
-                                  width: 220,
-                                  child: OutlinedButton(
-                                    onPressed:
-                                        _isRemovingMatch ? null : _handleRemoveMatch,
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor:
-                                          AppThemeKit.rosePink.withOpacity(0.85),
-                                      side: BorderSide(
-                                        color: AppThemeKit.rosePink
-                                            .withOpacity(0.45),
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 13,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(22),
-                                      ),
-                                    ),
-                                  child: _isRemovingMatch
-                                      ? SizedBox(
-                                          width: 14,
-                                          height: 14,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            valueColor: AlwaysStoppedAnimation(
-                                              AppThemeKit.rosePink
-                                                  .withOpacity(0.7),
-                                            ),
-                                          ),
-                                        )
-                                      : Text(
-                                          'Remove match',
-                                          style: AppThemeKit.bodySmall.copyWith(
-                                            color: AppThemeKit.rosePink
-                                                .withOpacity(0.85),
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w500,
-                                            letterSpacing: 0.2,
-                                          ),
-                                        ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-
                           // Bottom spacing
                           const SizedBox(height: 20),
                         ],
@@ -488,6 +611,44 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Premium circle button for top controls
+class _PremiumCircleButton extends StatelessWidget {
+  const _PremiumCircleButton({
+    required this.icon,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: Colors.black.withOpacity(.35),
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(.25),
+              blurRadius: 10,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Icon(
+          icon,
+          color: Colors.white,
+          size: 22,
+        ),
       ),
     );
   }
