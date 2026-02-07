@@ -17,6 +17,7 @@ import '../../features/profile/screens/photo_viewer_screen.dart';
 import '../../features/profile/screens/account_settings_screen.dart';
 import '../../features/profile/screens/my_profile_screen.dart';
 import '../../features/profile/screens/privacy_visibility_screen.dart';
+import '../../features/profile/screens/profile_preview_screen.dart';
 import '../../features/profile/screens/settings_screen.dart';
 import '../../features/soulmate/screens/soulmate_questions_screen.dart';
 import '../../features/soulmate/screens/soulmate_guess_game_screen.dart';
@@ -46,6 +47,7 @@ class AppRoutes {
   static const String profile = '/profile';
   static const String photoViewer = '/photo-viewer';
   static const String chatDetail = '/chat-detail';
+  static const String profilePreview = '/profile-preview';
   static const String soulmateQuestions = '/soulmate-questions';
   static const String soulmateGuessGame = '/soulmate-guess-game';
 
@@ -264,6 +266,11 @@ class AppRoutes {
         final resolvedArgs = ChatDetailArgs(profile: profile);
         return MaterialPageRoute(
           builder: (_) => ChatDetailScreen(args: resolvedArgs),
+          settings: settings,
+        );
+      case profilePreview:
+        return MaterialPageRoute(
+          builder: (_) => const ProfilePreviewScreen(),
           settings: settings,
         );
       case soulmateQuestions:

@@ -20,10 +20,12 @@ class PremiumProfileCard extends StatefulWidget {
     super.key,
     required this.profile,
     this.onScrollProgress,
+    this.hideProfileButton = false,
   });
 
   final AmityProfile profile;
   final ValueChanged<double>? onScrollProgress;
+  final bool hideProfileButton;
 
   @override
   State<PremiumProfileCard> createState() => _PremiumProfileCardState();
@@ -100,12 +102,13 @@ class _PremiumProfileCardState extends State<PremiumProfileCard> {
               child: _FloatingAmor(scrollProgress: _scrollProgress),
             ),
 
-            /// Premium Profile Icon Button (TOP-RIGHT)
-            Positioned(
-              top: MediaQuery.of(context).padding.top + 12,
-              right: 16,
-              child: _PremiumProfileButton(),
-            ),
+            /// Premium Profile Icon Button (TOP-RIGHT) - Hidden in preview mode
+            if (!widget.hideProfileButton)
+              Positioned(
+                top: MediaQuery.of(context).padding.top + 12,
+                right: 16,
+                child: _PremiumProfileButton(),
+              ),
           ],
         ),
     );

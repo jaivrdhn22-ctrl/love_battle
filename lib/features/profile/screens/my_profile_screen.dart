@@ -384,11 +384,16 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         borderRadius: BorderRadius.circular(AppUI.r24),
         child: Stack(
           children: [
-            AspectRatio(
-              aspectRatio: 3 / 4,
-              child: Stack(
-                children: [
-                  PageView.builder(
+            InkWell(
+              onTap: () {
+                Navigator.of(context).pushNamed(AppRoutes.profilePreview);
+              },
+              borderRadius: BorderRadius.circular(AppUI.r24),
+              child: AspectRatio(
+                aspectRatio: 3 / 4,
+                child: Stack(
+                  children: [
+                    PageView.builder(
                     itemCount: _photos.length,
                     onPageChanged: (i) => setState(() => _activePhotoIndex = i),
                     itemBuilder: (context, index) {
@@ -466,6 +471,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                   ),
                 ],
               ),
+            ),
             ),
             Positioned(
               top: AppUI.md,
