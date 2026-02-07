@@ -1,7 +1,7 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/state/user_state.dart';
@@ -95,28 +95,29 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(30),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.18),
-                  blurRadius: 25,
-                  offset: const Offset(0, 10),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(32),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+              child: Container(
+                height: 78,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.95),
+                  borderRadius: BorderRadius.circular(32),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.20),
+                      blurRadius: 30,
+                      offset: const Offset(0, 12),
+                    ),
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.10),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.08),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(30),
-              child: SizedBox(
-                height: 74,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
@@ -208,8 +209,8 @@ class _PremiumNavItemState extends State<_PremiumNavItem>
 
   @override
   Widget build(BuildContext context) {
-    final pinkColor = AppColors.primary;
-    final unselectedColor = const Color(0xFF6B7280);
+    final pinkColor = const Color(0xFFE88FA3);
+    final unselectedColor = const Color(0xFF9B8F8F);
 
     return Expanded(
       child: GestureDetector(
@@ -233,14 +234,14 @@ class _PremiumNavItemState extends State<_PremiumNavItem>
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 220),
                     curve: Curves.easeOut,
-                    width: 36,
-                    height: 36,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: RadialGradient(
                         colors: widget.isSelected
                             ? [
-                                pinkColor.withOpacity(0.15),
+                                pinkColor.withOpacity(0.20),
                                 pinkColor.withOpacity(0.0),
                               ]
                             : [
@@ -251,9 +252,9 @@ class _PremiumNavItemState extends State<_PremiumNavItem>
                       boxShadow: widget.isSelected
                           ? [
                               BoxShadow(
-                                color: pinkColor.withOpacity(0.2),
-                                blurRadius: 8,
-                                spreadRadius: 2,
+                                color: pinkColor.withOpacity(0.30),
+                                blurRadius: 12,
+                                spreadRadius: 3,
                               ),
                             ]
                           : [],

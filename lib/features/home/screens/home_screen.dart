@@ -604,49 +604,44 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
                   ),
                 ),
 
-              // Action buttons - fixed at viewport bottom, NOT part of scroll
+              // Action buttons - floating buttons only, no background panel
               // Appear after scrolling through content
               if (_scrollProgress >= 0.75)
                 Positioned(
-                  bottom: 0,
+                  bottom: 48,
                   left: 0,
                   right: 0,
-                  child: SafeArea(
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween<double>(
-                        begin: 0.0,
-                        end: ((_scrollProgress - 0.75) / 0.25).clamp(0.0, 1.0),
-                      ),
-                      duration: const Duration(milliseconds: 300),
-                      curve: Curves.easeOutCubic,
-                      builder: (context, opacity, child) {
-                        return Opacity(
-                          opacity: opacity,
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 40),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                // Pass button
-                                _ActionButton(
-                                  icon: Icons.close_rounded,
-                                  color: _AmorColors.textSecondary,
-                                  onTap: () =>
-                                      _handleAction(false, activeProfile),
-                                ),
-                                const SizedBox(width: 24),
-                                // Like button
-                                _ActionButton(
-                                  icon: Icons.favorite_rounded,
-                                  color: _AmorColors.primaryMutedPink,
-                                  onTap: () => _handleAction(true, activeProfile),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(
+                      begin: 0.0,
+                      end: ((_scrollProgress - 0.75) / 0.25).clamp(0.0, 1.0),
                     ),
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, opacity, child) {
+                      return Opacity(
+                        opacity: opacity,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            // Pass button
+                            _ActionButton(
+                              icon: Icons.close_rounded,
+                              color: _AmorColors.textSecondary,
+                              onTap: () =>
+                                  _handleAction(false, activeProfile),
+                            ),
+                            const SizedBox(width: 24),
+                            // Like button
+                            _ActionButton(
+                              icon: Icons.favorite_rounded,
+                              color: _AmorColors.primaryMutedPink,
+                              onTap: () => _handleAction(true, activeProfile),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 ),
             ],
@@ -739,10 +734,10 @@ class _ActionButtonState extends State<_ActionButton>
     return ScaleTransition(
       scale: _scaleAnimation,
       child: Container(
-        width: 58,
-        height: 58,
+        width: 64,
+        height: 64,
         decoration: BoxDecoration(
-          color: _AmorColors.backgroundBase,
+          color: Colors.white,
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(

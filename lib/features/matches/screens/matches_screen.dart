@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -217,7 +218,13 @@ class _MatchesScreenState extends State<MatchesScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Soulmate'),
+        title: const Text(
+          'Soulmate',
+          style: TextStyle(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        centerTitle: true,
         backgroundColor: Colors.transparent,
         elevation: 0,
       ),
@@ -230,15 +237,12 @@ class _MatchesScreenState extends State<MatchesScreen> {
               child: Container(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
                     colors: [
-                      const Color(0xFFFFF0F5), // Soft pink
-                      const Color(0xFFF3E5F5), // Soft lavender
-                      const Color(0xFFFFF5F8), // Soft pink-white
-                      AppThemeKit.background,
+                      const Color(0xFFFFF9F9), // Luxury white
+                      const Color(0xFFFDEFF3), // Very soft pink
                     ],
-                    stops: const [0.0, 0.3, 0.6, 1.0],
                   ),
                 ),
                 child: Stack(
@@ -290,18 +294,18 @@ class _MatchesScreenState extends State<MatchesScreen> {
                   const SizedBox(height: 8),
                   // Verified Amity strip at top of this tab
                   Opacity(
-                    opacity: 0.8,
+                    opacity: 0.85,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(28),
                       child: const VerifiedAmityBanner(),
                     ),
                   ),
-                  const SizedBox(height: AppThemeKit.spacingLG),
+                  const SizedBox(height: 28),
               
                   // PART 1: MATCH SEGMENT
                   _buildMatchSegment(context, theme),
                   
-                  const SizedBox(height: AppThemeKit.spacingXL),
+                  const SizedBox(height: 28),
                   
                   // PART 2: TRACK SEGMENT
                   _buildTrackSegment(context, theme),
@@ -366,28 +370,52 @@ class _MatchesScreenState extends State<MatchesScreen> {
               return Container(
                 padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.surface,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: theme.colorScheme.outlineVariant.withOpacity(0.3),
-                    width: 1,
-                  ),
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.06),
+                      blurRadius: 20,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(
-                      Icons.auto_awesome_rounded,
-                      size: 44,
-                      color: theme.colorScheme.onSurfaceVariant.withOpacity(0.45),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            AppThemeKit.rosePink.withOpacity(0.15),
+                            AppThemeKit.rosePink.withOpacity(0.08),
+                          ],
+                        ),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.star_rounded,
+                        size: 36,
+                        color: AppThemeKit.rosePink,
+                      ),
                     ),
                     const SizedBox(height: 20),
                     Text(
-                      'You have no matches – keep exploring.',
+                      'You have no matches yet',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppThemeKit.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Your story is just beginning ✨',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textSecondary.withOpacity(0.7),
-                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                        height: 1.5,
                       ),
                     ),
                   ],
@@ -447,21 +475,17 @@ class _MatchesScreenState extends State<MatchesScreen> {
                           arguments: ChatDetailArgs(profile: profile),
                         );
                       },
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: BorderRadius.circular(22),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.surface,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                            color: theme.colorScheme.outlineVariant.withOpacity(0.3),
-                            width: 1,
-                          ),
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(22),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.03),
-                              blurRadius: 11,
-                              offset: const Offset(0, 2),
+                              color: Colors.black.withOpacity(0.06),
+                              blurRadius: 20,
+                              offset: const Offset(0, 10),
                             ),
                           ],
                         ),
@@ -554,33 +578,68 @@ class _MatchesScreenState extends State<MatchesScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Premium header
+          // Premium header with sparkle icon circle
           Row(
             children: [
-              Icon(
-                Icons.auto_awesome_rounded,
-                color: AppThemeKit.rosePink,
-                size: 28,
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      AppThemeKit.rosePink.withOpacity(0.25),
+                      AppThemeKit.lavender.withOpacity(0.20),
+                    ],
+                  ),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppThemeKit.rosePink.withOpacity(0.15),
+                      blurRadius: 12,
+                      spreadRadius: 0,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Icon(
+                  Icons.auto_awesome_rounded,
+                  color: AppThemeKit.rosePink,
+                  size: 22,
+                ),
               ),
-              const SizedBox(width: 12),
-              Text(
-                'Soulmate',
-                style: AppThemeKit.headlineMedium.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: AppThemeKit.textPrimary,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Soulmate',
+                      style: AppThemeKit.headlineMedium.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppThemeKit.textPrimary,
+                        fontSize: 28,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Your universe is aligning someone special',
-            style: AppThemeKit.bodyMedium.copyWith(
-              color: AppThemeKit.textSecondary,
-              fontWeight: FontWeight.w400,
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.only(left: 54),
+            child: Text(
+              'Your universe is aligning someone special',
+              style: AppThemeKit.bodyMedium.copyWith(
+                color: AppThemeKit.textSecondary,
+                fontWeight: FontWeight.w400,
+                height: 1.4,
+              ),
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 28),
           const Center(child: CircularProgressIndicator()),
         ],
       );
@@ -600,69 +659,98 @@ class _MatchesScreenState extends State<MatchesScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Premium header with sparkle icon
+        // Premium header with sparkle icon circle
         Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(8),
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                   colors: [
-                    AppThemeKit.rosePink.withOpacity(0.2),
-                    AppThemeKit.lavender.withOpacity(0.2),
+                    AppThemeKit.rosePink.withOpacity(0.25),
+                    AppThemeKit.lavender.withOpacity(0.20),
                   ],
                 ),
                 shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: AppThemeKit.rosePink.withOpacity(0.15),
+                    blurRadius: 12,
+                    spreadRadius: 0,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
               child: Icon(
                 Icons.auto_awesome_rounded,
                 color: AppThemeKit.rosePink,
-                size: 24,
+                size: 22,
               ),
             ),
-            const SizedBox(width: 12),
-            Text(
-              'Soulmate',
-              style: AppThemeKit.headlineMedium.copyWith(
-                fontWeight: FontWeight.w700,
-                color: AppThemeKit.textPrimary,
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Soulmate',
+                    style: AppThemeKit.headlineMedium.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppThemeKit.textPrimary,
+                      fontSize: 28,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        Text(
-          'Your universe is aligning someone special',
-          style: AppThemeKit.bodyMedium.copyWith(
-            color: AppThemeKit.textSecondary,
-            fontWeight: FontWeight.w400,
-          ),
-        ),
-        const SizedBox(height: 24),
-        
-        // Soulmates count text (always show)
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 22),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: theme.colorScheme.outlineVariant.withOpacity(0.28),
-              width: 1,
-            ),
-          ),
+        const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.only(left: 54),
           child: Text(
-            'Soulmates available for you: $displayCount',
-            style: theme.textTheme.titleMedium?.copyWith(
+            'Your universe is aligning someone special',
+            style: AppThemeKit.bodyMedium.copyWith(
+              color: AppThemeKit.textSecondary,
               fontWeight: FontWeight.w400,
-              color: theme.colorScheme.onSurface.withOpacity(0.9),
+              height: 1.4,
             ),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        const SizedBox(height: 28),
+        
+        // Soulmates count premium info pill
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppThemeKit.rosePink.withOpacity(0.15),
+            borderRadius: BorderRadius.circular(30),
+          ),
+          child: RichText(
+            textAlign: TextAlign.center,
+            text: TextSpan(
+              style: theme.textTheme.bodyLarge?.copyWith(
+                fontWeight: FontWeight.w400,
+                color: AppThemeKit.textPrimary,
+              ),
+              children: [
+                const TextSpan(text: 'Soulmates available for you: '),
+                TextSpan(
+                  text: '$displayCount',
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppThemeKit.rosePink,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         
-        const SizedBox(height: 20),
+        const SizedBox(height: 24),
         
         // CTA VISIBILITY RULES (STRICT):
         // - If X == 0: show NO CTA (neither pink nor purple)
@@ -699,10 +787,12 @@ class _MatchesScreenState extends State<MatchesScreen> {
               isGameAvailable: false,
               onTap: _handleGameCardTap,
             ),
-          ),
-        // If hasSoulmates == false, no CTA is shown (X == 0)
+          )
+        else
+          // Locked premium card when no soulmates available
+          _buildLockedSoulmateCard(theme),
         
-        const SizedBox(height: 24),
+        const SizedBox(height: 28),
         
         // Trust microcopy
         Text(
@@ -713,7 +803,71 @@ class _MatchesScreenState extends State<MatchesScreen> {
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
         ),
+        const SizedBox(height: 140),
       ],
+    );
+  }
+
+  Widget _buildLockedSoulmateCard(ThemeData theme) {
+    return Opacity(
+      opacity: 0.92,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.06),
+              blurRadius: 20,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Stack(
+          children: [
+            Column(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        AppThemeKit.rosePink.withOpacity(0.15),
+                        AppThemeKit.rosePink.withOpacity(0.08),
+                      ],
+                    ),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.favorite_rounded,
+                    size: 28,
+                    color: AppThemeKit.rosePink.withOpacity(0.7),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'Soulmate Feature',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: AppThemeKit.textPrimary,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'This unlocks when a compatible soul appears',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textSecondary,
+                    height: 1.5,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 

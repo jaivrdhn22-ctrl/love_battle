@@ -41,8 +41,24 @@ class _InterestsScreenState extends State<InterestsScreen> {
     }
 
     return Scaffold(
+      backgroundColor: const Color(0xFFFFF9F9),
       appBar: AppBar(
-        title: const Text('Interest'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Interest'),
+            Text(
+              'People who felt a spark ✨',
+              style: AppThemeKit.bodySmall.copyWith(
+                color: AppColors.textSecondary,
+                fontSize: 12,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: const Color(0xFFFFF9F9),
+        elevation: 0,
       ),
       body: SafeArea(
         child: StreamBuilder<List<String>>(
@@ -100,9 +116,9 @@ class _InterestsScreenState extends State<InterestsScreen> {
                 }
 
                 return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 140),
                   itemCount: filteredUserIds.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  separatorBuilder: (_, __) => const SizedBox(height: 16),
                   itemBuilder: (context, index) {
                     final userId = filteredUserIds[index];
                     
@@ -201,12 +217,15 @@ class _InterestsScreenState extends State<InterestsScreen> {
 
             return Container(
               decoration: BoxDecoration(
-                color: AppThemeKit.surface,
-                borderRadius: BorderRadius.circular(AppThemeKit.radius16),
-                border: Border.all(
-                  color: AppThemeKit.border,
-                  width: 1,
-                ),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.06),
+                    blurRadius: 20,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
               ),
               child: Material(
                 color: Colors.transparent,
@@ -218,27 +237,41 @@ class _InterestsScreenState extends State<InterestsScreen> {
                       arguments: FullProfileArgs(profile: profile, readOnly: true),
                     );
                   },
-                  borderRadius: BorderRadius.circular(AppThemeKit.radius16),
+                  borderRadius: BorderRadius.circular(20),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    padding: const EdgeInsets.all(14),
                     child: Row(
                       children: [
-                        // Circular avatar (48-52px)
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(26),
-                          child: Image.network(
-                            profile.primaryPhotoUrl,
-                            width: 52,
-                            height: 52,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Container(
+                        // Circular avatar (52px with shadow)
+                        Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.08),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(26),
+                            child: Image.network(
+                              profile.primaryPhotoUrl,
                               width: 52,
                               height: 52,
-                              color: AppThemeKit.surfaceVariant,
-                              child: Icon(
-                                Icons.person_rounded,
-                                size: 28,
-                                color: AppThemeKit.textSecondary,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(
+                                width: 52,
+                                height: 52,
+                                color: AppThemeKit.surfaceVariant,
+                                child: Icon(
+                                  Icons.person_rounded,
+                                  size: 28,
+                                  color: AppThemeKit.textSecondary,
+                                ),
                               ),
                             ),
                           ),
@@ -254,14 +287,16 @@ class _InterestsScreenState extends State<InterestsScreen> {
                                 profile.name,
                                 style: AppThemeKit.bodyLarge.copyWith(
                                   fontWeight: FontWeight.w600,
-                                  color: AppThemeKit.textPrimary,
+                                  color: const Color(0xFF2F2A2A),
+                                  letterSpacing: -0.3,
                                 ),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 statusText,
                                 style: AppThemeKit.bodySmall.copyWith(
-                                  color: AppThemeKit.textSecondary,
+                                  color: const Color(0xFF8E8E93),
+                                  fontWeight: FontWeight.w400,
                                 ),
                               ),
                             ],
@@ -271,7 +306,7 @@ class _InterestsScreenState extends State<InterestsScreen> {
                         PopupMenuButton<String>(
                           icon: Icon(
                             Icons.more_vert_rounded,
-                            color: AppThemeKit.textSecondary,
+                            color: AppThemeKit.textSecondary.withOpacity(0.6),
                             size: 20,
                           ),
                           shape: RoundedRectangleBorder(

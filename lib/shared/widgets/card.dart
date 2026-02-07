@@ -97,16 +97,16 @@ class _PremiumProfileCardState extends State<PremiumProfileCard> {
 
             /// 🔒 FIXED PREMIUM AMOR (ALWAYS TOP-LEFT)
             Positioned(
-              top: MediaQuery.of(context).padding.top + 12,
-              left: 16,
+              top: MediaQuery.of(context).padding.top + 16,
+              left: 18,
               child: _FloatingAmor(scrollProgress: _scrollProgress),
             ),
 
             /// Premium Profile Icon Button (TOP-RIGHT) - Hidden in preview mode
             if (!widget.hideProfileButton)
               Positioned(
-                top: MediaQuery.of(context).padding.top + 12,
-                right: 16,
+                top: MediaQuery.of(context).padding.top + 16,
+                right: 18,
                 child: _PremiumProfileButton(),
               ),
           ],
@@ -601,21 +601,13 @@ class _InfoCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.95),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.black.withValues(alpha: 0.05), width: 0.5),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 32,
-            offset: const Offset(0, 8),
-            spreadRadius: -2,
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-            spreadRadius: -1,
+            blurRadius: 20,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
@@ -709,7 +701,7 @@ class _FloatingAmor extends StatelessWidget {
       child: Text(
         'amor',
         style: AppThemeKit.headlineLarge.copyWith(
-          color: AppThemeKit.rosePink,
+          color: AppThemeKit.rosePink.withOpacity(0.85),
           fontWeight: FontWeight.w600,
           letterSpacing: 0.5,
         ),
@@ -747,20 +739,20 @@ class _PremiumProfileButtonState extends State<_PremiumProfileButton> {
           onTapDown: (_) => setState(() => _pressed = true),
           onTapCancel: () => setState(() => _pressed = false),
           onTapUp: (_) => setState(() => _pressed = false),
-          child: AnimatedScale(
+            child: AnimatedScale(
             scale: _pressed ? 0.92 : 1.0,
             duration: const Duration(milliseconds: 120),
             curve: Curves.easeOutCubic,
             child: Container(
-              width: 42,
-              height: 42,
+              width: 38,
+              height: 38,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(color: Colors.white, width: 2),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.18),
-                    blurRadius: 12,
+                    color: Colors.black.withOpacity(0.15),
+                    blurRadius: 10,
                     offset: const Offset(0, 4),
                   ),
                 ],

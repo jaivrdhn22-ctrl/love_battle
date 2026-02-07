@@ -652,6 +652,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
                                 ),
                                 textAlign: TextAlign.center,
                               ),
+                              const SizedBox(height: 140),
                             ],
                           ),
                         ),
@@ -976,7 +977,7 @@ class _CircularProfileOptionState extends State<_CircularProfileOption>
                                   ),
                                 ),
                               ),
-                              // Strong blur overlay (mystery effect) with smooth reduction
+                              // Premium gradient overlay (no blur - sharp premium look)
                               if (blurAmount > 0)
                                 Positioned.fill(
                                   child: Container(
@@ -988,15 +989,6 @@ class _CircularProfileOptionState extends State<_CircularProfileOption>
                                           Colors.black.withOpacity(0.15 * (blurAmount / 15)),
                                           Colors.black.withOpacity(0.35 * (blurAmount / 15)),
                                         ],
-                                      ),
-                                    ),
-                                    child: BackdropFilter(
-                                      filter: ImageFilter.blur(
-                                        sigmaX: blurAmount,
-                                        sigmaY: blurAmount,
-                                      ),
-                                      child: Container(
-                                        color: Colors.transparent,
                                       ),
                                     ),
                                   ),

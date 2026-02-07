@@ -93,7 +93,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
     // Show loading while privacy setting is being loaded
     if (_isLoadingPrivacySetting) {
       return const Scaffold(
-        backgroundColor: AppThemeKit.background,
+        backgroundColor: Color(0xFFFFF9F9),
         body: Center(
           child: CircularProgressIndicator(
             color: AppThemeKit.rosePink,
@@ -103,16 +103,31 @@ class _ChatsScreenState extends State<ChatsScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppThemeKit.background,
+      backgroundColor: const Color(0xFFFFF9F9),
       appBar: AppBar(
-        title: Text(
-          'Chat',
-          style: AppThemeKit.headlineSmall.copyWith(
-            fontSize: 24,
-            fontWeight: FontWeight.w600,
-          ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Chat',
+              style: AppThemeKit.headlineSmall.copyWith(
+                fontSize: 24,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.3,
+                color: const Color(0xFF2F2A2A),
+              ),
+            ),
+            Text(
+              'Your conversations',
+              style: AppThemeKit.bodySmall.copyWith(
+                color: const Color(0xFF8E8E93),
+                fontSize: 12,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ],
         ),
-        backgroundColor: AppThemeKit.background,
+        backgroundColor: const Color(0xFFFFF9F9),
         elevation: 0,
       ),
       body: SafeArea(
@@ -160,9 +175,9 @@ class _ChatsScreenState extends State<ChatsScreen> {
             }
 
             return ListView.separated(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 140),
               itemCount: chats.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              separatorBuilder: (_, __) => const SizedBox(height: 24),
               itemBuilder: (context, index) {
                 final chat = chats[index];
                 final otherUserId = chat['otherUserId'] as String;
@@ -270,20 +285,17 @@ class _ChatListItem extends StatelessWidget {
                     arguments: ChatDetailArgs(profile: profile),
                   );
                 },
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(22),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 16,
-                  ),
+                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: AppThemeKit.surface,
-                    borderRadius: BorderRadius.circular(24),
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(22),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.02),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
+                        color: Colors.black.withOpacity(0.06),
+                        blurRadius: 20,
+                        offset: const Offset(0, 10),
                       ),
                     ],
                   ),
@@ -293,8 +305,8 @@ class _ChatListItem extends StatelessWidget {
                         clipBehavior: Clip.none,
                         children: [
                           Container(
-                            width: 60,
-                            height: 60,
+                            width: 54,
+                            height: 54,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               image: avatarUrl.isNotEmpty
@@ -316,15 +328,15 @@ class _ChatListItem extends StatelessWidget {
                                 : null,
                           ),
                           // ✅ FINAL CORRECT VERSION: Pass REAL privacy value
-                          Positioned(
-                            bottom: 0,
-                            right: 0,
-                            child: PresenceIndicator(
-                              userId: otherUserId,
-                              // ✅ REAL VALUE FROM USER SETTINGS, NOT HARCODED TRUE
-                              showOnlineStatus: currentUserShowOnlineStatus,
+                          if (currentUserShowOnlineStatus)
+                            Positioned(
+                              bottom: 0,
+                              right: 0,
+                              child: PresenceIndicator(
+                                userId: otherUserId,
+                                showOnlineStatus: currentUserShowOnlineStatus,
+                              ),
                             ),
-                          ),
                         ],
                       ),
                       const SizedBox(width: 16),
@@ -340,10 +352,10 @@ class _ChatListItem extends StatelessWidget {
                                   child: Text(
                                     profile.name,
                                     style: AppThemeKit.bodyMedium.copyWith(
-                                      fontWeight: FontWeight.w500,
+                                      fontWeight: FontWeight.w600,
                                       fontSize: 15,
-                                      color: AppThemeKit.textPrimary,
-                                      letterSpacing: 0.1,
+                                      color: const Color(0xFF2F2A2A),
+                                      letterSpacing: -0.3,
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -372,7 +384,7 @@ class _ChatListItem extends StatelessWidget {
                                         : 'Tap to start chatting',
                                     style: AppThemeKit.bodySmall.copyWith(
                                       fontSize: 13,
-                                      color: AppThemeKit.textSecondary.withOpacity(0.75),
+                                      color: const Color(0xFF8E8E93),
                                       fontWeight: FontWeight.w400,
                                       height: 1.3,
                                     ),
@@ -384,20 +396,26 @@ class _ChatListItem extends StatelessWidget {
                                   const SizedBox(width: 8),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 3,
+                                      horizontal: 7,
+                                      vertical: 2,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: AppThemeKit.rosePink,
-                                      borderRadius: BorderRadius.circular(12),
+                                      color: AppThemeKit.rosePink.withOpacity(0.9),
+                                      shape: BoxShape.circle,
                                     ),
-                                    child: Text(
-                                      unreadCount > 99 ? '99+' : '$unreadCount',
-                                      style: AppThemeKit.caption.copyWith(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.white,
-                                        letterSpacing: 0.2,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 20,
+                                      minHeight: 20,
+                                    ),
+                                    child: Center(
+                                      child: Text(
+                                        unreadCount > 99 ? '99+' : '$unreadCount',
+                                        style: AppThemeKit.caption.copyWith(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.white,
+                                          letterSpacing: 0.2,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -409,20 +427,26 @@ class _ChatListItem extends StatelessWidget {
                       ),
                       if (isMatched) ...[
                         const SizedBox(width: 10),
-                        Material(
-                          color: AppThemeKit.lavenderLight.withOpacity(0.5),
-                          borderRadius: BorderRadius.circular(16),
-                          child: InkWell(
-                            onTap: () {
-                              // Video call placeholder
-                            },
-                            borderRadius: BorderRadius.circular(16),
-                            child: Padding(
-                              padding: const EdgeInsets.all(10),
-                              child: Icon(
-                                Icons.videocam_rounded,
-                                color: AppThemeKit.lavender,
-                                size: 20,
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: AppThemeKit.rosePink.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              onTap: () {
+                                // Video call placeholder
+                              },
+                              borderRadius: BorderRadius.circular(14),
+                              child: Center(
+                                child: Icon(
+                                  Icons.videocam_rounded,
+                                  color: AppThemeKit.rosePink,
+                                  size: 20,
+                                ),
                               ),
                             ),
                           ),
