@@ -17,6 +17,7 @@ import '../../features/profile/screens/photo_viewer_screen.dart';
 import '../../features/profile/screens/account_settings_screen.dart';
 import '../../features/profile/screens/my_profile_screen.dart';
 import '../../features/profile/screens/privacy_visibility_screen.dart';
+import '../../features/profile/screens/settings_screen.dart';
 import '../../features/soulmate/screens/soulmate_questions_screen.dart';
 import '../../features/soulmate/screens/soulmate_guess_game_screen.dart';
 import '../../screens/welcome_screen.dart';
@@ -41,6 +42,7 @@ class AppRoutes {
   static const String myProfile = '/my-profile';
   static const String accountSettings = '/account-settings';
   static const String privacyVisibility = '/privacy-visibility';
+  static const String settings = '/settings';
   static const String profile = '/profile';
   static const String photoViewer = '/photo-viewer';
   static const String chatDetail = '/chat-detail';
@@ -188,8 +190,31 @@ class AppRoutes {
           settings: settings,
         );
       case privacyVisibility:
-        return MaterialPageRoute(
-          builder: (_) => const PrivacyVisibilityScreen(),
+        return PageRouteBuilder(
+          pageBuilder: (context, animation, secondaryAnimation) => const PrivacyVisibilityScreen(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            const begin = Offset(1.0, 0.0);
+            const end = Offset.zero;
+            const curve = Curves.easeOut;
+            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+            var offsetAnimation = animation.drive(tween);
+            return SlideTransition(position: offsetAnimation, child: child);
+          },
+          transitionDuration: const Duration(milliseconds: 300),
+          settings: settings,
+        );
+      case AppRoutes.settings:
+        return PageRouteBuilder(
+          pageBuilder: (context, animation, secondaryAnimation) => const SettingsScreen(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            const begin = Offset(1.0, 0.0);
+            const end = Offset.zero;
+            const curve = Curves.easeOut;
+            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+            var offsetAnimation = animation.drive(tween);
+            return SlideTransition(position: offsetAnimation, child: child);
+          },
+          transitionDuration: const Duration(milliseconds: 300),
           settings: settings,
         );
       case profile:

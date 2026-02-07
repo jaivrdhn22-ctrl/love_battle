@@ -200,80 +200,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     setState(() => _selectedInterests.add(trimmed));
   }
 
-  void _navigateToAccountSettings() {
-    Navigator.of(context).pushNamed(AppRoutes.accountSettings);
-  }
-
-  void _navigateToPrivacyVisibility() {
-    Navigator.of(context).pushNamed(AppRoutes.privacyVisibility);
-  }
-
-  Future<void> _handleLogout() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) {
-        final theme = Theme.of(context);
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppUI.r20),
-          ),
-          title: Text(
-            'Logout',
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          content: Text(
-            'Are you sure you want to logout?',
-            style: theme.textTheme.bodyMedium,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text(
-                'Cancel',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              style: FilledButton.styleFrom(
-                backgroundColor: theme.colorScheme.error,
-                foregroundColor: theme.colorScheme.onError,
-              ),
-              child: const Text('Logout'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (confirmed == true && mounted) {
-      try {
-        // Stop profile stream listener before signing out
-        stopProfileStreamListener();
-        await _authService.signOut();
-        if (mounted) {
-          Navigator.of(context).pushNamedAndRemoveUntil(
-            AppRoutes.welcome,
-            (route) => false,
-          );
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error logging out: ${e.toString()}'),
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-          );
-        }
-      }
-    }
-  }
-
   Future<void> _save() async {
     if (_isSaving) return;
 
@@ -380,13 +306,39 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       appBar: AppBar(
         elevation: 0,
         backgroundColor: theme.colorScheme.background,
-        title: Text(
-          'My Profile',
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.3,
-          ),
+        centerTitle: false,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'My Profile',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.3,
+              ),
+            ),
+            Text(
+              'Your identity in AMOR',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 11,
+                color: theme.colorScheme.onSurfaceVariant.withOpacity(0.6),
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ],
         ),
+        actions: [
+          IconButton(
+            icon: Icon(
+              Icons.settings_rounded,
+              color: theme.colorScheme.onSurface,
+            ),
+            onPressed: () {
+              Navigator.of(context).pushNamed(AppRoutes.settings);
+            },
+          ),
+        ],
       ),
       body: SafeArea(
         bottom: false,
@@ -411,8 +363,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                     SizedBox(height: AppUI.lg),
                     _buildInterestsSection(context, theme),
                     SizedBox(height: AppUI.xl),
-                    _buildAccountControlsSection(context, theme),
-                    SizedBox(height: AppUI.lg),
                   ],
                 ),
               ),
@@ -835,101 +785,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     );
   }
 
-  Widget _buildAccountControlsSection(BuildContext context, ThemeData theme) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppUI.r20),
-        side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.3),
-          width: 1,
-        ),
-      ),
-      child: Column(
-        children: [
-          _buildAccountControlRow(
-            context: context,
-            theme: theme,
-            icon: Icons.settings_rounded,
-            title: 'Account Settings',
-            onTap: _navigateToAccountSettings,
-          ),
-          Divider(
-            height: 1,
-            thickness: 1,
-            color: theme.colorScheme.outlineVariant.withOpacity(0.3),
-          ),
-          _buildAccountControlRow(
-            context: context,
-            theme: theme,
-            icon: Icons.visibility_rounded,
-            title: 'Privacy & Visibility',
-            onTap: _navigateToPrivacyVisibility,
-          ),
-          Divider(
-            height: 1,
-            thickness: 1,
-            color: theme.colorScheme.outlineVariant.withOpacity(0.3),
-          ),
-          _buildAccountControlRow(
-            context: context,
-            theme: theme,
-            icon: Icons.logout_rounded,
-            title: 'Logout',
-            onTap: _handleLogout,
-            isDestructive: false,
-          ),
-          
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAccountControlRow({
-    required BuildContext context,
-    required ThemeData theme,
-    required IconData icon,
-    required String title,
-    required VoidCallback onTap,
-    bool isDestructive = false,
-  }) {
-    final color = isDestructive
-        ? theme.colorScheme.error
-        : theme.colorScheme.onSurface;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: AppUI.md,
-          vertical: AppUI.md,
-        ),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              size: 22,
-              color: color.withOpacity(0.8),
-            ),
-            SizedBox(width: AppUI.md),
-            Expanded(
-              child: Text(
-                title,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: color,
-                  fontWeight: isDestructive ? FontWeight.w600 : FontWeight.w500,
-                ),
-              ),
-            ),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 20,
-              color: theme.colorScheme.onSurfaceVariant.withOpacity(0.5),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   Widget _buildStickySaveButton(
     BuildContext context,
