@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../features/profile/models/profile_model.dart';
 import '../../features/soulmate/services/soulmate_service.dart';
 import 'auth_service.dart';
+import 'algorithm_score_service.dart';
 
 /// Service for managing user data in Firestore
 class UserService {
@@ -119,6 +120,12 @@ class UserService {
       }
 
       await userDoc.set(userData, SetOptions(merge: true));
+      
+      // Initialize algo scores if new user
+      if (!docSnapshot.exists) {
+        final algoService = AlgorithmScoreService();
+        await algoService.initializeAlgoScoresIfMissing(uid);
+      }
     } catch (e) {
       throw Exception('Failed to save user data: ${e.toString()}');
     }
@@ -372,6 +379,12 @@ class UserService {
       }
 
       await userDoc.set(userData, SetOptions(merge: true));
+      
+      // Initialize algo scores if new user
+      if (!docSnapshot.exists) {
+        final algoService = AlgorithmScoreService();
+        await algoService.initializeAlgoScoresIfMissing(uid);
+      }
     } catch (e) {
       throw Exception('Failed to save user profile: ${e.toString()}');
     }
@@ -464,6 +477,12 @@ class UserService {
       }
 
       await userDoc.set(userData, SetOptions(merge: true));
+      
+      // Initialize algo scores if new user
+      if (!docSnapshot.exists) {
+        final algoService = AlgorithmScoreService();
+        await algoService.initializeAlgoScoresIfMissing(uid);
+      }
     } catch (e) {
       throw Exception('Failed to save profile setup: ${e.toString()}');
     }

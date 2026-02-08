@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'auth_service.dart';
 import 'chat_service.dart';
+import 'algorithm_score_service.dart';
 
 /// Service for managing matches in Firestore
 class MatchService {
@@ -33,6 +34,8 @@ class MatchService {
     
     while (attempts < maxAttempts) {
       try {
+        bool isNewMatch = false;
+        
         // Use transaction to prevent race conditions
         await _firestore.runTransaction((transaction) async {
           final matchRef = _matchesCollection.doc(matchId);
@@ -57,7 +60,17 @@ class MatchService {
             'createdAt': FieldValue.serverTimestamp(),
             'isActive': true,
           });
+          
+          isNewMatch = true;
         });
+        
+        // Update desirabilityScore for both users only when NEW match is created
+        if (isNewMatch) {
+          final algoService = AlgorithmScoreService();
+          algoService.onMatchCreated(uid1, uid2).catchError((_) {
+            // Fail-safe: silently ignore errors
+          });
+        }
         
         // Success - break out of retry loop
         return;

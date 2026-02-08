@@ -16,6 +16,7 @@ import '../../../shared/services/like_service.dart';
 import '../../../shared/services/match_service.dart';
 import '../../../shared/services/recommendation_service.dart';
 import '../../../shared/services/user_service.dart';
+import '../../../shared/services/algorithm_score_service.dart';
 import '../../../shared/widgets/match_popup.dart';
 import '../../../shared/widgets/card.dart';
 import '../../../shared/widgets/banners.dart';
@@ -59,6 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _guessService.startSession();
     _checkVisibilityAndLoad();
     _markHomeAsSeen();
+    _updateUserActivity();
     
     _gameCheckTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       if (mounted) {
@@ -68,6 +70,20 @@ class _HomeScreenState extends State<HomeScreen> {
     
     // Initial check
     _checkGameAvailability();
+  }
+
+  /// Update user activity when app opens
+  Future<void> _updateUserActivity() async {
+    try {
+      final authService = AuthService();
+      final currentUid = authService.currentUser?.uid;
+      if (currentUid != null) {
+        final algoService = AlgorithmScoreService();
+        await algoService.updateUserActivity(currentUid);
+      }
+    } catch (_) {
+      // Fail-safe: silently ignore errors
+    }
   }
 
   Future<void> _checkGameAvailability() async {

@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'auth_service.dart';
 import 'match_service.dart';
 import 'chat_service.dart';
+import 'algorithm_score_service.dart';
+import 'algorithm_behavior_service.dart';
 
 /// Service for managing likes in Firestore
 class LikeService {
@@ -50,6 +52,26 @@ class LikeService {
           'fromUid': currentUid,
           'toUid': targetUid,
           'createdAt': FieldValue.serverTimestamp(),
+        });
+        
+        // Update desirabilityScore for target user (who received the like)
+        final algoService = AlgorithmScoreService();
+        algoService.onLikeReceived(targetUid).catchError((_) {
+          // Fail-safe: silently ignore errors
+        });
+        
+        // Track swipe behavior for current user (who performed the like)
+        final behaviorService = AlgorithmBehaviorService();
+        behaviorService.recordSwipe(
+          uid: currentUid,
+          isRightSwipe: true,
+        ).catchError((_) {
+          // Fail-safe: silently ignore errors
+        });
+        
+        // Evaluate selectivity after recording swipe
+        behaviorService.evaluateSelectivity(currentUid).catchError((_) {
+          // Fail-safe: silently ignore errors
         });
         
         likeSaved = true; // Success
