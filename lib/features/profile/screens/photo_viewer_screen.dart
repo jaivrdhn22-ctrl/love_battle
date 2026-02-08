@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
+import '../../../shared/widgets/amor_loader.dart';
 
 class PhotoViewerArgs {
   const PhotoViewerArgs({
@@ -142,7 +143,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
                     );
                   },
                   loadingBuilder: (context, event) => const Center(
-                    child: CircularProgressIndicator(color: Colors.white),
+                    child: AmorLoader(size: 32, color: Colors.white),
                   ),
                 ),
           // Top bar with back button

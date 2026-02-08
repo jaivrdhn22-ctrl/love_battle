@@ -7,6 +7,7 @@ import '../../../core/constants/app_ui.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/creating_universe_overlay.dart';
+import '../../../shared/widgets/amor_loader.dart';
 import '../models/soulmate_questions.dart';
 
 class SoulmateQuestionsScreen extends StatefulWidget {
@@ -260,7 +261,7 @@ class _SoulmateQuestionsScreenState extends State<SoulmateQuestionsScreen>
     if (_isChecking) {
       return Scaffold(
         backgroundColor: AppColors.background,
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Center(child: AmorLoader(fullScreen: true)),
       );
     }
 

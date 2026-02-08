@@ -10,6 +10,7 @@ import '../../../shared/services/match_service.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/app_empty_state.dart';
 import '../../../shared/widgets/presence_indicator.dart';
+import '../../../shared/widgets/amor_loader.dart';
 import 'chat_detail_screen.dart';
 
 class ChatsScreen extends StatefulWidget {
@@ -95,9 +96,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
       return const Scaffold(
         backgroundColor: Color(0xFFFFF9F9),
         body: Center(
-          child: CircularProgressIndicator(
-            color: AppThemeKit.rosePink,
-          ),
+          child: AmorLoader(fullScreen: true),
         ),
       );
     }
@@ -134,11 +133,11 @@ class _ChatsScreenState extends State<ChatsScreen> {
         child: StreamBuilder<List<Map<String, dynamic>>>(
           stream: chatService.getChats(),
           builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
+            // Premium loading: single centered loader, hide UI
+            if (snapshot.connectionState == ConnectionState.waiting && 
+                snapshot.data == null) {
               return const Center(
-                child: CircularProgressIndicator(
-                  color: AppThemeKit.rosePink,
-                ),
+                child: AmorLoader(fullScreen: true),
               );
             }
 
@@ -246,21 +245,10 @@ class _ChatListItem extends StatelessWidget {
           .doc(otherUserId)
           .snapshots(),
       builder: (context, userSnapshot) {
+        // Premium UX: no inline loaders - show placeholder or skip
         if (userSnapshot.connectionState == ConnectionState.waiting && 
             !userSnapshot.hasData) {
-          return Container(
-            height: 76,
-            decoration: BoxDecoration(
-              color: AppThemeKit.surface,
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: const Center(
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: AppThemeKit.rosePink,
-              ),
-            ),
-          );
+          return const SizedBox.shrink();
         }
 
         if (!userSnapshot.hasData || !userSnapshot.data!.exists) {

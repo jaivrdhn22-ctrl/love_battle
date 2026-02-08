@@ -10,6 +10,7 @@ import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/presence_service.dart';
 import '../../../shared/services/typing_service.dart';
 import '../../../shared/widgets/app_empty_state.dart';
+import '../../../shared/widgets/amor_loader.dart';
 import '../../profile/models/profile_model.dart';
 
 class ChatDetailArgs {
@@ -446,8 +447,8 @@ class _StableInputBar extends StatelessWidget {
                                     child: SizedBox(
                                       width: 20,
                                       height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.5,
+                                      child: AmorLoader(
+                                        size: 16,
                                         color: AppThemeKit.onPrimary,
                                       ),
                                     ),
@@ -670,12 +671,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               child: StreamBuilder<List<ChatMessage>>(
                 stream: _chatService.getMessages(profile.id),
                 builder: (context, snapshot) {
+                  // Premium loading: single centered loader, hide UI
                   if (snapshot.connectionState == ConnectionState.waiting && 
                       snapshot.data == null) {
                     return const Center(
-                      child: CircularProgressIndicator(
-                        color: AppThemeKit.rosePink,
-                      ),
+                      child: AmorLoader(fullScreen: true),
                     );
                   }
 

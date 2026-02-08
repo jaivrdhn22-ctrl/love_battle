@@ -9,6 +9,7 @@ import '../../../core/theme/theme.dart' show AppThemeKit;
 import '../../../shared/services/match_service.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/banners.dart';
+import '../../../shared/widgets/amor_loader.dart';
 import '../../soulmate/widgets/soulmate_game_card_interest.dart';
 import '../../soulmate/services/soulmate_service.dart';
 import '../../soulmate/services/soulmate_guess_service.dart';
@@ -332,12 +333,11 @@ class _MatchesScreenState extends State<MatchesScreen> {
         StreamBuilder<List<Map<String, dynamic>>>(
           stream: _matchService.getMatchedUsersWithTimestamp(),
           builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
+            // Premium loading: single centered loader, hide UI
+            if (snapshot.connectionState == ConnectionState.waiting && 
+                snapshot.data == null) {
               return const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(32),
-                  child: CircularProgressIndicator(),
-                ),
+                child: AmorLoader(fullScreen: true),
               );
             }
 
@@ -442,19 +442,9 @@ class _MatchesScreenState extends State<MatchesScreen> {
                       .doc(matchedUid)
                       .get(),
                   builder: (context, userSnapshot) {
+                    // Premium UX: no inline loaders - show placeholder or skip
                     if (userSnapshot.connectionState == ConnectionState.waiting) {
-                      return Container(
-                        height: 80,
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surface,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: theme.colorScheme.outlineVariant,
-                            width: 1,
-                          ),
-                        ),
-                        child: const Center(child: CircularProgressIndicator()),
-                      );
+                      return const SizedBox.shrink();
                     }
 
                     if (!userSnapshot.hasData || !userSnapshot.data!.exists) {
@@ -640,7 +630,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
             ),
           ),
           const SizedBox(height: 28),
-          const Center(child: CircularProgressIndicator()),
+          const Center(child: AmorLoader(fullScreen: true)),
         ],
       );
     }

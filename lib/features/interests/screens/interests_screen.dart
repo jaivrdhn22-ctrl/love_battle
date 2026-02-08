@@ -10,6 +10,7 @@ import '../../../shared/services/match_service.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/widgets/app_empty_state.dart';
+import '../../../shared/widgets/amor_loader.dart';
 import '../../profile/screens/full_profile_screen.dart';
 import '../../profile/models/profile_model.dart';
 
@@ -35,7 +36,7 @@ class _InterestsScreenState extends State<InterestsScreen> {
           title: const Text('Interest'),
         ),
         body: const Center(
-          child: CircularProgressIndicator(),
+          child: AmorLoader(fullScreen: true),
         ),
       );
     }
@@ -64,8 +65,10 @@ class _InterestsScreenState extends State<InterestsScreen> {
         child: StreamBuilder<List<String>>(
           stream: _likeService.getLikedUserIds(),
           builder: (context, likedSnapshot) {
-            if (likedSnapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+            // Premium loading: single centered loader, hide UI
+            if (likedSnapshot.connectionState == ConnectionState.waiting && 
+                likedSnapshot.data == null) {
+              return const Center(child: AmorLoader(fullScreen: true));
             }
 
             if (likedSnapshot.hasError) {
@@ -128,8 +131,9 @@ class _InterestsScreenState extends State<InterestsScreen> {
                           .doc(userId)
                           .get(),
                       builder: (context, userSnapshot) {
+                        // Premium UX: no inline loaders - show placeholder or skip
                         if (userSnapshot.connectionState == ConnectionState.waiting) {
-                          return _buildLoadingRow();
+                          return const SizedBox.shrink();
                         }
 
                         if (!userSnapshot.hasData || !userSnapshot.data!.exists) {
@@ -151,22 +155,6 @@ class _InterestsScreenState extends State<InterestsScreen> {
           },
         ),
       ),
-    );
-  }
-
-  Widget _buildLoadingRow() {
-    return Container(
-      height: 72,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppThemeKit.surface,
-        borderRadius: BorderRadius.circular(AppThemeKit.radius16),
-        border: Border.all(
-          color: AppThemeKit.border,
-          width: 1,
-        ),
-      ),
-      child: const Center(child: CircularProgressIndicator()),
     );
   }
 
@@ -192,9 +180,9 @@ class _InterestsScreenState extends State<InterestsScreen> {
         return StreamBuilder<DocumentSnapshot>(
           stream: profileViewStream,
           builder: (context, profileViewSnapshot) {
-            // ✅ FIXED: Remove the like existence check - let the list handle filtering
+            // Premium UX: no inline loaders - show placeholder or skip
             if (!likeSnapshot.hasData) {
-              return _buildLoadingRow();
+              return const SizedBox.shrink();
             }
 
             // ✅ FIXED: Removed the check that was hiding rows when like didn't exist

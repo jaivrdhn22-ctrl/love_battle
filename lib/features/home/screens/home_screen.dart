@@ -19,6 +19,7 @@ import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/match_popup.dart';
 import '../../../shared/widgets/card.dart';
 import '../../../shared/widgets/banners.dart';
+import '../../../shared/widgets/amor_loader.dart';
 
 // AMOR Design System v1 Colors
 class _AmorColors {
@@ -263,10 +264,8 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             // Full screen swipe card view
             if (_isLoading)
-              Center(
-                child: CircularProgressIndicator(
-                  color: _AmorColors.primaryMutedPink,
-                ),
+              const Center(
+                child: AmorLoader(fullScreen: true),
               )
             else if (_canSwipe == false)
               // Profile is hidden or paused - show blocked message

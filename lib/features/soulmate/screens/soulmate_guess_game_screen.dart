@@ -12,6 +12,7 @@ import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../core/state/social_state.dart';
 import '../../../shared/widgets/match_popup.dart';
+import '../../../shared/widgets/amor_loader.dart';
 import '../../matches/widgets/soulmate_popup.dart';
 import '../../chats/screens/chat_detail_screen.dart';
 import '../services/soulmate_guess_service.dart';
@@ -589,7 +590,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
             ),
             SafeArea(
               child: _isLoading
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const Center(child: AmorLoader())
                   : _gameProfiles == null
                       ? _buildErrorCard()
                       : SingleChildScrollView(

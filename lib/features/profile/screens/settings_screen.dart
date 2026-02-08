@@ -6,6 +6,7 @@ import '../../../core/constants/app_ui.dart';
 import '../../../core/state/user_state.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
+import '../../../shared/widgets/amor_loader.dart';
 import '../models/profile_model.dart';
 
 /// Premium Settings Screen
@@ -264,7 +265,7 @@ class _SettingsScreenState extends State<SettingsScreen>
             const Center(
               child: Padding(
                 padding: EdgeInsets.all(16.0),
-                child: CircularProgressIndicator(strokeWidth: 2),
+                child: AmorLoader(),
               ),
             )
           else ...[
