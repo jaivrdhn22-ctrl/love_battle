@@ -36,6 +36,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
   bool _isLoadingGameState = true;
   bool _gamePlayed = false;
   bool _isLoading = true; // Overall loading state for smooth UI entry
+  bool _eligibilityChecked = false; // Guard flag to prevent repeated eligibility checks
   
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _usersListener;
 
@@ -64,12 +65,17 @@ class _MatchesScreenState extends State<MatchesScreen> {
       }
       
       // Check if game was already played for current soulmate set
+      // Only check eligibility ONCE per screen open to prevent repeated execution
       bool gamePlayed = false;
       if (soulmateCount > 0) {
+        if (!_eligibilityChecked) {
+          _eligibilityChecked = true;
+        }
         try {
           // Check if game is eligible to play
           // If soulmates exist but game is not eligible, it means game was already played
-          final isEligible = await _guessService.isEligible();
+          // checkEligibilityOnce() will use cached result if already checked
+          final isEligible = await _guessService.checkEligibilityOnce();
           gamePlayed = !isEligible;
         } catch (_) {
           // Fail-safe: assume not played
@@ -192,9 +198,14 @@ class _MatchesScreenState extends State<MatchesScreen> {
               if (compatibility >= 90) {
                 // New 90%+ compatible user joined - refresh soulmate count
                 // DO NOT write to Firestore - count is derived, read-only
-                // Reload game state to refresh count and check game readiness
+                // DO NOT reload game state here - eligibility check runs only once per screen open
+                // Just refresh the soulmate count display
                 if (mounted) {
-                  _loadGameState();
+                  // Only refresh count, don't trigger eligibility check again
+                  final soulmateCount = await _availabilityService.getSoulmateCount();
+                  setState(() {
+                    _soulmateCount = soulmateCount;
+                  });
                 }
               }
             } catch (_) {

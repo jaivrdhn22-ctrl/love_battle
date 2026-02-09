@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../core/constants/app_routes.dart';
+import '../../core/constants/app_ui.dart';
 import '../../core/theme/theme.dart';
 import '../../features/profile/models/profile_model.dart';
 import '../../features/profile/screens/photo_viewer_screen.dart';
@@ -33,39 +35,49 @@ class PremiumProfileCard extends StatefulWidget {
   State<PremiumProfileCard> createState() => _PremiumProfileCardState();
 }
 
-class _PremiumProfileCardState extends State<PremiumProfileCard> {
+class _PremiumProfileCardState extends State<PremiumProfileCard>
+    with AutomaticKeepAliveClientMixin {
   late ScrollController _scrollController;
-  double _scrollOffset = 0.0;
-  double _maxScrollExtent = 0.0;
   double _scrollProgress = 0.0;
+
+  // 🔴 STEP 1 — ADDED THIS VARIABLE
+  final ValueNotifier<double> _scrollNotifier = ValueNotifier(0.0);
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
     super.initState();
     _scrollController = ScrollController();
-    _scrollController.addListener(() {
-      setState(() {
-        _scrollOffset = _scrollController.offset;
-        _maxScrollExtent = _scrollController.position.maxScrollExtent;
-        
-        // Calculate scroll progress (0.0 to 1.0) and notify parent
-        if (_maxScrollExtent > 0) {
-          final progress = (_scrollOffset / _maxScrollExtent).clamp(0.0, 1.0);
-          _scrollProgress = progress;
-          widget.onScrollProgress?.call(progress);
-        }
-      });
-    });
+    _scrollController.addListener(_onScroll);
+  }
+
+  // 🔴 STEP 2 — MODIFIED _onScroll() (MOST IMPORTANT)
+  void _onScroll() {
+    final offset = _scrollController.offset;
+    final maxExtent = _scrollController.position.maxScrollExtent;
+
+    if (maxExtent > 0) {
+      final progress = (offset / maxExtent).clamp(0.0, 1.0);
+
+      _scrollProgress = progress;
+      _scrollNotifier.value = progress; // 🔥 update only notifier
+      widget.onScrollProgress?.call(progress);
+    }
   }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
+    _scrollNotifier.dispose(); // 🔴 STEP 3 — ADDED THIS
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    super.build(context); // Required for AutomaticKeepAliveClientMixin
     // UI-level validation: filter out null, empty, or whitespace-only URLs
     final validPhotos = widget.profile.validPhotos
         .where((url) {
@@ -138,7 +150,6 @@ class _StorytellingFeedSliver extends StatelessWidget {
     final screenHeight = mediaQuery.size.height;
 
     final heroPhoto = photos.first;
-    final remainingPhotos = photos.skip(1).toList();
 
     // FIX 1: Hero is 90% of screen, not 100%
     final heroHeight = screenHeight * 0.9;
@@ -150,10 +161,13 @@ class _StorytellingFeedSliver extends StatelessWidget {
         ? "This user hasn't added a bio yet." 
         : trimmedBio;
 
-    return SliverList(
-      delegate: SliverChildListDelegate([
-        // ✅ HERO — 90% OF SCREEN
-        SizedBox(
+    // Build dynamic layout based on photo count
+    final List<Widget> contentBlocks = [];
+
+    // 1. HERO PHOTO (Photo 1) - Always first
+    contentBlocks.add(
+      RepaintBoundary(
+        child: SizedBox(
           height: heroHeight,
           child: _HeroPhotoBlock(
             photoUrl: heroPhoto,
@@ -166,12 +180,16 @@ class _StorytellingFeedSliver extends StatelessWidget {
             photoIndex: 0,
           ),
         ),
+      ),
+    );
 
-        // ✅ GUARANTEED GAP after hero to ensure About Me is visible
-        const SizedBox(height: 60),
+    // Gap after hero
+    contentBlocks.add(const SizedBox(height: 60));
 
-        // ✅ ABOUT ME — ALWAYS VISIBLE (no conditional rendering)
-        Padding(
+    // 2. ABOUT ME - Always second
+    contentBlocks.add(
+      RepaintBoundary(
+        child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: _InfoCard(
             child: Column(
@@ -198,24 +216,220 @@ class _StorytellingFeedSliver extends StatelessWidget {
             ),
           ),
         ),
-        // Premium rhythm between cards
-        const SizedBox(height: 20),
+      ),
+    );
+    contentBlocks.add(const SizedBox(height: 20));
 
-        // ✅ REMAINING PHOTOS (after About Me)
-        for (int i = 0; i < remainingPhotos.length; i++) ...[
-          _PhotoBlock(
-            photoUrl: remainingPhotos[i],
-            screenWidth: screenWidth,
-            height: screenHeight * 0.65, // FIX 4: Taller photos
-            allPhotos: photos,
-            photoIndex: i + 1, // Index in full photos list (hero is 0, so remaining start at 1)
+    // Dynamic photo and content ordering based on photo count
+    final photoCount = photos.length;
+
+    if (photoCount == 1) {
+      // 1 PHOTO: About me → Personality → Interests → Basic info
+      contentBlocks.add(const SizedBox(height: 40));
+      contentBlocks.add(
+        RepaintBoundary(
+          child: _PersonalityInsightsSection(profileId: profile.id),
+        ),
+      );
+      contentBlocks.add(const SizedBox(height: 28));
+    } else if (photoCount == 2) {
+      // 2 PHOTOS: About me → Photo 2 → Personality → Interests → Basic info
+      if (photos.length > 1) {
+        contentBlocks.add(
+          RepaintBoundary(
+            child: _PhotoBlock(
+              photoUrl: photos[1],
+              screenWidth: screenWidth,
+              height: screenHeight * 0.65,
+              allPhotos: photos,
+              photoIndex: 1,
+            ),
           ),
-          const SizedBox(height: 28),
-        ],
+        );
+        contentBlocks.add(const SizedBox(height: 28));
+      }
+      contentBlocks.add(const SizedBox(height: 40));
+      contentBlocks.add(
+        RepaintBoundary(
+          child: _PersonalityInsightsSection(profileId: profile.id),
+        ),
+      );
+      contentBlocks.add(const SizedBox(height: 28));
+    } else if (photoCount == 3) {
+      // 3 PHOTOS: About me → Photo 2 → Photo 3 → Personality → Interests → Basic info
+      if (photos.length > 1) {
+        contentBlocks.add(
+          RepaintBoundary(
+            child: _PhotoBlock(
+              photoUrl: photos[1],
+              screenWidth: screenWidth,
+              height: screenHeight * 0.65,
+              allPhotos: photos,
+              photoIndex: 1,
+            ),
+          ),
+        );
+        contentBlocks.add(const SizedBox(height: 28));
+      }
+      if (photos.length > 2) {
+        contentBlocks.add(
+          RepaintBoundary(
+            child: _PhotoBlock(
+              photoUrl: photos[2],
+              screenWidth: screenWidth,
+              height: screenHeight * 0.65,
+              allPhotos: photos,
+              photoIndex: 2,
+            ),
+          ),
+        );
+        contentBlocks.add(const SizedBox(height: 28));
+      }
+      contentBlocks.add(const SizedBox(height: 40));
+      contentBlocks.add(
+        RepaintBoundary(
+          child: _PersonalityInsightsSection(profileId: profile.id),
+        ),
+      );
+      contentBlocks.add(const SizedBox(height: 28));
+    } else if (photoCount == 4) {
+      // 4 PHOTOS: About me → Photo 2 → Photo 3 → Personality → Photo 4 → Interests → Basic info
+      if (photos.length > 1) {
+        contentBlocks.add(
+          RepaintBoundary(
+            child: _PhotoBlock(
+              photoUrl: photos[1],
+              screenWidth: screenWidth,
+              height: screenHeight * 0.65,
+              allPhotos: photos,
+              photoIndex: 1,
+            ),
+          ),
+        );
+        contentBlocks.add(const SizedBox(height: 28));
+      }
+      if (photos.length > 2) {
+        contentBlocks.add(
+          RepaintBoundary(
+            child: _PhotoBlock(
+              photoUrl: photos[2],
+              screenWidth: screenWidth,
+              height: screenHeight * 0.65,
+              allPhotos: photos,
+              photoIndex: 2,
+            ),
+          ),
+        );
+        contentBlocks.add(const SizedBox(height: 28));
+      }
+      contentBlocks.add(const SizedBox(height: 40));
+      contentBlocks.add(
+        RepaintBoundary(
+          child: _PersonalityInsightsSection(profileId: profile.id),
+        ),
+      );
+      contentBlocks.add(const SizedBox(height: 28));
+      if (photos.length > 3) {
+        contentBlocks.add(
+          RepaintBoundary(
+            child: _PhotoBlock(
+              photoUrl: photos[3],
+              screenWidth: screenWidth,
+              height: screenHeight * 0.65,
+              allPhotos: photos,
+              photoIndex: 3,
+            ),
+          ),
+        );
+        contentBlocks.add(const SizedBox(height: 28));
+      }
+    } else if (photoCount >= 5) {
+      // 5+ PHOTOS: About me → Photo 2 → Photo 3 → Personality → Photo 4 → Photo 5 → Interests → Basic info
+      if (photos.length > 1) {
+        contentBlocks.add(
+          RepaintBoundary(
+            child: _PhotoBlock(
+              photoUrl: photos[1],
+              screenWidth: screenWidth,
+              height: screenHeight * 0.65,
+              allPhotos: photos,
+              photoIndex: 1,
+            ),
+          ),
+        );
+        contentBlocks.add(const SizedBox(height: 28));
+      }
+      if (photos.length > 2) {
+        contentBlocks.add(
+          RepaintBoundary(
+            child: _PhotoBlock(
+              photoUrl: photos[2],
+              screenWidth: screenWidth,
+              height: screenHeight * 0.65,
+              allPhotos: photos,
+              photoIndex: 2,
+            ),
+          ),
+        );
+        contentBlocks.add(const SizedBox(height: 28));
+      }
+      contentBlocks.add(const SizedBox(height: 40));
+      contentBlocks.add(
+        RepaintBoundary(
+          child: _PersonalityInsightsSection(profileId: profile.id),
+        ),
+      );
+      contentBlocks.add(const SizedBox(height: 28));
+      if (photos.length > 3) {
+        contentBlocks.add(
+          RepaintBoundary(
+            child: _PhotoBlock(
+              photoUrl: photos[3],
+              screenWidth: screenWidth,
+              height: screenHeight * 0.65,
+              allPhotos: photos,
+              photoIndex: 3,
+            ),
+          ),
+        );
+        contentBlocks.add(const SizedBox(height: 28));
+      }
+      if (photos.length > 4) {
+        contentBlocks.add(
+          RepaintBoundary(
+            child: _PhotoBlock(
+              photoUrl: photos[4],
+              screenWidth: screenWidth,
+              height: screenHeight * 0.65,
+              allPhotos: photos,
+              photoIndex: 4,
+            ),
+          ),
+        );
+        contentBlocks.add(const SizedBox(height: 28));
+      }
+      // Handle additional photos beyond 5 (if any)
+      for (int i = 5; i < photos.length; i++) {
+        contentBlocks.add(
+          RepaintBoundary(
+            child: _PhotoBlock(
+              photoUrl: photos[i],
+              screenWidth: screenWidth,
+              height: screenHeight * 0.65,
+              allPhotos: photos,
+              photoIndex: i,
+            ),
+          ),
+        );
+        contentBlocks.add(const SizedBox(height: 28));
+      }
+    }
 
-        // ✅ INTERESTS CARD
-        if (profile.interests.isNotEmpty) ...[
-          Padding(
+    // INTERESTS CARD - Always after photos and personality
+    if (profile.interests.isNotEmpty) {
+      contentBlocks.add(
+        RepaintBoundary(
+          child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: _InfoCard(
               child: Column(
@@ -264,11 +478,15 @@ class _StorytellingFeedSliver extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 20),
-        ],
+        ),
+      );
+      contentBlocks.add(const SizedBox(height: 20));
+    }
 
-        // ✅ BASIC INFO CARD
-        Padding(
+    // BASIC INFO CARD - Always last
+    contentBlocks.add(
+      RepaintBoundary(
+        child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: _InfoCard(
             child: Column(
@@ -301,9 +519,14 @@ class _StorytellingFeedSliver extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
 
-        const SizedBox(height: 100),
-      ]),
+    // Bottom gap
+    contentBlocks.add(const SizedBox(height: 100));
+
+    return SliverList(
+      delegate: SliverChildListDelegate(contentBlocks),
     );
   }
 }
@@ -368,6 +591,9 @@ class _HeroPhotoBlock extends StatelessWidget {
                     width: screenWidth,
                     height: height,
                     fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                    filterQuality: FilterQuality.low,
+                    cacheWidth: screenWidth.toInt(),
                     frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
                       if (wasSynchronouslyLoaded) return child;
                       return AnimatedOpacity(
@@ -555,6 +781,9 @@ class _PhotoBlock extends StatelessWidget {
               width: screenWidth - 32,
               height: height,
               fit: BoxFit.cover,
+              gaplessPlayback: true,
+              filterQuality: FilterQuality.low,
+              cacheWidth: (screenWidth - 32).toInt(),
               frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
                 if (wasSynchronouslyLoaded) return child;
                 return AnimatedOpacity(
@@ -615,6 +844,55 @@ class _InfoCard extends StatelessWidget {
         ],
       ),
       child: child,
+    );
+  }
+}
+
+/// Premium glass card for Personality section
+/// Glass background with subtle shadow and rounded 28+ corners
+class _PremiumGlassCard extends StatelessWidget {
+  const _PremiumGlassCard({
+    required this.child,
+  });
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppUI.r28),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppUI.r28),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.white.withOpacity(0.92),
+              Colors.white.withOpacity(0.82),
+            ],
+          ),
+          border: Border.all(
+            color: Colors.white.withOpacity(0.35),
+            width: 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 24,
+              offset: const Offset(0, 12),
+            ),
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: child,
+      ),
     );
   }
 }
@@ -774,6 +1052,220 @@ class _PremiumProfileButtonState extends State<_PremiumProfileButton> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Helper function to get personality traits from soulmate answers
+/// Returns max 5 traits, avoiding duplicates in meaning
+List<String> _getPersonalityTraits(Map<String, int> answers) {
+  final traits = <String>[];
+  
+  // Define trait mapping for each question
+  final questionOrder = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10', 'q11', 'q12'];
+  
+  // Process questions in order and collect traits
+  for (final qId in questionOrder) {
+    if (traits.length >= 5) break;
+    if (!answers.containsKey(qId)) continue;
+    
+    final answer = answers[qId]!;
+    String trait;
+    
+    switch (qId) {
+      case 'q1':
+        trait = answer == 0 ? 'Loves cozy time' : 'Adventure seeker';
+        break;
+      case 'q2':
+        trait = answer == 0 ? 'Coffee date person' : 'Fun activity date';
+        break;
+      case 'q3':
+        trait = answer == 0 ? 'Emotionally deep' : 'Spontaneous energy';
+        break;
+      case 'q4':
+        trait = answer == 0 ? 'Texts all day' : 'Call over text';
+        break;
+      case 'q5':
+        trait = answer == 0 ? 'Talks things out' : 'Needs space first';
+        break;
+      case 'q6':
+        trait = answer == 0 ? 'Morning person' : 'Night owl';
+        break;
+      case 'q7':
+        trait = answer == 0 ? 'Passionate lover' : 'Calm & steady';
+        break;
+      case 'q8':
+        trait = answer == 0 ? 'Team decision maker' : 'Trusts intuition';
+        break;
+      case 'q9':
+        trait = answer == 0 ? 'One-on-one person' : 'Social butterfly';
+        break;
+      case 'q10':
+        trait = answer == 0 ? 'Expresses with words' : 'Shows through actions';
+        break;
+      case 'q11':
+        trait = answer == 0 ? 'Planner' : 'Go with flow';
+        break;
+      case 'q12':
+        trait = answer == 0 ? 'Ambitious & driven' : 'Balance focused';
+        break;
+      default:
+        continue;
+    }
+    
+    traits.add(trait);
+  }
+  
+  // Return max 5 traits
+  return traits.take(5).toList();
+}
+
+/// Personality Insights Section - Premium UI component
+/// Fetches soulmate answers and displays personality traits
+class _PersonalityInsightsSection extends StatefulWidget {
+  const _PersonalityInsightsSection({
+    required this.profileId,
+  });
+
+  final String profileId;
+
+  @override
+  State<_PersonalityInsightsSection> createState() => _PersonalityInsightsSectionState();
+}
+
+class _PersonalityInsightsSectionState extends State<_PersonalityInsightsSection>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _fadeController;
+  late Animation<double> _fadeAnimation;
+  List<String>? _cachedTraits;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fadeController = AnimationController(
+      duration: const Duration(milliseconds: 600),
+      vsync: this,
+    );
+    _fadeAnimation = CurvedAnimation(
+      parent: _fadeController,
+      curve: Curves.easeOut,
+    );
+    
+    // Fetch personality data once in initState
+    _loadPersonalityData();
+  }
+
+  Future<void> _loadPersonalityData() async {
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.profileId)
+          .get();
+
+      List<String>? traits;
+
+      if (snapshot.exists) {
+        final userData = snapshot.data();
+        final soulmateData = userData?['soulmateData'];
+
+        if (soulmateData is Map) {
+          final answers = soulmateData['answers'];
+
+          if (answers is Map) {
+            final answersMap = <String, int>{};
+            answers.forEach((key, value) {
+              if (key is String && value is int) {
+                answersMap[key] = value;
+              }
+            });
+
+            if (answersMap.isNotEmpty) {
+              traits = _getPersonalityTraits(answersMap);
+            }
+          }
+        }
+      }
+
+      if (!mounted) return;
+
+      // 🔥 SINGLE setState only once (NO multiple rebuilds)
+      setState(() {
+        _cachedTraits = traits;
+        _isLoading = false;
+      });
+
+      _fadeController.forward();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _cachedTraits = null;
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _fadeController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const SizedBox.shrink();
+    }
+
+    if (_cachedTraits == null || _cachedTraits!.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return FadeTransition(
+      opacity: _fadeAnimation,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: _PremiumGlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Personality',
+                style: AppThemeKit.headlineSmall.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: _AmorColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: _cachedTraits!.map((trait) {
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 14,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppThemeKit.rosePink.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                    child: Text(
+                      trait,
+                      style: AppThemeKit.bodyMedium.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: _AmorColors.textPrimary,
+                        fontSize: 14,
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
