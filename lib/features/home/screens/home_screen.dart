@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -48,9 +47,9 @@ class _HomeScreenState extends State<HomeScreen> {
   List<AmityProfile> _recommendedProfiles = [];
   bool _isLoading = true;
   String? _errorMessage;
-  Timer? _gameCheckTimer;
   bool _gameAvailable = false;
   bool? _canSwipe; // null = checking, true = can swipe, false = blocked
+  bool _eligibilityChecked = false; // Guard flag to prevent repeated eligibility checks
 
   bool get _isFemale => widget.gender.toLowerCase() == 'female';
 
@@ -62,14 +61,15 @@ class _HomeScreenState extends State<HomeScreen> {
     _markHomeAsSeen();
     _updateUserActivity();
     
-    _gameCheckTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (mounted) {
-        _checkGameAvailability();
-      }
-    });
-    
-    // Initial check
-    _checkGameAvailability();
+    // Run soulmate eligibility check ONLY ONCE using Future.microtask
+    // This ensures it runs after first frame render without blocking UI
+    if (!_eligibilityChecked) {
+      _eligibilityChecked = true;
+      Future.microtask(() async {
+        if (!mounted) return;
+        await _checkGameAvailability();
+      });
+    }
   }
 
   /// Update user activity when app opens
@@ -128,7 +128,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
-    _gameCheckTimer?.cancel();
     super.dispose();
   }
 
@@ -317,8 +316,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     : _profiles,
                 onProfileTap: (profile) => _openProfile(context, profile),
                 onSwipe: () {
-                  // Check game availability (no swipe count requirement)
-                  _checkGameAvailability();
+                  // Swipe action - do not trigger eligibility check here
+                  // Eligibility check runs only once in initState
                 },
               ),
             
@@ -433,7 +432,7 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
   final AuthService _authService = AuthService();
   bool _isProcessingLike = false;
   final Set<String> _processedProfiles = {};
-  double _scrollProgress = 0.0;
+  final ValueNotifier<double> _scrollProgress = ValueNotifier(0.0);
 
   Future<void> _handleAction(bool liked, AmityProfile profile) async {
     if (!mounted || _isProcessingLike || _processedProfiles.contains(profile.id)) {
@@ -448,13 +447,13 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
     if (_currentIndex < widget.profiles.length - 1) {
       setState(() {
         _currentIndex++;
-        _scrollProgress = 0.0; // Reset scroll progress for new profile
       });
+      _scrollProgress.value = 0.0; // Reset scroll progress for new profile
     } else {
       setState(() {
         _currentIndex = widget.profiles.length;
-        _scrollProgress = 0.0;
       });
+      _scrollProgress.value = 0.0;
     }
 
     widget.onSwipe();
@@ -580,6 +579,11 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
     }
   }
 
+  @override
+  void dispose() {
+    _scrollProgress.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -667,9 +671,7 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
                     child: PremiumProfileCard(
                       profile: activeProfile,
                       onScrollProgress: (progress) {
-                        setState(() {
-                          _scrollProgress = progress;
-                        });
+                        _scrollProgress.value = progress;
                       },
                     ),
                   ),
@@ -677,44 +679,47 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
 
               // Action buttons - floating buttons only, no background panel
               // Appear after scrolling through content
-              if (_scrollProgress >= 0.75)
-                Positioned(
-                  bottom: 48,
-                  left: 0,
-                  right: 0,
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween<double>(
-                      begin: 0.0,
-                      end: ((_scrollProgress - 0.75) / 0.25).clamp(0.0, 1.0),
+              ValueListenableBuilder<double>(
+                valueListenable: _scrollProgress,
+                builder: (context, progress, child) {
+                  if (progress < 0.75) return const SizedBox.shrink();
+
+                  return Positioned(
+                    bottom: 48,
+                    left: 0,
+                    right: 0,
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween<double>(
+                        begin: 0.0,
+                        end: ((progress - 0.75) / 0.25).clamp(0.0, 1.0),
+                      ),
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, opacity, child) {
+                        return Opacity(
+                          opacity: opacity,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              _ActionButton(
+                                icon: Icons.close_rounded,
+                                color: _AmorColors.textSecondary,
+                                onTap: () => _handleAction(false, activeProfile),
+                              ),
+                              const SizedBox(width: 24),
+                              _ActionButton(
+                                icon: Icons.favorite_rounded,
+                                color: _AmorColors.primaryMutedPink,
+                                onTap: () => _handleAction(true, activeProfile),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
-                    duration: const Duration(milliseconds: 300),
-                    curve: Curves.easeOutCubic,
-                    builder: (context, opacity, child) {
-                      return Opacity(
-                        opacity: opacity,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            // Pass button
-                            _ActionButton(
-                              icon: Icons.close_rounded,
-                              color: _AmorColors.textSecondary,
-                              onTap: () =>
-                                  _handleAction(false, activeProfile),
-                            ),
-                            const SizedBox(width: 24),
-                            // Like button
-                            _ActionButton(
-                              icon: Icons.favorite_rounded,
-                              color: _AmorColors.primaryMutedPink,
-                              onTap: () => _handleAction(true, activeProfile),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ),
+                  );
+                },
+              ),
             ],
           )
         : Center(

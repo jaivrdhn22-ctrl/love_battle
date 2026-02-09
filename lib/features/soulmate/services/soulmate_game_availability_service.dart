@@ -40,7 +40,8 @@ class SoulmateGameAvailabilityService {
       }
 
       // Check if game is eligible (soulmate exists and game conditions met)
-      final isEligible = await _guessService.isEligible();
+      // Use checkEligibilityOnce() to prevent repeated execution
+      final isEligible = await _guessService.checkEligibilityOnce();
       if (isEligible) {
         return true;
       }

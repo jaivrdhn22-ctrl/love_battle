@@ -110,6 +110,10 @@ class SoulmateGuessService {
   
   // Cache for game state to avoid repeated Firestore reads
   SoulmateGameState? _cachedGameState;
+  
+  // Protection flag to prevent repeated eligibility checks
+  bool _alreadyChecked = false;
+  bool? _cachedEligibilityResult;
 
   /// Minimum compatibility threshold for game eligibility
   static const int _minCompatibilityThreshold = 90;
@@ -183,6 +187,30 @@ class SoulmateGuessService {
     _cachedDecoys = null;
     // Clear cached game state to force refresh
     _cachedGameState = null;
+    // Reset eligibility check flag for new session
+    _alreadyChecked = false;
+    _cachedEligibilityResult = null;
+  }
+
+  /// Check eligibility ONCE per session - prevents repeated execution
+  /// This is the safe method that should be called from UI screens
+  /// Returns cached result if already checked in this session
+  Future<bool> checkEligibilityOnce() async {
+    if (_alreadyChecked && _cachedEligibilityResult != null) {
+      return _cachedEligibilityResult!;
+    }
+    
+    _alreadyChecked = true;
+    print("SOULMATE CHECK RUNNING ONCE");
+    
+    try {
+      final result = await isEligible();
+      _cachedEligibilityResult = result;
+      return result;
+    } catch (e) {
+      _cachedEligibilityResult = false;
+      return false;
+    }
   }
 
   /// Check if user is eligible to play the game
@@ -195,6 +223,8 @@ class SoulmateGuessService {
   /// - Logs errors internally for debugging
   /// - Returns false on error (gracefully skips session)
   /// - Does NOT permanently disable game
+  /// 
+  /// NOTE: Use checkEligibilityOnce() from UI screens to prevent repeated execution
   Future<bool> isEligible() async {
     try {
       // Load game state from Firestore
@@ -817,20 +847,24 @@ class SoulmateGuessService {
   /// - Soulmate candidate exists (>= 90% compatibility)
   /// - Game not permanently revealed
   /// - Game has not been played for current soulmate set
+  /// 
+  /// NOTE: Uses checkEligibilityOnce() to prevent repeated execution
   Future<bool> get gameAvailable async {
-    // Evaluate eligibility
-    return await isEligible();
+    // Evaluate eligibility once per session
+    return await checkEligibilityOnce();
   }
 
   /// Check if game is truly prepared (can prepare 5 profiles)
   /// Returns true if prepareGameData can successfully return 5 profiles (with placeholders if needed)
   /// Decoys are optional, so this returns true if soulmate exists and game is eligible
   /// This is equivalent to gameAvailable since decoys no longer block game availability
+  /// 
+  /// NOTE: Uses checkEligibilityOnce() to prevent repeated execution
   Future<bool> isGamePrepared() async {
     try {
       // Game is prepared if soulmate exists and game is eligible
       // Decoys are optional and don't affect availability
-      return await isEligible();
+      return await checkEligibilityOnce();
     } catch (e) {
       if (kDebugMode) {
         debugPrint('[SoulmateGuessService] isGamePrepared: Error checking game preparation: $e');
