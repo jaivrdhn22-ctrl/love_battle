@@ -430,6 +430,37 @@ class RecommendationService {
         // Fail-safe: continue without liked filter if query fails
       }
 
+      // AMOR safety filter: remove already matched users from discover feed
+      // Fetch matched user IDs once for efficiency, fail silently if query fails
+      final matchedUserIds = <String>{};
+      try {
+        final matchesSnapshot = await _db
+            .collection('matches')
+            .where('users', arrayContains: currentUid)
+            .where('isActive', isEqualTo: true)
+            .get();
+        for (var doc in matchesSnapshot.docs) {
+          final data = doc.data();
+          final users = (data['users'] as List<dynamic>?)
+                  ?.map((e) => e.toString())
+                  .where((e) => e.isNotEmpty)
+                  .toList() ??
+              [];
+          // Extract the other user ID (not current user)
+          for (var uid in users) {
+            if (uid != currentUid && uid.isNotEmpty) {
+              matchedUserIds.add(uid);
+            }
+          }
+        }
+      } catch (e) {
+        // Fail-safe: continue without matched filter if query fails
+        // Must not break feed if matches collection is empty or query fails
+        if (kDebugMode) {
+          debugPrint('[RecommendationService] Error fetching matched users: $e');
+        }
+      }
+
       // Get passed user IDs (if stored in Firestore - for now we'll skip this)
       // In Phase-1, passes might not be stored, so we'll just use liked filter
 
@@ -439,6 +470,9 @@ class RecommendationService {
 
       for (var doc in documents) {
         if (doc.id == currentUid) continue;
+
+        // AMOR safety filter: skip already matched users
+        if (matchedUserIds.contains(doc.id)) continue;
 
         final data = doc.data();
         if (data == null) continue;
@@ -565,6 +599,124 @@ class RecommendationService {
       final results = await Future.wait(compatibilityFutures);
       profilesWithMetadata.addAll(results);
 
+      // AMOR FIX: Ensure soulmate is always in feed even if filtered earlier
+      // Check if soulmate exists and is not already in the list
+      try {
+        final soulmateUid = await _soulmateGuessService.getSoulmateUid();
+        if (soulmateUid != null && soulmateUid != currentUid) {
+          // Check if soulmate is already in profilesWithMetadata
+          final soulmateAlreadyPresent = profilesWithMetadata.any((p) => p.profile.id == soulmateUid);
+          
+          if (!soulmateAlreadyPresent) {
+            // Soulmate not in list - fetch manually from Firestore
+            final soulmateDoc = await _db.collection('users').doc(soulmateUid).get();
+            
+            if (soulmateDoc.exists) {
+              final soulmateData = soulmateDoc.data();
+              if (soulmateData != null) {
+                // Validate: not current user, not paused, showInDiscover true
+                final profilePaused = soulmateData['profilePaused'] as bool? ?? false;
+                final showInDiscover = soulmateData['showInDiscover'] as bool? ?? true;
+                
+                if (profilePaused != true && showInDiscover == true) {
+                  // Check if not matched
+                  final isMatched = matchedUserIds.contains(soulmateUid);
+                  
+                  if (!isMatched) {
+                    // Check if permanently revealed (getSoulmateUid already handles this, but double-check)
+                    final shouldShow = await _shouldShowSoulmate(soulmateUid);
+                    
+                    if (shouldShow) {
+                      // Create profile
+                      final soulmateProfile = _userService.documentToProfile(soulmateDoc);
+                      
+                      if (soulmateProfile != null) {
+                        // Extract algo scores with safe defaults
+                        final algoScores = _extractAlgoScores(soulmateData);
+                        var visibilityScore = algoScores['visibilityScore'] as int;
+                        final activityScore = algoScores['activityScore'] as int;
+                        final desirabilityScore = algoScores['desirabilityScore'] as int;
+                        final lastActiveAt = algoScores['lastActiveAt'] as DateTime?;
+                        
+                        // Extract algo object for desperate swiper check
+                        final algo = soulmateData['algo'];
+                        
+                        // Apply desperate swiper penalty
+                        visibilityScore = _applyDesperateSwiperPenalty(
+                          visibilityScore: visibilityScore,
+                          algo: algo,
+                        );
+                        
+                        // Extract createdAt for new user boost
+                        DateTime? createdAt;
+                        final createdAtTimestamp = soulmateData['createdAt'];
+                        if (createdAtTimestamp is Timestamp) {
+                          createdAt = createdAtTimestamp.toDate();
+                        }
+                        
+                        // Check if liked
+                        final isLiked = likedUserIds.contains(soulmateUid);
+                        final isPassed = false; // Phase-1: passes not stored
+                        final randomFactor = _random.nextDouble();
+                        final profileCampus = soulmateData['campus']?.toString() ?? '';
+                        
+                        // Calculate compatibility
+                        final compatibility = await SoulmateService.getCompatibility(currentUid, soulmateUid);
+                        
+                        // Apply new user boost
+                        final boostedScores = _applyNewUserBoost(
+                          visibilityScore: visibilityScore,
+                          activityScore: activityScore,
+                          createdAt: createdAt,
+                        );
+                        
+                        // Calculate final ranking score
+                        final finalScore = calculateFinalScore(
+                          compatibility: compatibility,
+                          visibilityScore: boostedScores['visibilityScore']!,
+                          activityScore: boostedScores['activityScore']!,
+                          desirabilityScore: desirabilityScore,
+                          lastActiveAt: lastActiveAt,
+                        );
+                        
+                        // Create _ProfileWithMetadata manually
+                        final soulmateMetadata = _ProfileWithMetadata(
+                          profile: soulmateProfile,
+                          document: soulmateDoc,
+                          compatibility: compatibility,
+                          lastActiveAt: lastActiveAt,
+                          campus: profileCampus,
+                          isLiked: isLiked,
+                          isPassed: isPassed,
+                          randomFactor: randomFactor,
+                          visibilityScore: boostedScores['visibilityScore']!,
+                          activityScore: boostedScores['activityScore']!,
+                          desirabilityScore: desirabilityScore,
+                          createdAt: createdAt,
+                          finalScore: finalScore,
+                        );
+                        
+                        // Add to profilesWithMetadata list
+                        profilesWithMetadata.add(soulmateMetadata);
+                        
+                        if (kDebugMode) {
+                          debugPrint('[AMOR FIX] Soulmate manually inserted into feed');
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      } catch (e) {
+        // Fail-safe: if fetch fails, do nothing (soulmate may not exist or fetch may fail)
+        if (kDebugMode) {
+          debugPrint('[RecommendationService] Error manually fetching soulmate: $e');
+        }
+      }
+
       // Apply mutual destiny push to all profiles (batch operation)
       // Note: We apply this boost by adjusting finalScore directly since visibilityScore is final
       for (var profileMeta in profilesWithMetadata) {
@@ -615,25 +767,8 @@ class RecommendationService {
               debugPrint('[RecommendationService] Soulmate protection: Filtered out soulmate UID: $soulmateUid');
             }
             soulmateProfile = null; // Don't reinsert
-          } else {
-            // Check missed soulmate reinsertion logic
-            final lastShownAt = await _getLastSoulmateShownAt();
-            if (lastShownAt != null) {
-              final now = DateTime.now();
-              final hoursSinceShown = now.difference(lastShownAt).inHours;
-              
-              // If soulmate was shown less than 48h ago and was passed, don't reinsert yet
-              // (We'll check if it was passed by checking if it's not liked)
-              if (hoursSinceShown < 48 && !soulmateProfile.isLiked) {
-                // Soulmate was shown recently and wasn't liked (likely passed)
-                // Don't reinsert yet
-                if (kDebugMode) {
-                  debugPrint('[RecommendationService] Soulmate reinsertion: Too soon (<48h), skipping');
-                }
-                soulmateProfile = null;
-              }
-            }
           }
+          // NOTE: Removed 48-hour cooldown logic - soulmate always appears unless matched/paused/blocked
         }
       }
 
@@ -655,10 +790,22 @@ class RecommendationService {
               : 0;
           
           // Filter to only include top 60% by visibilityScore
-          profilesWithMetadata.removeWhere((p) => p.visibilityScore < minVisibilityScore);
+          // AMOR FIX: Never filter out soulmate profile
+          var soulmateBypassed = false;
+          profilesWithMetadata.removeWhere((p) {
+            if (soulmateUid != null && p.profile.id == soulmateUid) {
+              // NEVER filter soulmate
+              soulmateBypassed = true;
+              return false;
+            }
+            return p.visibilityScore < minVisibilityScore;
+          });
           
           if (kDebugMode) {
             debugPrint('[RecommendationService] Girl protection: Filtered to top 60% by visibilityScore (min: $minVisibilityScore)');
+            if (soulmateBypassed) {
+              debugPrint('[AMOR FIX] Soulmate bypassed girl protection filter');
+            }
           }
         } catch (e) {
           // Fail-safe: if filter fails, continue without filtering
@@ -675,60 +822,60 @@ class RecommendationService {
         return b.finalScore.compareTo(a.finalScore);
       });
 
-      // SOULMATE DESTINY ENGINE: Apply soulmate priority boost
-      // Rules: Don't show in first 10, eligible between 15-40, add +300 boost in that range
+      // SOULMATE DESTINY ENGINE: Universal adaptive placement
+      // Uses percentage-based positioning (15%-35% of feed) for natural, never-forced placement
       if (soulmateProfile != null) {
         try {
-          // Apply +300 boost to soulmate's finalScore
-          soulmateProfile.finalScore += 300.0;
+          // Store in local variable for null-safety in closures
+          final soulmate = soulmateProfile;
+          final total = profilesWithMetadata.length;
           
-          // Re-sort with boosted soulmate
-          profilesWithMetadata.add(soulmateProfile);
-          profilesWithMetadata.sort((a, b) => b.finalScore.compareTo(a.finalScore));
-          
-          // Find soulmate's position after sorting
-          final soulmateIndex = profilesWithMetadata.indexWhere((p) => p.profile.id == soulmateUid);
-          
-          if (soulmateIndex != -1) {
-            // Check if soulmate is in valid range (15-40, 0-indexed: 14-39)
-            if (soulmateIndex < 10) {
-              // Too early - move to position 15 (index 14)
-              if (profilesWithMetadata.length > 14) {
-                profilesWithMetadata.removeAt(soulmateIndex);
-                profilesWithMetadata.insert(14, soulmateProfile);
-                if (kDebugMode) {
-                  debugPrint('[RecommendationService] Soulmate boost: Moved to position 15 (was at $soulmateIndex)');
-                }
-              } else {
-                // Not enough profiles - place at end
-                profilesWithMetadata.removeAt(soulmateIndex);
-                profilesWithMetadata.add(soulmateProfile);
-                if (kDebugMode) {
-                  debugPrint('[RecommendationService] Soulmate boost: Moved to end (not enough profiles)');
-                }
-              }
-            } else if (soulmateIndex > 39) {
-              // Too late - move to position 40 (index 39) or earlier if possible
-              profilesWithMetadata.removeAt(soulmateIndex);
-              final targetIndex = profilesWithMetadata.length > 39 ? 39 : profilesWithMetadata.length;
-              profilesWithMetadata.insert(targetIndex, soulmateProfile);
-              if (kDebugMode) {
-                debugPrint('[RecommendationService] Soulmate boost: Moved to position ${targetIndex + 1} (was at ${soulmateIndex + 1})');
-              }
-            } else {
-              // Soulmate is in valid range (15-40) - keep boosted position
-              if (kDebugMode) {
-                debugPrint('[RecommendationService] Soulmate boost: In valid range at position ${soulmateIndex + 1}');
-              }
+          if (total > 5) {
+            // Remove soulmate temporarily
+            profilesWithMetadata.removeWhere(
+              (p) => p.profile.id == soulmate.profile.id
+            );
+            
+            // Destiny zone = 15% to 35% of feed
+            int start = (total * 0.15).floor();
+            int end = (total * 0.35).floor();
+            
+            // Safe clamp
+            start = start.clamp(2, 20);
+            end = end.clamp(start + 2, 60);
+            
+            if (end > profilesWithMetadata.length) {
+              end = profilesWithMetadata.length;
             }
             
-            // Store that soulmate was shown
-            await _setLastSoulmateShownAt(DateTime.now());
+            // Natural random placement
+            int position = start + _random.nextInt((end - start).clamp(1, 50));
+            
+            if (position > profilesWithMetadata.length) {
+              position = profilesWithMetadata.length;
+            }
+            
+            profilesWithMetadata.insert(position, soulmate);
+            
+            if (kDebugMode) {
+              debugPrint('[AMOR] Soulmate placed at dynamic position $position out of $total');
+            }
+          } else {
+            // If 5 or fewer profiles, just add soulmate at end
+            profilesWithMetadata.add(soulmate);
+            if (kDebugMode) {
+              debugPrint('[AMOR] Soulmate placed at end (total profiles: $total)');
+            }
           }
         } catch (e) {
-          // Fail-safe: if soulmate boost fails, don't include soulmate
+          // Fail-safe: if placement fails, add soulmate at end
           if (kDebugMode) {
-            debugPrint('[RecommendationService] Error applying soulmate boost: $e');
+            debugPrint('[RecommendationService] Error applying soulmate placement: $e');
+          }
+          // Ensure soulmate is still included even if placement logic fails
+          final soulmate = soulmateProfile;
+          if (!profilesWithMetadata.any((p) => p.profile.id == soulmate.profile.id)) {
+            profilesWithMetadata.add(soulmate);
           }
         }
       }
@@ -997,6 +1144,34 @@ class RecommendationService {
       final oppositeGender = interestedIn.isNotEmpty ? interestedIn : 
           (currentGender == 'female' ? 'male' : 'female');
 
+      // AMOR safety filter: remove already matched users from discover feed
+      // Fetch matched user IDs once for efficiency, fail silently if query fails
+      final matchedUserIds = <String>{};
+      try {
+        final matchesSnapshot = await _db
+            .collection('matches')
+            .where('users', arrayContains: currentUid)
+            .where('isActive', isEqualTo: true)
+            .get();
+        for (var doc in matchesSnapshot.docs) {
+          final data = doc.data();
+          final users = (data['users'] as List<dynamic>?)
+                  ?.map((e) => e.toString())
+                  .where((e) => e.isNotEmpty)
+                  .toList() ??
+              [];
+          // Extract the other user ID (not current user)
+          for (var uid in users) {
+            if (uid != currentUid && uid.isNotEmpty) {
+              matchedUserIds.add(uid);
+            }
+          }
+        }
+      } catch (e) {
+        // Fail-safe: continue without matched filter if query fails
+        // Must not break feed if matches collection is empty or query fails
+      }
+
       final profiles = <AmityProfile>[];
       final sameCampusProfiles = <AmityProfile>[];
       final sameYearProfiles = <AmityProfile>[];
@@ -1007,6 +1182,9 @@ class RecommendationService {
 
       for (var doc in snapshot.docs) {
         if (doc.id == currentUid) continue; // Skip self
+
+        // AMOR safety filter: skip already matched users
+        if (matchedUserIds.contains(doc.id)) continue;
 
         final data = doc.data();
         
