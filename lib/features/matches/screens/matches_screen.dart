@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -34,6 +35,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
   bool _gamePrepared = false;
   bool _isLoadingGameState = true;
   bool _gamePlayed = false;
+  bool _isLoading = true; // Overall loading state for smooth UI entry
   
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _usersListener;
 
@@ -81,6 +83,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
           _gamePrepared = gamePrepared;
           _gamePlayed = gamePlayed;
           _isLoadingGameState = false;
+          _isLoading = false; // Content ready, show UI
         });
       }
     } catch (e) {
@@ -92,6 +95,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
           _gamePrepared = false;
           _gamePlayed = false;
           _isLoadingGameState = false;
+          _isLoading = false; // Even on error, show UI
         });
       }
     }
@@ -213,107 +217,195 @@ class _MatchesScreenState extends State<MatchesScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Soulmate',
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        centerTitle: true,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-      ),
-      extendBodyBehindAppBar: true,
-      body: SafeArea(
-        child: Stack(
+  Widget _buildPremiumLoading({Key? key}) {
+    return Container(
+      key: key,
+      color: const Color(0xFFFDF6F8),
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Global romantic cinematic gradient background
-            Positioned.fill(
+            // glowing pulse heart
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0.9, end: 1.08),
+              duration: const Duration(milliseconds: 1600),
+              curve: Curves.easeInOut,
+              builder: (context, value, child) {
+                return Transform.scale(
+                  scale: value,
+                  child: child,
+                );
+              },
+              onEnd: () {
+                if (mounted) setState(() {});
+              },
               child: Container(
+                padding: const EdgeInsets.all(26),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
                     colors: [
-                      const Color(0xFFFFF9F9), // Luxury white
-                      const Color(0xFFFDEFF3), // Very soft pink
+                      Color(0xFFFF4D8D).withOpacity(0.25),
+                      Colors.transparent,
                     ],
                   ),
                 ),
-                child: Stack(
-                  children: [
-                    // Floating light blobs for depth
-                    Positioned(
-                      top: -50,
-                      right: -50,
-                      width: 200,
-                      height: 200,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: RadialGradient(
-                            colors: [
-                              AppThemeKit.rosePink.withOpacity(0.15),
-                              Colors.transparent,
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      bottom: -80,
-                      left: -80,
-                      width: 250,
-                      height: 250,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: RadialGradient(
-                            colors: [
-                              AppThemeKit.lavender.withOpacity(0.12),
-                              Colors.transparent,
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                child: const Icon(
+                  Icons.favorite_rounded,
+                  color: Color(0xFFFF4D8D),
+                  size: 44,
                 ),
               ),
             ),
-            SingleChildScrollView(
-              padding: const EdgeInsets.all(AppThemeKit.spacingMD),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: 8),
-                  // Verified Amity strip at top of this tab
-                  Opacity(
-                    opacity: 0.85,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(28),
-                      child: const VerifiedAmityBanner(),
-                    ),
-                  ),
-                  const SizedBox(height: 28),
-              
-                  // PART 1: MATCH SEGMENT
-                  _buildMatchSegment(context, theme),
-                  
-                  const SizedBox(height: 28),
-                  
-                  // PART 2: TRACK SEGMENT
-                  _buildTrackSegment(context, theme),
-                ],
+
+            const SizedBox(height: 26),
+
+            Text(
+              "Preparing something beautiful…",
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: Colors.black.withOpacity(0.65),
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            Text(
+              "Your universe is aligning ✨",
+              style: TextStyle(
+                fontSize: 13,
+                color: Colors.black.withOpacity(0.35),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMainContent({Key? key}) {
+    final theme = Theme.of(context);
+    return Stack(
+      key: key,
+      children: [
+        // Global romantic cinematic gradient background
+        Positioned.fill(
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  const Color(0xFFFFF9F9), // Luxury white
+                  const Color(0xFFFDEFF3), // Very soft pink
+                ],
+              ),
+            ),
+            child: Stack(
+              children: [
+                // Floating light blobs for depth
+                Positioned(
+                  top: -50,
+                  right: -50,
+                  width: 200,
+                  height: 200,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          AppThemeKit.rosePink.withOpacity(0.15),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: -80,
+                  left: -80,
+                  width: 250,
+                  height: 250,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          AppThemeKit.lavender.withOpacity(0.12),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        SafeArea(
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.all(AppThemeKit.spacingMD),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 8),
+                // Verified Amity strip at top of this tab
+                Opacity(
+                  opacity: 0.85,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(28),
+                    child: const VerifiedAmityBanner(),
+                  ),
+                ),
+                const SizedBox(height: 28),
+            
+                // PART 1: MATCH SEGMENT
+                _buildMatchSegment(context, theme),
+                
+                const SizedBox(height: 28),
+                
+                // PART 2: TRACK SEGMENT
+                _buildTrackSegment(context, theme),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBody() {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 400),
+      child: _isLoading
+          ? _buildPremiumLoading(key: const ValueKey('loading'))
+          : _buildMainContent(key: const ValueKey('content')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Container(
+        color: const Color(0xFFFDF6F8), // base app bg (important)
+        child: Scaffold(
+          backgroundColor: const Color(0xFFFDF6F8),
+          appBar: AppBar(
+            title: const Text(
+              'Soulmate',
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            centerTitle: true,
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+          ),
+          extendBodyBehindAppBar: true,
+          body: _buildBody(),
         ),
       ),
     );
