@@ -1,4 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 /// Service for managing algorithm scoring system
 /// 
@@ -13,6 +15,7 @@ class AlgorithmScoreService {
   AlgorithmScoreService._internal();
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseFunctions _functions = FirebaseFunctions.instance;
 
   /// Collection reference for users
   CollectionReference<Map<String, dynamic>> get _usersCollection =>
@@ -145,6 +148,18 @@ class AlgorithmScoreService {
           'algo.lastActiveAt': FieldValue.serverTimestamp(),
         });
       });
+
+      // Notify backend (fire-and-forget) with safe auth checks and delay
+      if (FirebaseAuth.instance.currentUser == null) return;
+
+      final authUid = FirebaseAuth.instance.currentUser!.uid;
+      if (authUid.isEmpty) return;
+
+      Future.delayed(const Duration(seconds: 2), () {
+        _functions.httpsCallable('userActive').call({
+          'uid': authUid,
+        }).catchError((_) {});
+      });
     } catch (e) {
       // Fail-safe: silently ignore errors
     }
@@ -183,6 +198,15 @@ class AlgorithmScoreService {
           'algo.desirabilityScore': newScore,
         });
       });
+
+      // Notify backend (fire-and-forget)
+      if (uid.isNotEmpty) {
+        _functions.httpsCallable('likeReceived').call({
+          'targetUid': uid,
+        }).then((_) {}, onError: (e) {
+          // Backend notification failed - ignore silently
+        });
+      }
     } catch (e) {
       // If transaction fails due to missing algo, initialize and retry
       try {
@@ -282,8 +306,37 @@ class AlgorithmScoreService {
 
         await batch.commit();
       }
+
+      // Notify backend (fire-and-forget)
+      if (uid1.isNotEmpty && uid2.isNotEmpty) {
+        _functions.httpsCallable('matchCreated').call({
+          'uid1': uid1,
+          'uid2': uid2,
+        }).then((_) {}, onError: (e) {
+          // Backend notification failed - ignore silently
+        });
+      }
     } catch (e) {
       // Fail-safe: silently ignore errors
+    }
+  }
+
+  /// Test backend connection to Firebase Cloud Functions
+  /// Safe test method to verify backend connectivity
+  Future<void> testBackendConnection() async {
+    try {
+      final currentUser = FirebaseAuth.instance.currentUser;
+      if (currentUser == null || currentUser.uid.isEmpty) {
+        print("AMOR BACKEND ERROR: No authenticated user");
+        return;
+      }
+      final callable = _functions.httpsCallable('userActive');
+      await callable.call({
+        'uid': currentUser.uid,
+      });
+      print("AMOR BACKEND: Connected successfully");
+    } catch (e) {
+      print("AMOR BACKEND ERROR: $e");
     }
   }
 }

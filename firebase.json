@@ -1,1 +1,52 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"amor-launch-2026","appId":"1:899506800063:android:2845ca9f29fd108d2d0d0a","fileOutput":"android/app/google-services.json"}},"ios":{"default":{"projectId":"amor-launch-2026","appId":"1:899506800063:ios:1cf154f960b001df2d0d0a","uploadDebugSymbols":false,"fileOutput":"ios/Runner/GoogleService-Info.plist"}},"macos":{"default":{"projectId":"amor-amity","appId":"1:667485800732:ios:b87cf34c16feb3b48092d9","uploadDebugSymbols":false,"fileOutput":"macos/Runner/GoogleService-Info.plist"}},"dart":{"lib/firebase_options.dart":{"projectId":"amor-launch-2026","configurations":{"android":"1:899506800063:android:2845ca9f29fd108d2d0d0a","ios":"1:899506800063:ios:1cf154f960b001df2d0d0a"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "amor-launch-2026",
+          "appId": "1:899506800063:android:2845ca9f29fd108d2d0d0a",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "ios": {
+        "default": {
+          "projectId": "amor-launch-2026",
+          "appId": "1:899506800063:ios:1cf154f960b001df2d0d0a",
+          "uploadDebugSymbols": false,
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
+        }
+      },
+      "macos": {
+        "default": {
+          "projectId": "amor-amity",
+          "appId": "1:667485800732:ios:b87cf34c16feb3b48092d9",
+          "uploadDebugSymbols": false,
+          "fileOutput": "macos/Runner/GoogleService-Info.plist"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "amor-launch-2026",
+          "configurations": {
+            "android": "1:899506800063:android:2845ca9f29fd108d2d0d0a",
+            "ios": "1:899506800063:ios:1cf154f960b001df2d0d0a"
+          }
+        }
+      }
+    }
+  },
+  "functions": [
+    {
+      "codebase": "default",
+      "disallowLegacyRuntimeConfig": true,
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
+      ],
+      "source": "functions"
+    }
+  ]
+}
