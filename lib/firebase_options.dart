@@ -17,10 +17,7 @@ import 'package:flutter/foundation.dart'
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
-      throw UnsupportedError(
-        'DefaultFirebaseOptions have not been configured for web - '
-        'you can reconfigure this by running the FlutterFire CLI again.',
-      );
+      return web;
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
@@ -28,15 +25,9 @@ class DefaultFirebaseOptions {
       case TargetPlatform.iOS:
         return ios;
       case TargetPlatform.macOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for macos - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return macos;
       case TargetPlatform.windows:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for windows - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return windows;
       case TargetPlatform.linux:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for linux - '
@@ -59,11 +50,40 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyAka1L6FnsCw9bYAYzU5-rVGEvyKOrw40U',
-    appId: '1:899506800063:ios:1cf154f960b001df2d0d0a',
+    appId: '1:899506800063:ios:18b69b42b9da27822d0d0a',
+    messagingSenderId: '899506800063',
+    projectId: 'amor-launch-2026',
+    storageBucket: 'amor-launch-2026.firebasestorage.app',
+    iosClientId: '899506800063-ita624i27fkh2ofp6ck9d8cfv7tqe77j.apps.googleusercontent.com',
+    iosBundleId: 'com.amor.lovebattle',
+  );
+
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: 'AIzaSyDdpRvxTfdr8B4NWVChMxsEqg1WC4HW76c',
+    appId: '1:899506800063:web:1594e9bb5117c3ce2d0d0a',
+    messagingSenderId: '899506800063',
+    projectId: 'amor-launch-2026',
+    authDomain: 'amor-launch-2026.firebaseapp.com',
+    storageBucket: 'amor-launch-2026.firebasestorage.app',
+  );
+
+  static const FirebaseOptions macos = FirebaseOptions(
+    apiKey: 'AIzaSyAka1L6FnsCw9bYAYzU5-rVGEvyKOrw40U',
+    appId: '1:899506800063:ios:bada4fef8deece562d0d0a',
     messagingSenderId: '899506800063',
     projectId: 'amor-launch-2026',
     storageBucket: 'amor-launch-2026.firebasestorage.app',
     iosClientId: '899506800063-mlrdglmabhh1foseir8btau9vu3imptu.apps.googleusercontent.com',
     iosBundleId: 'com.example.loveBattle',
   );
+
+  static const FirebaseOptions windows = FirebaseOptions(
+    apiKey: 'AIzaSyCQ_H3qTFFg_95VFRo2dXLs59ZK5zd2llA',
+    appId: '1:899506800063:web:e5d9feef318ae43b2d0d0a',
+    messagingSenderId: '899506800063',
+    projectId: 'amor-launch-2026',
+    authDomain: 'amor-launch-2026.firebaseapp.com',
+    storageBucket: 'amor-launch-2026.firebasestorage.app',
+  );
+
 }

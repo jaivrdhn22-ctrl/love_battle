@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>CLIENT_ID</key>
-	<string>899506800063-gt6si61vuekceh9ukbr7r53f56380o9v.apps.googleusercontent.com</string>
+	<string>899506800063-ita624i27fkh2ofp6ck9d8cfv7tqe77j.apps.googleusercontent.com</string>
 	<key>REVERSED_CLIENT_ID</key>
-	<string>com.googleusercontent.apps.899506800063-gt6si61vuekceh9ukbr7r53f56380o9v</string>
+	<string>com.googleusercontent.apps.899506800063-ita624i27fkh2ofp6ck9d8cfv7tqe77j</string>
 	<key>API_KEY</key>
 	<string>AIzaSyAka1L6FnsCw9bYAYzU5-rVGEvyKOrw40U</string>
 	<key>GCM_SENDER_ID</key>
@@ -13,7 +13,7 @@
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>com.lovebattle.amor</string>
+	<string>com.amor.lovebattle</string>
 	<key>PROJECT_ID</key>
 	<string>amor-launch-2026</string>
 	<key>STORAGE_BUCKET</key>
@@ -29,6 +29,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:899506800063:ios:eb7cf5ecbb4617902d0d0a</string>
+	<string>1:899506800063:ios:18b69b42b9da27822d0d0a</string>
 </dict>
 </plist>

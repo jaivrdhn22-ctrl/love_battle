@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "899506800063-gjhlp70crss8kf7ut7fnhgppj8mduu62.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.love_battle",
+            "certificate_hash": "69f56e8eec108b867a5480d38332e77fe689b17a"
+          }
+        },
+        {
           "client_id": "899506800063-rld2n85ip16e05de2jvh50emaud7iagj.apps.googleusercontent.com",
           "client_type": 3
         }
