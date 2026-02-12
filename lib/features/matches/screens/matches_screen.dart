@@ -9,6 +9,7 @@ import '../../../core/constants/app_routes.dart';
 import '../../../core/theme/theme.dart' show AppThemeKit;
 import '../../../shared/services/match_service.dart';
 import '../../../shared/services/user_service.dart';
+import '../../../shared/services/auth_service.dart';
 import '../../../shared/widgets/banners.dart';
 import '../../../shared/widgets/amor_loader.dart';
 import '../../soulmate/widgets/soulmate_game_card_interest.dart';
@@ -28,15 +29,17 @@ class MatchesScreen extends StatefulWidget {
 class _MatchesScreenState extends State<MatchesScreen> {
   final MatchService _matchService = MatchService();
   final UserService _userService = UserService();
+  final AuthService _authService = AuthService();
   final SoulmateGuessService _guessService = SoulmateGuessService();
   final SoulmateGameAvailabilityService _availabilityService = SoulmateGameAvailabilityService();
   
   int _soulmateCount = 0;
   bool _gamePrepared = false;
   bool _isLoadingGameState = true;
-  bool _gamePlayed = false;
   bool _isLoading = true; // Overall loading state for smooth UI entry
-  bool _eligibilityChecked = false; // Guard flag to prevent repeated eligibility checks
+  bool _isGameUnlocked = false; // Internal unlock state based on new soulmate detection
+  DateTime? _lastPlayedAt; // Track when game was last played
+  DateTime? _latestSoulmateCreatedAt; // Track latest soulmate creation time
   
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _usersListener;
 
@@ -64,30 +67,55 @@ class _MatchesScreenState extends State<MatchesScreen> {
         gamePrepared = gameData != null && gameData.length == 5;
       }
       
-      // Check if game was already played for current soulmate set
-      // Only check eligibility ONCE per screen open to prevent repeated execution
-      bool gamePlayed = false;
-      if (soulmateCount > 0) {
-        if (!_eligibilityChecked) {
-          _eligibilityChecked = true;
+      // Load lastPlayedAt from game state
+      DateTime? lastPlayedAt;
+      try {
+        final currentUid = _authService.currentUser?.uid;
+        if (currentUid != null) {
+          final gameStateDoc = await FirebaseFirestore.instance
+              .collection('users')
+              .doc(currentUid)
+              .collection('soulmateGame')
+              .doc('state')
+              .get();
+          
+          if (gameStateDoc.exists && gameStateDoc.data() != null) {
+            final lastPlayedAtTimestamp = gameStateDoc.data()!['lastPlayedAt'];
+            if (lastPlayedAtTimestamp is Timestamp) {
+              lastPlayedAt = lastPlayedAtTimestamp.toDate();
+            }
+          }
         }
-        try {
-          // Check if game is eligible to play
-          // If soulmates exist but game is not eligible, it means game was already played
-          // checkEligibilityOnce() will use cached result if already checked
-          final isEligible = await _guessService.checkEligibilityOnce();
-          gamePlayed = !isEligible;
-        } catch (_) {
-          // Fail-safe: assume not played
-          gamePlayed = false;
-        }
+      } catch (_) {
+        // Fail-safe: assume no lastPlayedAt
+      }
+      
+      // Get latest soulmate creation time
+      DateTime? latestSoulmateCreatedAt = await _getLatestSoulmateCreatedAt();
+      
+      // Determine unlock state:
+      // - If no lastPlayedAt exists → unlock
+      // - If latestSoulmateCreatedAt > lastPlayedAt → unlock (new soulmate arrived)
+      // - Otherwise → lock
+      bool isGameUnlocked = false;
+      if (lastPlayedAt == null) {
+        // No lastPlayedAt → allow open
+        isGameUnlocked = true;
+      } else if (latestSoulmateCreatedAt != null && latestSoulmateCreatedAt.isAfter(lastPlayedAt)) {
+        // New soulmate appeared after last play → unlock
+        isGameUnlocked = true;
+      } else {
+        // No new soulmate → keep locked
+        isGameUnlocked = false;
       }
       
       if (mounted) {
         setState(() {
           _soulmateCount = soulmateCount;
           _gamePrepared = gamePrepared;
-          _gamePlayed = gamePlayed;
+          _lastPlayedAt = lastPlayedAt;
+          _latestSoulmateCreatedAt = latestSoulmateCreatedAt;
+          _isGameUnlocked = isGameUnlocked;
           _isLoadingGameState = false;
           _isLoading = false; // Content ready, show UI
         });
@@ -99,30 +127,99 @@ class _MatchesScreenState extends State<MatchesScreen> {
         setState(() {
           // Don't reset soulmate count on error - it's independent
           _gamePrepared = false;
-          _gamePlayed = false;
+          _isGameUnlocked = false;
           _isLoadingGameState = false;
           _isLoading = false; // Even on error, show UI
         });
       }
     }
   }
+  
+  /// Get the latest creation time of users with >= 90% compatibility
+  /// Returns null if no soulmates exist or on error
+  Future<DateTime?> _getLatestSoulmateCreatedAt() async {
+    try {
+      final currentUid = _authService.currentUser?.uid;
+      if (currentUid == null) return null;
+
+      final userData = await _userService.getCurrentUserData();
+      if (userData == null) return null;
+
+      final currentGender = userData['gender']?.toString().toLowerCase() ?? '';
+      if (currentGender.isEmpty) return null;
+
+      // Determine opposite gender
+      final oppositeGender = currentGender == 'female' ? 'male' : 'female';
+
+      // Query Firestore for verified users of opposite gender
+      final querySnapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .where('gender', isEqualTo: oppositeGender)
+          .where('amityVerified', isEqualTo: true)
+          .limit(200)
+          .get();
+
+      DateTime? latestCreatedAt;
+      
+      // Check compatibility for each user and track latest createdAt
+      for (var doc in querySnapshot.docs) {
+        if (doc.id == currentUid) continue;
+        
+        try {
+          final compatibility = await SoulmateService.getCompatibility(currentUid, doc.id);
+          if (compatibility >= 90) {
+            // This is a soulmate - check createdAt
+            final data = doc.data();
+            final createdAtTimestamp = data['createdAt'];
+            DateTime? createdAt;
+            
+            if (createdAtTimestamp is Timestamp) {
+              createdAt = createdAtTimestamp.toDate();
+            } else if (createdAtTimestamp is DateTime) {
+              createdAt = createdAtTimestamp;
+            }
+            
+            if (createdAt != null) {
+              if (latestCreatedAt == null || createdAt.isAfter(latestCreatedAt)) {
+                latestCreatedAt = createdAt;
+              }
+            }
+          }
+        } catch (_) {
+          // Skip on error
+        }
+      }
+      
+      return latestCreatedAt;
+    } catch (e) {
+      // Fail-safe: return null on error
+      return null;
+    }
+  }
 
   void _handleGameCardTap() {
-    // CTA VISIBILITY RULES (STRICT):
-    // - If X == 0: NO CTA (should not reach here, but fail-safe)
-    // - If X > 0 AND prepareGameData() == true: show ONLY purple CTA -> open game
-    // - If X > 0 AND prepareGameData() == false: show ONLY pink CTA -> show message
-    
     final hasSoulmates = _soulmateCount > 0;
     final isGamePrepared = _gamePrepared;
-    final isGameAvailable = hasSoulmates && isGamePrepared && !_gamePlayed;
+    final isGameUnlocked = _isGameUnlocked;
     
-    if (isGameAvailable) {
-      // STATE 1: Purple CTA - Direct navigation to game
+    // Determine if game can be opened:
+    // - Must have soulmates
+    // - Game must be prepared
+    // - Game must be unlocked (new soulmate appeared or never played)
+    final canOpenGame = hasSoulmates && isGamePrepared && isGameUnlocked;
+    
+    if (canOpenGame) {
+      // Game is unlocked and ready - open it
       Navigator.pushNamed(context, AppRoutes.soulmateGuessGame);
-    } else if (hasSoulmates) {
-      // STATE 2: Pink CTA - Game not ready, show message
-      // Pink CTA must NEVER open a game
+    } else if (hasSoulmates && !isGameUnlocked) {
+      // Game is locked - show premium modal dialog
+      showDialog(
+        context: context,
+        barrierColor: Colors.black.withOpacity(0.4),
+        builder: (context) => _SoulmateLockedDialog(),
+      );
+    } else if (hasSoulmates && !isGamePrepared) {
+      // Game not ready - show message
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
@@ -150,7 +247,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
   }
 
   /// Listen for new user joins to detect new 90%+ compatible users
-  /// When a new user with >= 90% compatibility joins, refresh soulmate count
+  /// When a new user with >= 90% compatibility joins, refresh soulmate count and unlock game
   /// DO NOT write soulmate count to Firestore - it's a derived, read-only value
   void _startNewUserListener() async {
     try {
@@ -196,15 +293,47 @@ class _MatchesScreenState extends State<MatchesScreen> {
               );
 
               if (compatibility >= 90) {
-                // New 90%+ compatible user joined - refresh soulmate count
-                // DO NOT write to Firestore - count is derived, read-only
-                // DO NOT reload game state here - eligibility check runs only once per screen open
-                // Just refresh the soulmate count display
+                // New 90%+ compatible user joined - this is a new soulmate!
+                // Get the new user's createdAt timestamp
+                final newUserData = newUserDoc.data();
+                DateTime? newUserCreatedAt;
+                if (newUserData != null) {
+                  final createdAtTimestamp = newUserData['createdAt'];
+                  if (createdAtTimestamp is Timestamp) {
+                    newUserCreatedAt = createdAtTimestamp.toDate();
+                  } else if (createdAtTimestamp is DateTime) {
+                    newUserCreatedAt = createdAtTimestamp;
+                  }
+                }
+                
                 if (mounted) {
-                  // Only refresh count, don't trigger eligibility check again
+                  // Refresh soulmate count
                   final soulmateCount = await _availabilityService.getSoulmateCount();
+                  
+                  // Update latest soulmate creation time
+                  DateTime? latestCreatedAt = newUserCreatedAt;
+                  if (_latestSoulmateCreatedAt != null && 
+                      newUserCreatedAt != null &&
+                      _latestSoulmateCreatedAt!.isAfter(newUserCreatedAt)) {
+                    latestCreatedAt = _latestSoulmateCreatedAt;
+                  }
+                  
+                  // Check if game should unlock
+                  bool isGameUnlocked = false;
+                  if (_lastPlayedAt == null) {
+                    // No lastPlayedAt → unlock
+                    isGameUnlocked = true;
+                  } else if (latestCreatedAt != null && latestCreatedAt.isAfter(_lastPlayedAt!)) {
+                    // New soulmate appeared after last play → unlock
+                    isGameUnlocked = true;
+                  }
+                  
                   setState(() {
                     _soulmateCount = soulmateCount;
+                    if (latestCreatedAt != null) {
+                      _latestSoulmateCreatedAt = latestCreatedAt;
+                    }
+                    _isGameUnlocked = isGameUnlocked;
                   });
                 }
               }
@@ -740,14 +869,6 @@ class _MatchesScreenState extends State<MatchesScreen> {
 
     // Display dynamic count
     final displayCount = _soulmateCount;
-    
-    // Check ALL conditions for purple CTA:
-    // 1. X > 0 (soulmateCount > 0)
-    // 2. gamePrepared == true
-    // 3. Game not already played for current soulmate set
-    final hasSoulmates = _soulmateCount > 0;
-    final isGamePrepared = _gamePrepared;
-    final isGameAvailable = hasSoulmates && isGamePrepared && !_gamePlayed;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -845,45 +966,74 @@ class _MatchesScreenState extends State<MatchesScreen> {
         
         const SizedBox(height: 24),
         
-        // CTA VISIBILITY RULES (STRICT):
-        // - If X == 0: show NO CTA (neither pink nor purple)
-        // - If X > 0 AND prepareGameData() == true: show ONLY purple CTA
-        // - If X > 0 AND prepareGameData() == false: show ONLY pink CTA
-        if (hasSoulmates && isGameAvailable)
-          // Purple CTA - only show when X > 0 AND game is prepared AND not played
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0.0, end: 1.0),
-            duration: const Duration(milliseconds: 200),
-            builder: (context, value, child) {
-              return Opacity(
-                opacity: value,
-                child: child,
+        // Real-time check for game unlock state using StreamBuilder
+        // Always show premium card, but control unlock/lock internally
+        StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: _getGameStateStream(),
+          builder: (context, snapshot) {
+            // Update lastPlayedAt from stream
+            DateTime? lastPlayedAt;
+            if (snapshot.hasData && snapshot.data!.exists && snapshot.data!.data() != null) {
+              final lastPlayedAtTimestamp = snapshot.data!.data()!['lastPlayedAt'];
+              if (lastPlayedAtTimestamp is Timestamp) {
+                lastPlayedAt = lastPlayedAtTimestamp.toDate();
+              }
+            }
+            
+            // Recalculate unlock state when lastPlayedAt changes
+            bool isGameUnlocked = false;
+            if (lastPlayedAt == null) {
+              // No lastPlayedAt → allow open
+              isGameUnlocked = true;
+            } else if (_latestSoulmateCreatedAt != null && 
+                      _latestSoulmateCreatedAt!.isAfter(lastPlayedAt)) {
+              // New soulmate appeared after last play → unlock
+              isGameUnlocked = true;
+            } else {
+              // No new soulmate → keep locked
+              isGameUnlocked = false;
+            }
+            
+            // Update state if lastPlayedAt changed
+            if (_lastPlayedAt != lastPlayedAt) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) {
+                  setState(() {
+                    _lastPlayedAt = lastPlayedAt;
+                    _isGameUnlocked = isGameUnlocked;
+                  });
+                }
+              });
+            }
+            
+            // Always show premium Soulmate Feature card
+            // Control unlock/lock internally
+            final hasSoulmates = _soulmateCount > 0;
+            final isGamePrepared = _gamePrepared;
+            final canOpenGame = hasSoulmates && isGamePrepared && isGameUnlocked;
+            
+            if (hasSoulmates) {
+              // Show premium card with appropriate state
+              return TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0.0, end: 1.0),
+                duration: const Duration(milliseconds: 200),
+                builder: (context, value, child) {
+                  return Opacity(
+                    opacity: canOpenGame ? value : 0.9 * value,
+                    child: child,
+                  );
+                },
+                child: SoulmateGameCardInterest(
+                  isGameAvailable: canOpenGame,
+                  onTap: _handleGameCardTap,
+                ),
               );
-            },
-            child: SoulmateGameCardInterest(
-              isGameAvailable: true,
-              onTap: _handleGameCardTap,
-            ),
-          )
-        else if (hasSoulmates)
-          // Pink CTA - show when X > 0 BUT game is NOT prepared
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0.0, end: 1.0),
-            duration: const Duration(milliseconds: 200),
-            builder: (context, value, child) {
-              return Opacity(
-                opacity: 0.9 * value,
-                child: child,
-              );
-            },
-            child: SoulmateGameCardInterest(
-              isGameAvailable: false,
-              onTap: _handleGameCardTap,
-            ),
-          )
-        else
-          // Locked premium card when no soulmates available
-          _buildLockedSoulmateCard(theme),
+            } else {
+              // Locked premium card when no soulmates available
+              return _buildLockedSoulmateCard(theme);
+            }
+          },
+        ),
         
         const SizedBox(height: 28),
         
@@ -899,6 +1049,28 @@ class _MatchesScreenState extends State<MatchesScreen> {
         const SizedBox(height: 140),
       ],
     );
+  }
+
+  /// Get real-time stream for game state document
+  /// Returns stream that listens to users/{uid}/soulmateGame/state
+  Stream<DocumentSnapshot<Map<String, dynamic>>> _getGameStateStream() {
+    final currentUid = _authService.currentUser?.uid;
+    if (currentUid == null) {
+      // Return empty stream if no user
+      return Stream<DocumentSnapshot<Map<String, dynamic>>>.empty();
+    }
+    
+    try {
+      return FirebaseFirestore.instance
+          .collection('users')
+          .doc(currentUid)
+          .collection('soulmateGame')
+          .doc('state')
+          .snapshots();
+    } catch (e) {
+      // Fail-safe: return empty stream on error
+      return Stream<DocumentSnapshot<Map<String, dynamic>>>.empty();
+    }
   }
 
   Widget _buildLockedSoulmateCard(ThemeData theme) {
@@ -964,4 +1136,141 @@ class _MatchesScreenState extends State<MatchesScreen> {
     );
   }
 
+
+}
+
+/// Premium centered modal dialog shown when soulmate game is locked
+class _SoulmateLockedDialog extends StatelessWidget {
+  const _SoulmateLockedDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.15),
+              blurRadius: 30,
+              offset: const Offset(0, 10),
+              spreadRadius: 0,
+            ),
+          ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Premium sparkle icon with gradient background
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      AppThemeKit.rosePink.withOpacity(0.25),
+                      AppThemeKit.lavender.withOpacity(0.20),
+                    ],
+                  ),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppThemeKit.rosePink.withOpacity(0.2),
+                      blurRadius: 16,
+                      spreadRadius: 0,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Icon(
+                  Icons.auto_awesome_rounded,
+                  color: AppThemeKit.rosePink,
+                  size: 32,
+                ),
+              ),
+              
+              const SizedBox(height: 24),
+              
+              // Title
+              Text(
+                'Your Destiny is Aligning ✨',
+                style: AppThemeKit.headlineMedium.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppThemeKit.textPrimary,
+                  fontSize: 24,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              
+              const SizedBox(height: 20),
+              
+              // Message
+              Text(
+                'The soulmate journey unfolds in rare moments.\n\n'
+                'A new chapter will unlock when a new soulmate enters your universe.\n\n'
+                'Until then, keep exploring and discovering — someone special is on the way.',
+                style: AppThemeKit.bodyMedium.copyWith(
+                  color: AppThemeKit.textSecondary,
+                  height: 1.6,
+                  fontSize: 15,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              
+              const SizedBox(height: 32),
+              
+              // Premium button
+              SizedBox(
+                width: double.infinity,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => Navigator.of(context).pop(),
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            AppThemeKit.rosePink,
+                            AppThemeKit.lavender,
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppThemeKit.rosePink.withOpacity(0.3),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Text(
+                        "OK, I'll keep exploring",
+                        style: AppThemeKit.bodyLarge.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 16,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

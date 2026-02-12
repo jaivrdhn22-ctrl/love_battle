@@ -283,6 +283,57 @@ class RecommendationService {
     }
   }
 
+  /// Check if soulmate should be shown based on cooldown timing
+  /// Returns true if:
+  /// - Timestamp missing (fail-safe)
+  /// - 30+ minutes passed since last shown
+  /// - Feed has >15 profiles (many new profiles exception)
+  /// Returns false if shown within last 30 minutes and feed has <=15 profiles
+  Future<bool> _shouldShowSoulmateBasedOnCooldown(int totalProfilesInFeed) async {
+    try {
+      final lastShownAt = await _getLastSoulmateShownAt();
+      
+      // Fail-safe: if timestamp missing, allow
+      if (lastShownAt == null) {
+        if (kDebugMode) {
+          debugPrint('[RecommendationService] Soulmate cooldown: No timestamp found, allowing');
+        }
+        return true;
+      }
+      
+      final now = DateTime.now();
+      final minutesSinceShown = now.difference(lastShownAt).inMinutes;
+      
+      // If 30+ minutes passed, allow
+      if (minutesSinceShown >= 30) {
+        if (kDebugMode) {
+          debugPrint('[RecommendationService] Soulmate cooldown: ${minutesSinceShown} minutes passed (>=30), allowing');
+        }
+        return true;
+      }
+      
+      // If feed refreshed with many new profiles (>15), allow again
+      if (totalProfilesInFeed > 15) {
+        if (kDebugMode) {
+          debugPrint('[RecommendationService] Soulmate cooldown: Feed has $totalProfilesInFeed profiles (>15), allowing despite ${minutesSinceShown} minutes cooldown');
+        }
+        return true;
+      }
+      
+      // Otherwise, don't show if within 30 minutes
+      if (kDebugMode) {
+        debugPrint('[RecommendationService] Soulmate cooldown: Blocked - shown ${minutesSinceShown} minutes ago (need 30+ minutes or >15 profiles)');
+      }
+      return false;
+    } catch (e) {
+      // Fail-safe: allow on error
+      if (kDebugMode) {
+        debugPrint('[RecommendationService] Error checking soulmate cooldown: $e');
+      }
+      return true;
+    }
+  }
+
   /// Check if soulmate should be shown (protection checks)
   /// Returns false if soulmate is matched, blocked, or permanently revealed
   Future<bool> _shouldShowSoulmate(String soulmateUid) async {
@@ -627,8 +678,13 @@ class RecommendationService {
                     final shouldShow = await _shouldShowSoulmate(soulmateUid);
                     
                     if (shouldShow) {
-                      // Create profile
-                      final soulmateProfile = _userService.documentToProfile(soulmateDoc);
+                      // Check cooldown: don't show if shown within last 30 minutes (unless >15 profiles)
+                      final totalProfiles = profilesWithMetadata.length;
+                      final shouldShowBasedOnCooldown = await _shouldShowSoulmateBasedOnCooldown(totalProfiles);
+                      
+                      if (shouldShowBasedOnCooldown) {
+                        // Create profile
+                        final soulmateProfile = _userService.documentToProfile(soulmateDoc);
                       
                       if (soulmateProfile != null) {
                         // Extract algo scores with safe defaults
@@ -699,8 +755,16 @@ class RecommendationService {
                         // Add to profilesWithMetadata list
                         profilesWithMetadata.add(soulmateMetadata);
                         
+                        // Store timestamp when soulmate is shown in feed
+                        await _setLastSoulmateShownAt(DateTime.now());
+                        
                         if (kDebugMode) {
                           debugPrint('[AMOR FIX] Soulmate manually inserted into feed');
+                        }
+                      }
+                      } else {
+                        if (kDebugMode) {
+                          debugPrint('[RecommendationService] Soulmate cooldown: Skipping insertion (shown recently)');
                         }
                       }
                     }
@@ -767,8 +831,17 @@ class RecommendationService {
               debugPrint('[RecommendationService] Soulmate protection: Filtered out soulmate UID: $soulmateUid');
             }
             soulmateProfile = null; // Don't reinsert
+          } else {
+            // Check cooldown: don't show if shown within last 30 minutes (unless >15 profiles)
+            final totalProfiles = profilesWithMetadata.length;
+            final shouldShowBasedOnCooldown = await _shouldShowSoulmateBasedOnCooldown(totalProfiles);
+            if (!shouldShowBasedOnCooldown) {
+              if (kDebugMode) {
+                debugPrint('[RecommendationService] Soulmate cooldown: Filtered out soulmate UID: $soulmateUid (shown recently)');
+              }
+              soulmateProfile = null; // Don't reinsert
+            }
           }
-          // NOTE: Removed 48-hour cooldown logic - soulmate always appears unless matched/paused/blocked
         }
       }
 
@@ -822,8 +895,8 @@ class RecommendationService {
         return b.finalScore.compareTo(a.finalScore);
       });
 
-      // SOULMATE DESTINY ENGINE: Universal adaptive placement
-      // Uses percentage-based positioning (15%-35% of feed) for natural, never-forced placement
+      // SOULMATE DESTINY ENGINE: Adaptive placement based on feed size
+      // Ensures soulmate never appears in first 5 swipes for natural discovery
       if (soulmateProfile != null) {
         try {
           // Store in local variable for null-safety in closures
@@ -836,33 +909,52 @@ class RecommendationService {
               (p) => p.profile.id == soulmate.profile.id
             );
             
-            // Destiny zone = 15% to 35% of feed
-            int start = (total * 0.15).floor();
-            int end = (total * 0.35).floor();
+            int start;
+            int end;
             
-            // Safe clamp
-            start = start.clamp(2, 20);
-            end = end.clamp(start + 2, 60);
-            
-            if (end > profilesWithMetadata.length) {
-              end = profilesWithMetadata.length;
+            // Adaptive placement based on feed size
+            if (total <= 15) {
+              // Small feed: place between index 6-10 (natural reveal zone)
+              start = 6;
+              end = 10 < total ? 10 : total;
+            } else if (total <= 50) {
+              // Medium feed: place between index 8-18
+              start = 8;
+              end = 18 < total ? 18 : total;
+            } else {
+              // Large feed: use existing percentage logic (15%-35%)
+              start = (total * 0.15).floor();
+              end = (total * 0.35).floor();
             }
             
-            // Natural random placement
-            int position = start + _random.nextInt((end - start).clamp(1, 50));
+            // Safety bounds checking
+            if (start >= total) start = total - 1;
+            if (end <= start) end = start + 1;
+            if (end > total) end = total;
             
-            if (position > profilesWithMetadata.length) {
+            // Natural random placement within calculated range
+            int position = start + _random.nextInt(end - start);
+            
+            // Final safety check
+            if (position >= profilesWithMetadata.length) {
               position = profilesWithMetadata.length;
             }
             
             profilesWithMetadata.insert(position, soulmate);
             
+            // Store timestamp when soulmate is shown in feed
+            await _setLastSoulmateShownAt(DateTime.now());
+            
             if (kDebugMode) {
-              debugPrint('[AMOR] Soulmate placed at dynamic position $position out of $total');
+              debugPrint('[AMOR] Soulmate placed at adaptive position $position out of $total (range: $start-$end)');
             }
           } else {
             // If 5 or fewer profiles, just add soulmate at end
             profilesWithMetadata.add(soulmate);
+            
+            // Store timestamp when soulmate is shown in feed
+            await _setLastSoulmateShownAt(DateTime.now());
+            
             if (kDebugMode) {
               debugPrint('[AMOR] Soulmate placed at end (total profiles: $total)');
             }
@@ -876,6 +968,9 @@ class RecommendationService {
           final soulmate = soulmateProfile;
           if (!profilesWithMetadata.any((p) => p.profile.id == soulmate.profile.id)) {
             profilesWithMetadata.add(soulmate);
+            
+            // Store timestamp when soulmate is shown in feed
+            await _setLastSoulmateShownAt(DateTime.now());
           }
         }
       }
