@@ -116,7 +116,7 @@ class SoulmateGuessService {
   bool? _cachedEligibilityResult;
 
   /// Minimum compatibility threshold for game eligibility
-  static const int _minCompatibilityThreshold = 90;
+  static const int _minCompatibilityThreshold = 80;
 
   /// Get Firestore reference for game state
   DocumentReference<Map<String, dynamic>> _getGameStateRef(String uid) {
@@ -215,7 +215,7 @@ class SoulmateGuessService {
 
   /// Check if user is eligible to play the game
   /// Returns true only if:
-  /// - Compatibility >= 90% with at least one candidate
+  /// - Compatibility >= 80% with at least one candidate
   /// - Game is not permanently revealed
   /// - Game has not been played for the current soulmate set
   /// 
@@ -255,7 +255,7 @@ class SoulmateGuessService {
       // Only find a new one if stored soulmate is invalid or doesn't exist
       AmityProfile? candidate;
       if (gameState.soulmateUid != null) {
-        // Verify stored soulmate still exists and has >= 90% compatibility
+        // Verify stored soulmate still exists and has >= 80% compatibility
         final currentUid = _authService.currentUser?.uid;
         if (currentUid != null) {
           try {
@@ -289,7 +289,7 @@ class SoulmateGuessService {
         candidate = await _findSoulmateCandidate();
         if (candidate == null) {
           if (kDebugMode) {
-            debugPrint('[SoulmateGuessService] Not eligible: No soulmate candidate found (>= 90% compatibility)');
+            debugPrint('[SoulmateGuessService] Not eligible: No soulmate candidate found (>= 80% compatibility)');
           }
           return false;
         }
@@ -331,7 +331,7 @@ class SoulmateGuessService {
     }
   }
 
-  /// Calculate hash of all eligible soulmates (>= 90% compatibility)
+  /// Calculate hash of all eligible soulmates (>= 80% compatibility)
   /// This hash changes when a new soulmate appears or an existing one disappears
   Future<String> calculateSoulmateHash() async {
     try {
@@ -352,9 +352,9 @@ class SoulmateGuessService {
         allProfiles = await _recommendationService.getVerifiedFemales();
       }
 
-      // Find all soulmates (>= 90% compatibility)
+      // Find all soulmates (>= 80% compatibility)
       final soulmateUids = <String>[];
-      final checkLimit = allProfiles.length.clamp(0, 50);
+      final checkLimit = allProfiles.length.clamp(0, 500);
       for (var i = 0; i < checkLimit; i++) {
         final profile = allProfiles[i];
         try {
@@ -362,7 +362,7 @@ class SoulmateGuessService {
             currentUid,
             profile.id,
           );
-          if (compatibility >= 90) {
+          if (compatibility >= _minCompatibilityThreshold) {
             soulmateUids.add(profile.id);
           }
         } catch (_) {
@@ -383,7 +383,8 @@ class SoulmateGuessService {
     }
   }
 
-  /// Find a soulmate candidate with >= 90% compatibility
+  /// Find a soulmate candidate with >= 80% compatibility
+  /// Returns the BEST (highest compatibility) soulmate, not first found
   /// Respects all current filters (gender, campus, verified, etc.)
   /// Does NOT filter out liked profiles - soulmates must always be findable regardless of swipes
   /// 
@@ -453,8 +454,8 @@ class SoulmateGuessService {
         debugPrint('[SoulmateGuessService] _findSoulmateCandidate: Checking compatibility for ${candidatePool.length} candidates');
       }
 
-      // Check compatibility for each profile (limit to first 50 for performance)
-      final checkLimit = candidatePool.length.clamp(0, 50);
+      // Check compatibility for each profile (limit to 500 for performance)
+      final checkLimit = candidatePool.length.clamp(0, 500);
       final compatibilityChecks = <Future<MapEntry<AmityProfile, int>>>[];
 
       for (var i = 0; i < checkLimit; i++) {
@@ -480,20 +481,29 @@ class SoulmateGuessService {
       // Wait for all compatibility checks
       final results = await Future.wait(compatibilityChecks);
 
-      // Find first profile with >= 90% compatibility
+      // Find ALL profiles with >= 80% compatibility, then select BEST (highest compatibility)
+      final eligibleSoulmates = <MapEntry<AmityProfile, int>>[];
       for (var entry in results) {
         if (entry.value >= _minCompatibilityThreshold) {
-          if (kDebugMode) {
-            debugPrint('[SoulmateGuessService] _findSoulmateCandidate: Found soulmate candidate (${entry.key.id}) with ${entry.value}% compatibility');
-          }
-          return entry.key;
+          eligibleSoulmates.add(entry);
         }
       }
 
-      if (kDebugMode) {
-        debugPrint('[SoulmateGuessService] _findSoulmateCandidate: No candidate found with >= $_minCompatibilityThreshold% compatibility');
+      if (eligibleSoulmates.isEmpty) {
+        if (kDebugMode) {
+          debugPrint('[SoulmateGuessService] _findSoulmateCandidate: No candidate found with >= $_minCompatibilityThreshold% compatibility');
+        }
+        return null;
       }
-      return null;
+
+      // Sort by compatibility descending and pick the BEST (highest) one
+      eligibleSoulmates.sort((a, b) => b.value.compareTo(a.value));
+      final bestSoulmate = eligibleSoulmates.first;
+
+      if (kDebugMode) {
+        debugPrint('[SoulmateGuessService] _findSoulmateCandidate: Found best soulmate candidate (${bestSoulmate.key.id}) with ${bestSoulmate.value}% compatibility');
+      }
+      return bestSoulmate.key;
     } catch (e, stackTrace) {
       // Fail-safe: return null on any error (gracefully skip session)
       if (kDebugMode) {
@@ -539,7 +549,7 @@ class SoulmateGuessService {
         soulmateUid = soulmateCandidate.id;
         _cachedSoulmateCandidate = soulmateCandidate;
       } else {
-        // Load soulmate profile from stored UID and verify it still has >= 90% compatibility
+        // Load soulmate profile from stored UID and verify it still has >= 80% compatibility
         final currentUid = _authService.currentUser?.uid;
         if (currentUid == null) return null;
 
@@ -565,7 +575,7 @@ class SoulmateGuessService {
               return null;
             }
             
-            // Verify stored soulmate still has >= 90% compatibility
+            // Verify stored soulmate still has >= 80% compatibility
             try {
               final compatibility = await SoulmateService.getCompatibility(
                 currentUid,
@@ -573,7 +583,7 @@ class SoulmateGuessService {
               );
               if (compatibility < _minCompatibilityThreshold) {
                 if (kDebugMode) {
-                  debugPrint('[SoulmateGuessService] prepareGameData: Stored soulmate no longer has >= 90% compatibility, finding new one');
+                  debugPrint('[SoulmateGuessService] prepareGameData: Stored soulmate no longer has >= 80% compatibility, finding new one');
                 }
                 // Stored soulmate no longer meets criteria - find a new one
                 final soulmateCandidate = await _findSoulmateCandidate();
@@ -844,7 +854,7 @@ class SoulmateGuessService {
 
   /// Global flag: gameAvailable
   /// Returns true only if all unlock conditions are fulfilled:
-  /// - Soulmate candidate exists (>= 90% compatibility)
+  /// - Soulmate candidate exists (>= 80% compatibility)
   /// - Game not permanently revealed
   /// - Game has not been played for current soulmate set
   /// 

@@ -504,6 +504,9 @@ class UserService {
         },
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+      
+      // Link permanent soulmates after saving answers
+      await _linkPermanentSoulmates(uid);
     } catch (e) {
       throw Exception('Failed to save soulmate answers: ${e.toString()}');
     }
@@ -540,7 +543,7 @@ class UserService {
   }
 
   /// Derive and update soulmateLinkedCount from existing soulmateData.completed == true
-  /// Counts ALL users with >= 90% compatibility (not just matches)
+  /// Counts ALL users with >= 80% compatibility (not just matches)
   /// Called on every login and after onboarding
   /// Detects new soulmates and unlocks game if count increases
   Future<void> updateSoulmateLinkedCount() async {
@@ -611,7 +614,7 @@ class UserService {
 
         final future = SoulmateService.getCompatibility(uid, doc.id)
             .then((compatibility) {
-          if (compatibility >= 90) {
+          if (compatibility >= 80) {
             count++;
           }
         }).catchError((_) {
@@ -646,6 +649,102 @@ class UserService {
       }
     } catch (e) {
       // Fail-safe: silently ignore errors
+    }
+  }
+
+  /// Link permanent soulmates for a user
+  /// Finds opposite gender users with >= 80% compatibility and stores them permanently
+  Future<void> _linkPermanentSoulmates(String uid) async {
+    try {
+      // Get current user data
+      final userData = await getUserData(uid);
+      if (userData == null) return;
+
+      // Get gender
+      final currentGender = userData['gender']?.toString().toLowerCase() ?? '';
+      if (currentGender.isEmpty) return;
+
+      // Determine opposite gender
+      final oppositeGender = currentGender == 'female' ? 'male' : 'female';
+
+      // Find opposite gender users
+      final querySnapshot = await _usersCollection
+          .where('gender', isEqualTo: oppositeGender)
+          .where('amityVerified', isEqualTo: true)
+          .limit(500)
+          .get();
+
+      // Get existing soulmate connections
+      final userDoc = _usersCollection.doc(uid);
+      final existingDoc = await userDoc.get();
+      final existingData = existingDoc.data();
+      final existingConnections = (existingData?['soulmateConnections'] as List<dynamic>?)
+          ?.map((e) => e.toString())
+          .toSet() ?? <String>{};
+
+      // Track new soulmates
+      final newSoulmates = <String>[];
+      final compatibilityFutures = <Future<void>>[];
+
+      // Calculate compatibility for each user
+      for (var doc in querySnapshot.docs) {
+        if (doc.id == uid) continue; // Skip self
+        if (existingConnections.contains(doc.id)) continue; // Skip already linked
+
+        final future = SoulmateService.getCompatibility(uid, doc.id)
+            .then((compatibility) {
+          if (compatibility >= 80) {
+            newSoulmates.add(doc.id);
+          }
+        }).catchError((_) {
+          // Skip on error
+        });
+
+        compatibilityFutures.add(future);
+      }
+
+      // Wait for all compatibility calculations
+      await Future.wait(compatibilityFutures);
+
+      // Update soulmate connections if new ones found
+      if (newSoulmates.isNotEmpty) {
+        final updates = <String, dynamic>{};
+        
+        // Add new soulmates using arrayUnion (prevents duplicates)
+        for (final soulmateUid in newSoulmates) {
+          await userDoc.set({
+            'soulmateConnections': FieldValue.arrayUnion([soulmateUid]),
+          }, SetOptions(merge: true));
+          
+          // Also add current user to other user's connections
+          final otherUserDoc = _usersCollection.doc(soulmateUid);
+          await otherUserDoc.set({
+            'soulmateConnections': FieldValue.arrayUnion([uid]),
+          }, SetOptions(merge: true));
+        }
+
+        // Get updated count
+        final updatedDoc = await userDoc.get();
+        final updatedData = updatedDoc.data();
+        final updatedConnections = (updatedData?['soulmateConnections'] as List<dynamic>?)
+            ?.length ?? 0;
+
+        // Update count from DB
+        updates['soulmateLinkedCount'] = updatedConnections;
+
+        // Check if count increased and unlock game
+        final oldCount = existingConnections.length;
+        if (updatedConnections > oldCount) {
+          updates['game_unlocked'] = true;
+        }
+
+        // Apply updates
+        if (updates.isNotEmpty) {
+          await userDoc.set(updates, SetOptions(merge: true));
+        }
+      }
+    } catch (e) {
+      // Fail-safe: silently ignore errors to prevent crashes
     }
   }
 }

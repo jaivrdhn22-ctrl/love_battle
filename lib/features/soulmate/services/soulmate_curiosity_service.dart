@@ -21,7 +21,7 @@ class SoulmateCuriosityService {
   bool? _cachedSoulmateExists;
 
   /// Minimum compatibility threshold for soulmate detection
-  static const int _soulmateThreshold = 90;
+  static const int _soulmateThreshold = 80;
 
   /// Minimum swipes required to show curiosity
   static const int _minSwipes = 15;
@@ -53,7 +53,7 @@ class SoulmateCuriosityService {
     }
   }
 
-  /// Check if a high compatibility soulmate (>=90%) exists
+  /// Check if a high compatibility soulmate (>=80%) exists
   /// Returns false on any error to ensure fail-safe behavior
   Future<bool> hasHighCompatibilitySoulmate(String uid) async {
     try {
@@ -122,7 +122,7 @@ class SoulmateCuriosityService {
       // Wait for all compatibility checks
       final results = await Future.wait(compatibilityChecks);
 
-      // Check if any profile has >= 90% compatibility
+      // Check if any profile has >= 80% compatibility
       for (var compatibility in results) {
         if (compatibility >= _soulmateThreshold) {
           _cachedSoulmateExists = true;
@@ -142,7 +142,7 @@ class SoulmateCuriosityService {
   /// Determine if curiosity banner should be shown
   /// Returns true only if:
   /// - User has swiped >= 15 profiles OR session >= 10 minutes
-  /// - High compatibility soulmate exists (>=90%)
+  /// - High compatibility soulmate exists (>=80%)
   /// - Banner hasn't been dismissed this session
   /// - 24 hours have passed since last banner was shown
   Future<bool> shouldShowCuriosityBanner(String uid) async {

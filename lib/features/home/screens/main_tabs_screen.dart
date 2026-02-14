@@ -6,6 +6,7 @@ import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/state/user_state.dart';
 import '../../../shared/services/algorithm_score_service.dart';
+import '../../../shared/services/user_service.dart';
 import '../../chats/screens/chats_screen.dart';
 import '../../interests/screens/interests_screen.dart';
 import '../../matches/screens/matches_screen.dart';
@@ -30,6 +31,7 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
     super.initState();
     _controller = PageController(initialPage: _currentIndex);
     startProfileStreamListener();
+    _refreshSoulmateCount();
   }
 
   @override
@@ -37,6 +39,14 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
     _controller.dispose();
     stopProfileStreamListener();
     super.dispose();
+  }
+
+  Future<void> _refreshSoulmateCount() async {
+    try {
+      await UserService().updateSoulmateLinkedCount();
+    } catch (_) {
+      // Fail-safe: never crash UI
+    }
   }
 
   void _handleNavTap(int index) {
