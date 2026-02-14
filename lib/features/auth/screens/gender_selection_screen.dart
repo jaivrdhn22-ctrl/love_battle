@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/state/user_state.dart';
+import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/app_button.dart';
@@ -17,11 +19,21 @@ class GenderSelectionScreen extends StatefulWidget {
 }
 
 class _GenderSelectionScreenState extends State<GenderSelectionScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, SafeStateResetMixin {
   final AuthService _authService = AuthService();
   final UserService _userService = UserService();
   String? _selectedGender = selectedGenderNotifier.value;
   bool _isLoading = false;
+
+  @override
+  bool get isLoadingActive => _isLoading;
+
+  @override
+  void resetLoadingState() {
+    setState(() {
+      _isLoading = false;
+    });
+  }
   late AnimationController _entranceController;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
@@ -95,42 +107,56 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
   Future<void> _handleContinue() async {
     if (_selectedGender == null) return;
 
-    setState(() {
-      _isLoading = true;
-    });
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+      });
+    }
 
     try {
       final user = _authService.currentUser;
+
+      // 🔒 Hard guard: if no user, reset loading
       if (user == null) {
-        throw Exception('No authenticated user');
+        if (mounted) {
+          setState(() => _isLoading = false);
+        }
+        return;
       }
 
-      // Create or update user in Firestore
-      await _userService.createOrUpdateUser(
-        uid: user.uid,
-        phoneNumber: user.phoneNumber ?? '',
-        email: user.email,
-        gender: _selectedGender!,
+      // 🔒 Save gender but DO NOT block navigation forever
+      try {
+        await _userService.createOrUpdateUser(
+          uid: user.uid,
+          phoneNumber: user.phoneNumber ?? '',
+          email: user.email,
+          gender: _selectedGender!,
+        ).timeout(const Duration(seconds: 8));
+        
+        // Update onboarding step to profile
+        await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .set({'onboardingStep': 'profile'}, SetOptions(merge: true));
+      } catch (_) {
+        // Even if Firestore slow/fails → continue navigation
+      }
+
+      if (!mounted) return;
+
+      setSelectedGender(_selectedGender!);
+
+      // 🚀 Navigate safely
+      Navigator.pushReplacementNamed(
+        context,
+        AppRoutes.profileSetup,
       );
-
-      if (mounted) {
-        setSelectedGender(_selectedGender!);
-        Navigator.pushNamed(
-          context,
-          AppRoutes.profileSetup,
-        );
-      }
     } catch (e) {
       if (mounted) {
+        setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: ${e.toString()}'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
+          SnackBar(content: Text('Connection issue. Try again.')),
         );
-        setState(() {
-          _isLoading = false;
-        });
       }
     }
   }

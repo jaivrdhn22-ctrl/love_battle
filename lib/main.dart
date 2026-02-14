@@ -86,38 +86,47 @@ class _AmorAppState extends State<AmorApp> {
     }
   }
 
-  /// Determine initial route based on auth state and profile existence
-  /// 1. If FirebaseAuth.currentUser is null → go to welcome
-  /// 2. If user exists and profile exists → go to home
-  /// 3. If user exists but profile does not exist → go to profile setup
+  /// Determine initial route based on auth state and onboarding step
+  /// onboardingStep is the SINGLE SOURCE OF TRUTH for routing
   Future<void> _determineInitialRoute() async {
     final user = FirebaseAuth.instance.currentUser;
     
     if (user == null) {
-      // No authenticated user → go to welcome (single entry point)
       _initialRoute = AppRoutes.welcome;
       _isDeterminingRoute = false;
       if (mounted) setState(() {});
       return;
     }
 
-    // User exists → check if profile exists
     final userService = UserService();
     final userData = await userService.getCurrentUserData();
     
-    if (userData != null) {
-      // Profile exists → go to home
-      final gender = userData['gender']?.toString() ?? 'female';
-      _initialRoute = AppRoutes.home;
-      _routeArguments = gender;
-      _isDeterminingRoute = false;
-      if (mounted) setState(() {});
+    if (userData == null) {
+      _initialRoute = AppRoutes.welcome;
     } else {
-      // User exists but profile does not exist → go to profile setup
-      _initialRoute = AppRoutes.profileSetup;
-      _isDeterminingRoute = false;
-      if (mounted) setState(() {});
+      final step = userData['onboardingStep'] ?? 'gender';
+      final gender = userData['gender'] ?? 'female';
+
+      if (step == 'gender') {
+        _initialRoute = AppRoutes.genderSelection;
+      } 
+      else if (step == 'profile') {
+        _initialRoute = AppRoutes.profileSetup;
+      }
+      else if (step == 'interests') {
+        _initialRoute = AppRoutes.interests;
+      }
+      else if (step == 'questions') {
+        _initialRoute = AppRoutes.soulmateQuestions;
+      }
+      else {
+        _initialRoute = AppRoutes.home;
+        _routeArguments = gender;
+      }
     }
+    
+    _isDeterminingRoute = false;
+    if (mounted) setState(() {});
   }
 
   @override
@@ -205,12 +214,21 @@ class _AppStartGateState extends State<AppStartGate> {
     // 🔥 Navigate ONCE AND ONLY ONCE when route is determined
     // ✅ FIXED: Use global navigatorKey instead of Navigator.of(context)
     if (!_hasNavigated) {
+      final navigator = widget.navigatorKey.currentState;
+
+      // 🧠 CRITICAL FIX:
+      // Do NOT override if already inside app navigation stack
+      if (navigator != null && navigator.canPop()) {
+        return widget.child;
+      }
+
       _hasNavigated = true;
+
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          final navigator = widget.navigatorKey.currentState;
-          if (navigator != null) {
-            navigator.pushReplacementNamed(
+          final nav = widget.navigatorKey.currentState;
+          if (nav != null) {
+            nav.pushReplacementNamed(
               widget.resolvedRoute!,
               arguments: widget.routeArguments,
             );

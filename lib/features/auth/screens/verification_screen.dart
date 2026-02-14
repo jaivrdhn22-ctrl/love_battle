@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/widgets/buttons.dart';
 
@@ -19,7 +20,7 @@ class VerificationScreen extends StatefulWidget {
   State<VerificationScreen> createState() => _VerificationScreenState();
 }
 
-class _VerificationScreenState extends State<VerificationScreen> with SingleTickerProviderStateMixin {
+class _VerificationScreenState extends State<VerificationScreen> with SingleTickerProviderStateMixin, SafeStateResetMixin {
   final TextEditingController _phoneController = TextEditingController();
   final List<TextEditingController> _otpControllers = List.generate(6, (_) => TextEditingController());
   final List<FocusNode> _otpFocusNodes = List.generate(6, (_) => FocusNode());
@@ -27,6 +28,16 @@ class _VerificationScreenState extends State<VerificationScreen> with SingleTick
   bool _showOTP = false;
   bool _isResending = false;
   bool _isLoading = false;
+
+  @override
+  bool get isLoadingActive => _isLoading;
+
+  @override
+  void resetLoadingState() {
+    setState(() {
+      _isLoading = false;
+    });
+  }
   String? _verificationId;
   String? _errorMessage;
   late AnimationController _fadeController;

@@ -5,6 +5,7 @@ import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/state/user_state.dart';
+import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_textfield.dart';
@@ -18,10 +19,20 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends State<LoginScreen> with SafeStateResetMixin {
   late final TextEditingController _phoneController;
   final UserService _userService = UserService();
   bool _isLoading = false;
+
+  @override
+  bool get isLoadingActive => _isLoading;
+
+  @override
+  void resetLoadingState() {
+    setState(() {
+      _isLoading = false;
+    });
+  }
 
   bool get _isFemale => widget.gender.toLowerCase() == 'female';
 
@@ -31,6 +42,13 @@ class _LoginScreenState extends State<LoginScreen> {
     _phoneController = TextEditingController();
     setSelectedGender(widget.gender);
     _loadUserData();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    });
   }
 
   @override

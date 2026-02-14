@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/buttons.dart';
 import '../../../shared/widgets/app_textfield.dart';
@@ -17,11 +18,21 @@ class EmailVerificationScreen extends StatefulWidget {
   State<EmailVerificationScreen> createState() => _EmailVerificationScreenState();
 }
 
-class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
+class _EmailVerificationScreenState extends State<EmailVerificationScreen> with SafeStateResetMixin {
   final TextEditingController _emailController = TextEditingController();
   final UserService _userService = UserService();
   bool _isLoading = false;
   String? _errorMessage;
+
+  @override
+  bool get isLoadingActive => _isLoading;
+
+  @override
+  void resetLoadingState() {
+    setState(() {
+      _isLoading = false;
+    });
+  }
 
   @override
   void dispose() {
@@ -56,23 +67,52 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
     });
 
     try {
-      // Check if user has completed onboarding
-      final hasCompleted = await _userService.hasCompletedOnboarding();
+      // Check onboarding step - single source of truth for routing
+      final userData = await _userService.getCurrentUserData();
       
       if (mounted) {
-        if (hasCompleted) {
-          // Returning user: skip onboarding and go directly to home
-          final userData = await _userService.getCurrentUserData();
-          final gender = userData?['gender']?.toString() ?? 'female';
+        if (userData != null) {
+          final step = userData['onboardingStep'] ?? 'gender';
           
-          Navigator.pushReplacementNamed(
-            context,
-            AppRoutes.home,
-            arguments: gender,
-          );
+          // If onboarding is completed, go to home
+          if (step != 'gender' && step != 'profile' && step != 'interests' && step != 'questions') {
+            final gender = userData['gender']?.toString() ?? 'female';
+            Navigator.pushReplacementNamed(
+              context,
+              AppRoutes.home,
+              arguments: gender,
+            );
+          } else {
+            // Continue onboarding flow based on step
+            if (step == 'gender') {
+              Navigator.pushReplacementNamed(
+                context,
+                AppRoutes.genderSelection,
+              );
+            } else if (step == 'profile') {
+              Navigator.pushReplacementNamed(
+                context,
+                AppRoutes.profileSetup,
+              );
+            } else if (step == 'interests') {
+              Navigator.pushReplacementNamed(
+                context,
+                AppRoutes.interests,
+              );
+            } else if (step == 'questions') {
+              Navigator.pushReplacementNamed(
+                context,
+                AppRoutes.soulmateQuestions,
+              );
+            } else {
+              Navigator.pushReplacementNamed(
+                context,
+                AppRoutes.genderSelection,
+              );
+            }
+          }
         } else {
-          // ✅ FIXED: Using pushReplacementNamed instead of pushNamed
-          // New user: go through onboarding flow
+          // No user data - start onboarding
           Navigator.pushReplacementNamed(
             context,
             AppRoutes.genderSelection,

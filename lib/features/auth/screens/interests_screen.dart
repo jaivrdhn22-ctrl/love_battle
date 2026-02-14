@@ -6,6 +6,7 @@ import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/data/dummy_data.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/buttons.dart';
@@ -18,12 +19,22 @@ class InterestsScreen extends StatefulWidget {
 }
 
 class _InterestsScreenState extends State<InterestsScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, SafeStateResetMixin {
   final AuthService _authService = AuthService();
   final UserService _userService = UserService();
 
   final Set<String> _selectedInterests = {};
   bool _isLoading = false;
+
+  @override
+  bool get isLoadingActive => _isLoading;
+
+  @override
+  void resetLoadingState() {
+    setState(() {
+      _isLoading = false;
+    });
+  }
 
   late AnimationController _entranceController;
   late Animation<double> _fadeAnimation;
@@ -185,43 +196,23 @@ class _InterestsScreenState extends State<InterestsScreen>
         throw Exception('User data not found');
       }
 
-      // Update interests in Firestore
+      // Update interests and onboardingStep in Firestore
       final userDoc = _userService.currentUserDoc;
       if (userDoc != null) {
         await userDoc.set({
           'interests': _selectedInterests.toList(),
+          'onboardingStep': 'questions', // Move to questions step
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
       }
 
       if (mounted) {
-        // Check if questionnaire needs to be shown (for new users)
-        final updatedUserData = await _userService.getCurrentUserData();
+        // Navigate to questionnaire - routing controlled by onboardingStep
         if (!mounted) return;
-        
-        final homeSeen = updatedUserData?['home_seen'] ?? false;
-        
-        if (homeSeen == false) {
-          // New user: navigate to questionnaire
-          // Set q_completed=false to ensure questionnaire shows
-          if (userDoc != null) {
-            await userDoc.set({
-              'q_completed': false,
-            }, SetOptions(merge: true));
-          }
-          if (!mounted) return;
-          Navigator.pushReplacementNamed(
-            context,
-            AppRoutes.soulmateQuestions,
-          );
-        } else {
-          // Returning user: navigate to universe page
-          if (!mounted) return;
-          Navigator.pushReplacementNamed(
-            context,
-            AppRoutes.universe,
-          );
-        }
+        Navigator.pushReplacementNamed(
+          context,
+          AppRoutes.soulmateQuestions,
+        );
       }
     } catch (e) {
       if (mounted) {

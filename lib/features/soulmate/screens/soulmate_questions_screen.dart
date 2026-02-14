@@ -114,17 +114,17 @@ class _SoulmateQuestionsScreenState extends State<SoulmateQuestionsScreen>
     super.dispose();
   }
 
-  /// Check if questionnaire is already completed
-  /// If completed, redirect to home immediately
+  /// Check onboarding step - routing is handled by main.dart
+  /// This screen only shows if onboardingStep == 'questions'
   Future<void> _checkIfAlreadyCompleted() async {
     try {
       final userData = await _userService.getCurrentUserData();
       if (userData != null) {
-        final qCompleted = userData['q_completed'] == true;
-        final homeSeen = userData['home_seen'] == true;
+        final step = userData['onboardingStep'] ?? 'gender';
         
-        // If questionnaire is completed OR home has been seen, redirect to home
-        if (qCompleted || homeSeen) {
+        // If onboarding is completed, redirect to home
+        // Routing is controlled by onboardingStep (single source of truth)
+        if (step != 'questions' && step != 'gender' && step != 'profile' && step != 'interests') {
           if (mounted) {
             final gender = userData['gender']?.toString() ?? 'female';
             Navigator.pushReplacementNamed(
@@ -201,11 +201,11 @@ class _SoulmateQuestionsScreenState extends State<SoulmateQuestionsScreen>
     try {
       await _userService.saveSoulmateAnswers(user.uid, _answers);
       
-      // Mark questionnaire as completed and set flags for first Home visit
+      // saveSoulmateAnswers() already sets q_completed and onboardingStep
+      // Set flags for first Home visit
       final userDoc = _userService.currentUserDoc;
       if (userDoc != null) {
         await userDoc.set({
-          'q_completed': true,
           'home_seen': false, // Will be set to true on first Home visit
           'game_unlocked': false, // Will be set to true on first Home visit
         }, SetOptions(merge: true));

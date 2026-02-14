@@ -1,9 +1,11 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
+import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/storage_service.dart';
 import '../../../shared/services/user_service.dart';
@@ -18,7 +20,7 @@ class ProfileBasicsScreen extends StatefulWidget {
 }
 
 class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, SafeStateResetMixin {
   final AuthService _authService = AuthService();
   final UserService _userService = UserService();
   final StorageService _storageService = StorageService();
@@ -35,6 +37,17 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
   List<String> _uploadedPhotoUrls = [];
   bool _isLoading = false;
   bool _isUploading = false;
+
+  @override
+  bool get isLoadingActive => _isLoading || _isUploading;
+
+  @override
+  void resetLoadingState() {
+    setState(() {
+      _isLoading = false;
+      _isUploading = false;
+    });
+  }
   String? _userEmail;
   String? _userGender;
 
@@ -66,6 +79,7 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
     _entranceController.forward();
     _loadUserData();
   }
+
 
   Future<void> _loadUserData() async {
     final user = _authService.currentUser;
@@ -292,9 +306,15 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
         interests: [], // Interests removed from this step
       );
 
+      // Update onboarding step to interests
+      await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .set({'onboardingStep': 'interests'}, SetOptions(merge: true));
+
       if (mounted) {
-        // Navigate to InterestsScreen to complete profile setup
-        Navigator.pushNamed(
+        // Navigate to interests screen
+        Navigator.pushReplacementNamed(
           context,
           AppRoutes.interests,
         );
