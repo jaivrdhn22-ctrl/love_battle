@@ -71,11 +71,34 @@ class SoulmateService {
         return _defaultCompatibilityScore;
       }
 
-      // Calculate compatibility based on matching answers
-      final compatibilityScore = _calculateCompatibility(answersA, answersB);
+      // Calculate compatibility based on multiple factors
+      int compatibilityScore;
+      try {
+        compatibilityScore = _calculateCompatibility(
+          answersA, 
+          answersB, 
+          userAData, 
+          userBData
+        );
+        
+        // HARD RANGE CLAMP: Never below 45, never above 98
+        if (compatibilityScore < 45) {
+          compatibilityScore = 45;
+        } else if (compatibilityScore > 98) {
+          compatibilityScore = 98;
+        }
+      } catch (e) {
+        // Zero crash guarantee: fallback to default on any error
+        return _defaultCompatibilityScore;
+      }
 
       // Apply psychology rule: never show below 40%
-      return _applyPsychologyRule(compatibilityScore);
+      final finalScore = _applyPsychologyRule(compatibilityScore);
+      
+      // Final hard clamp to ensure 45-98 range (override psychology rule if needed)
+      if (finalScore < 45) return 45;
+      if (finalScore > 98) return 98;
+      return finalScore;
     } catch (e) {
       // On any error, return default to prevent crashes
       return _defaultCompatibilityScore;
@@ -140,50 +163,133 @@ class SoulmateService {
     return result;
   }
 
-  /// Calculate compatibility percentage from two answer maps
+  /// 💎 FINAL AMOR COMPATIBILITY ENGINE
+  /// Calculates compatibility percentage using multiple weighted factors:
+  /// - Quiz answers match (30%)
+  /// - Shared interests (20%)
+  /// - College similarity (10%)
+  /// - Desirability balance (15%)
+  /// - Activity match (10%)
+  /// - Destiny randomness (15%)
   /// 
-  /// Compares answers for questions that both users have answered.
-  /// Returns percentage of matching answers.
-  /// 
-  /// Formula: (sameAnswers / totalQuestionsAnsweredByBoth) * 100
-  /// 
-  /// Parameters:
-  /// - [answersA]: Answers map for user A
-  /// - [answersB]: Answers map for user B
-  /// 
-  /// Returns:
-  /// - Compatibility percentage (0-100)
+  /// Returns a normalized score between 45-98
   int _calculateCompatibility(
     Map<String, int> answersA,
     Map<String, int> answersB,
+    Map<String, dynamic>? userAData,
+    Map<String, dynamic>? userBData,
   ) {
-    if (answersA.isEmpty || answersB.isEmpty) {
-      return 0;
-    }
+    final random = Random();
 
-    // Find questions answered by both users
+    /// ---------------- QUIZ MATCH (30%) ----------------
+    int quizScore = 0;
     final commonQuestions = answersA.keys
-        .where((questionId) => answersB.containsKey(questionId))
+        .where((q) => answersB.containsKey(q))
         .toList();
 
-    if (commonQuestions.isEmpty) {
-      // No common questions - return 0 (will be adjusted by psychology rule)
-      return 0;
+    if (commonQuestions.isNotEmpty) {
+      int match = 0;
+      for (var q in commonQuestions) {
+        if (answersA[q] == answersB[q]) match++;
+      }
+      final percent = match / commonQuestions.length;
+      quizScore = (percent * 30).round();
     }
 
-    // Count matching answers
-    int matchingAnswers = 0;
-    for (final questionId in commonQuestions) {
-      if (answersA[questionId] == answersB[questionId]) {
-        matchingAnswers++;
+    /// ---------------- INTEREST MATCH (20%) ----------------
+    int interestScore = 0;
+    try {
+      final List aInterests =
+          (userAData?['interests'] as List?) ?? [];
+      final List bInterests =
+          (userBData?['interests'] as List?) ?? [];
+
+      if (aInterests.isNotEmpty && bInterests.isNotEmpty) {
+        final common = aInterests
+            .where((i) => bInterests.contains(i))
+            .length;
+
+        final maxLen =
+            max(aInterests.length, bInterests.length);
+
+        interestScore =
+            ((common / maxLen) * 20).round();
+      }
+    } catch (_) {}
+
+    /// ---------------- COLLEGE SIMILARITY (10%) ----------------
+    int collegeScore = 0;
+    if (userAData != null && userBData != null) {
+      if (userAData['campus'] == userBData['campus']) {
+        collegeScore += 4;
+      }
+      if (userAData['course'] == userBData['course']) {
+        collegeScore += 3;
+      }
+      if (userAData['year'] == userBData['year']) {
+        collegeScore += 3;
       }
     }
 
-    // Calculate percentage: (matching / total) * 100
-    final percentage = (matchingAnswers / commonQuestions.length) * 100;
-    
-    // Round to nearest integer
-    return percentage.round();
+    /// ---------------- DESIRABILITY BALANCE (15%) ----------------
+    int desirabilityScore = 0;
+    try {
+      final aDes =
+          userAData?['algo']?['desirabilityScore'] ?? 500;
+      final bDes =
+          userBData?['algo']?['desirabilityScore'] ?? 500;
+
+      final diff = (aDes - bDes).abs();
+
+      if (diff < 80) {
+        desirabilityScore = 15;
+      } else if (diff < 200) {
+        desirabilityScore = 10;
+      } else {
+        desirabilityScore = 6;
+      }
+    } catch (_) {}
+
+    /// ---------------- ACTIVITY MATCH (10%) ----------------
+    int activityScore = 0;
+    try {
+      final aAct =
+          userAData?['algo']?['activityScore'] ?? 500;
+      final bAct =
+          userBData?['algo']?['activityScore'] ?? 500;
+
+      final diff = (aAct - bAct).abs();
+
+      if (diff < 120) {
+        activityScore = 10;
+      } else if (diff < 300) {
+        activityScore = 6;
+      } else {
+        activityScore = 3;
+      }
+    } catch (_) {}
+
+    /// ---------------- DESTINY RANDOMNESS (15%) ----------------
+    final destinyScore = random.nextInt(16); // 0–15
+
+    /// ---------------- TOTAL RAW SCORE ----------------
+    final rawScore = quizScore +
+        interestScore +
+        collegeScore +
+        desirabilityScore +
+        activityScore +
+        destinyScore;
+
+    /// Normalize raw (0–100) → (45–98)
+    double finalScore = 45 + (rawScore * 0.53);
+
+    /// dynamic ±3 variation
+    finalScore += (random.nextDouble() * 6) - 3;
+
+    if (finalScore > 98) finalScore = 98;
+    if (finalScore < 45) finalScore = 45;
+
+    return finalScore.round();
   }
 
   /// Check if soulmate popup has already been shown for this pair
@@ -287,4 +393,3 @@ class SoulmateService {
     }
   }
 }
-
