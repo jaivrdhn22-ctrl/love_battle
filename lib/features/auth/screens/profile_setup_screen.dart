@@ -313,10 +313,10 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
         .set({'onboardingStep': 'interests'}, SetOptions(merge: true));
 
       if (mounted) {
-        // Navigate to interests screen
+        // Navigate to face verification screen (mandatory before soulmate questions)
         Navigator.pushReplacementNamed(
           context,
-          AppRoutes.interests,
+          AppRoutes.faceVerification,
         );
       }
     } catch (e) {

@@ -88,6 +88,7 @@ class UserService {
         userData['showInDiscover'] = true; // Default: show in discover
         userData['profilePaused'] = false; // Default: profile not paused
         userData['onboardingStep'] = 'gender'; // Default onboarding step
+        userData['faceVerified'] = false;
         // If gender wasn't provided, set defaults for new users
         if (gender == null) {
           userData['amityVerified'] = true; // Always set to true for Phase-1 testing
@@ -116,6 +117,9 @@ class UserService {
           }
           if (!existingData.containsKey('profilePaused')) {
             userData['profilePaused'] = false;
+          }
+          if (!existingData.containsKey('faceVerified')) {
+            userData['faceVerified'] = false;
           }
         }
       }
@@ -451,6 +455,7 @@ class UserService {
         userData['soulmateLinkedCount'] = 0;
         userData['showInDiscover'] = true; // Default: show in discover
         userData['profilePaused'] = false; // Default: profile not paused
+        userData['faceVerified'] = false;
       } else {
         userData['lastActiveAt'] = FieldValue.serverTimestamp();
         // Ensure flags exist with defaults if missing
@@ -473,6 +478,9 @@ class UserService {
           }
           if (!existingData.containsKey('profilePaused')) {
             userData['profilePaused'] = false;
+          }
+          if (!existingData.containsKey('faceVerified')) {
+            userData['faceVerified'] = false;
           }
         }
       }

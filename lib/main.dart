@@ -87,7 +87,7 @@ class _AmorAppState extends State<AmorApp> {
   }
 
   /// Determine initial route based on auth state and onboarding step
-  /// onboardingStep is the SINGLE SOURCE OF TRUTH for routing
+  /// Face verification is mandatory before soulmate questions
   Future<void> _determineInitialRoute() async {
     final user = FirebaseAuth.instance.currentUser;
     
@@ -106,22 +106,57 @@ class _AmorAppState extends State<AmorApp> {
     } else {
       final step = userData['onboardingStep'] ?? 'gender';
       final gender = userData['gender'] ?? 'female';
+      final faceVerified = userData['faceVerified'] == true;
+      final qCompleted = userData['q_completed'] == true;
+      
+      // Get profile photo - check both photoUrls and profilePhotoUrl
+      final photoUrls = (userData['photoUrls'] as List<dynamic>?)
+          ?.map((e) => e.toString())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      final profilePhotoUrl = userData['profilePhotoUrl']?.toString();
+      final hasProfilePhoto = (photoUrls != null && photoUrls.isNotEmpty) || 
+                             (profilePhotoUrl != null && profilePhotoUrl.isNotEmpty);
 
-      if (step == 'gender') {
-        _initialRoute = AppRoutes.genderSelection;
-      } 
-      else if (step == 'profile') {
-        _initialRoute = AppRoutes.profileSetup;
+      // 🔒 BACKEND SAFETY GUARD: User MUST NOT enter home if:
+      // - faceVerified != true OR
+      // - no profile photo exists
+      // Force redirect to faceVerification if not verified
+      if (!faceVerified || !hasProfilePhoto) {
+        _initialRoute = AppRoutes.faceVerification;
       }
-      else if (step == 'interests') {
-        _initialRoute = AppRoutes.interests;
-      }
-      else if (step == 'questions') {
+      // If face verified but questions not completed, go to soulmate questions
+      else if (faceVerified && !qCompleted) {
         _initialRoute = AppRoutes.soulmateQuestions;
       }
-      else {
+      // If both completed, go to home
+      else if (faceVerified && qCompleted) {
         _initialRoute = AppRoutes.home;
         _routeArguments = gender;
+      }
+      // Fallback to onboarding step for other cases
+      else {
+        if (step == 'gender') {
+          _initialRoute = AppRoutes.genderSelection;
+        } 
+        else if (step == 'profile') {
+          _initialRoute = AppRoutes.profileSetup;
+        }
+        else if (step == 'interests') {
+          _initialRoute = AppRoutes.interests;
+        }
+        else if (step == 'questions') {
+          _initialRoute = AppRoutes.soulmateQuestions;
+        }
+        else {
+          // Final safety check: if trying to go to home but not verified, redirect
+          if (!faceVerified || !hasProfilePhoto) {
+            _initialRoute = AppRoutes.faceVerification;
+          } else {
+            _initialRoute = AppRoutes.home;
+            _routeArguments = gender;
+          }
+        }
       }
     }
     

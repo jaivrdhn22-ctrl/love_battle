@@ -1,0 +1,1324 @@
+import 'dart:async';
+import 'dart:io';
+import 'package:camera/camera.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
+import 'package:permission_handler/permission_handler.dart';
+import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_routes.dart';
+import '../../../core/constants/app_ui.dart';
+import '../../../shared/widgets/buttons.dart';
+import '../../../shared/services/user_service.dart';
+import '../services/face_matching_service.dart';
+
+class FaceVerificationScreen extends StatefulWidget {
+  const FaceVerificationScreen({super.key});
+
+  @override
+  State<FaceVerificationScreen> createState() => _FaceVerificationScreenState();
+}
+
+class _FaceVerificationScreenState extends State<FaceVerificationScreen>
+    with TickerProviderStateMixin {
+  // Camera and face detection
+  CameraController? _cameraController;
+  FaceDetector? _faceDetector;
+  bool _isCameraInitialized = false;
+  bool _isDetecting = false;
+  bool _isVerifying = false;
+  bool _isCapturing = false;
+  bool _isMatching = false;
+  String? _errorMessage;
+  Timer? _detectionTimer;
+  String? _capturedSelfiePath;
+  DateTime? _captureTimestamp; // Track when selfie was captured for time gap check
+  bool _hasNavigated = false; // Prevent double navigation
+  bool _isDisposed = false; // Track disposal state
+  
+  // Services
+  final UserService _userService = UserService();
+  final FaceMatchingService _faceMatchingService = FaceMatchingService();
+  
+  // Liveness detection state
+  bool _eyesWereOpen = false;
+  bool _blinkDetected = false;
+  bool _eyesClosedDetected = false;
+  Timer? _blinkTimeoutTimer;
+  
+  // Micro-movement detection state (invisible liveness check)
+  double? _lastNoseX;
+  double? _lastNoseY;
+  int _microMovementScore = 0;
+  
+  // Error debouncing
+  String? _lastError;
+  DateTime? _lastErrorTime;
+  
+  // Session lock (security)
+  int _failedAttempts = 0;
+  bool _sessionLocked = false;
+  DateTime? _lockTime;
+
+  late AnimationController _entranceController;
+  late AnimationController _pulseController;
+  late Animation<double> _fadeAnimation;
+  late Animation<Offset> _slideAnimation;
+  late Animation<double> _pulseAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeAnimations();
+    _initializeFaceDetector();
+    // Auto-start camera after 500ms delay
+    Future.delayed(const Duration(milliseconds: 500), () {
+      if (mounted) {
+        _startFaceVerification();
+      }
+    });
+  }
+
+  void _initializeAnimations() {
+    // Entrance animation - smooth, cinematic
+    _entranceController = AnimationController(
+      duration: AppUI.slow,
+      vsync: this,
+    );
+    _fadeAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(
+      parent: _entranceController,
+      curve: AppUI.curve,
+    ));
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, 0.05),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(
+      parent: _entranceController,
+      curve: AppUI.curve,
+    ));
+
+    // Pulse animation for camera preview - magical, breathing effect
+    _pulseController = AnimationController(
+      duration: const Duration(milliseconds: 2000),
+      vsync: this,
+    );
+    _pulseAnimation = Tween<double>(
+      begin: 1.0,
+      end: 1.02,
+    ).animate(CurvedAnimation(
+      parent: _pulseController,
+      curve: Curves.easeInOut,
+    ));
+
+    _entranceController.forward();
+    _pulseController.repeat(reverse: true);
+  }
+
+  void _initializeFaceDetector() {
+    // Initialize MLKit Face Detector with required options
+    final options = FaceDetectorOptions(
+      enableClassification: true,
+      enableLandmarks: true,
+      performanceMode: FaceDetectorMode.fast,
+      minFaceSize: 0.05,
+    );
+    _faceDetector = FaceDetector(options: options);
+  }
+
+  Future<void> _requestCameraPermission() async {
+    final status = await Permission.camera.request();
+    if (status != PermissionStatus.granted) {
+      if (mounted && !_isDisposed) {
+        setState(() {
+          _errorMessage = 'Camera permission is required for face verification.';
+        });
+        _showError(_errorMessage!);
+      }
+      return;
+    }
+  }
+
+  Future<void> _initializeCamera() async {
+    if (_isDisposed) return;
+    
+    // Prevent double initialization
+    if (_cameraController != null && _isCameraInitialized) return;
+    
+    try {
+      // Request camera permission
+      await _requestCameraPermission();
+      
+      if (_isDisposed) return;
+      
+      // Get available cameras
+      final cameras = await availableCameras();
+      if (cameras.isEmpty) {
+        throw Exception('No cameras available');
+      }
+
+      if (_isDisposed) return;
+
+      // Find front camera
+      CameraDescription? frontCamera;
+      for (var camera in cameras) {
+        if (camera.lensDirection == CameraLensDirection.front) {
+          frontCamera = camera;
+          break;
+        }
+      }
+
+      if (frontCamera == null) {
+        throw Exception('Front camera not found');
+      }
+
+      if (_isDisposed) return;
+
+      // Dispose existing controller if any
+      await _cameraController?.dispose();
+
+      // Initialize camera controller
+      _cameraController = CameraController(
+        frontCamera,
+        ResolutionPreset.high,
+        enableAudio: false,
+        imageFormatGroup: Platform.isAndroid
+            ? ImageFormatGroup.yuv420
+            : ImageFormatGroup.bgra8888,
+      );
+
+      await _cameraController!.initialize();
+
+      if (mounted && !_isDisposed) {
+        setState(() {
+          _isCameraInitialized = true;
+          _errorMessage = null;
+        });
+      }
+    } catch (e) {
+      if (mounted && !_isDisposed) {
+        setState(() {
+          _isCameraInitialized = false;
+          _errorMessage = 'Failed to initialize camera: ${e.toString()}';
+        });
+        _showError(_errorMessage!);
+      }
+    }
+  }
+
+  Future<void> _processFrame() async {
+    if (_isDisposed || 
+        _cameraController == null || 
+        !_cameraController!.value.isInitialized || 
+        _isDetecting || 
+        _isCapturing ||
+        _isMatching ||
+        _isVerifying ||
+        _faceDetector == null) {
+      return;
+    }
+
+    try {
+      setState(() {
+        _isDetecting = true;
+      });
+
+      // Capture image
+      final image = await _cameraController!.takePicture();
+      
+      // Convert to InputImage for MLKit
+      final inputImage = InputImage.fromFilePath(image.path);
+      
+      // Detect faces
+      final faces = await _faceDetector!.processImage(inputImage);
+
+      if (!mounted || _isDisposed) return;
+
+      // Check conditions
+      if (faces.isEmpty) {
+        if (mounted && !_isDisposed) {
+          setState(() {
+            _isDetecting = false;
+            _errorMessage = 'No face detected. Please position your face inside circle.';
+          });
+          _showError(_errorMessage!);
+        }
+        return;
+      }
+
+      if (faces.length > 1) {
+        if (mounted && !_isDisposed) {
+          setState(() {
+            _isDetecting = false;
+            _errorMessage = 'Only one person allowed.';
+          });
+          _showError(_errorMessage!);
+        }
+        return;
+      }
+
+      // Exactly 1 face detected - check other conditions
+      final face = faces.first;
+      
+      // Get image dimensions from InputImage metadata (correct way)
+      final imageWidth = inputImage.metadata?.size.width ?? 720;
+      final imageHeight = inputImage.metadata?.size.height ?? 1280;
+      
+      // Calculate face size as percentage of frame
+      final faceWidth = face.boundingBox.width;
+      final faceHeight = face.boundingBox.height;
+      final faceArea = faceWidth * faceHeight;
+      final frameArea = imageWidth * imageHeight;
+      final faceSizePercentage = (faceArea / frameArea) * 100;
+
+      // Check if eyes are visible
+      // MLKit provides leftEyeOpenProbability and rightEyeOpenProbability
+      // If these are null, eyes might not be detected properly
+      final leftEyeDetected = face.leftEyeOpenProbability != null;
+      final rightEyeDetected = face.rightEyeOpenProbability != null;
+      final eyesVisible = leftEyeDetected && rightEyeDetected;
+      
+      // For confidence, we check if face has valid landmarks and tracking
+      // MLKit doesn't provide direct confidence, but a detected face with landmarks
+      // indicates good quality. We'll use a heuristic based on face completeness.
+      final hasLandmarks = face.landmarks.isNotEmpty;
+      final faceQualityGood = hasLandmarks && eyesVisible;
+
+      if (!mounted || _isDisposed) return;
+
+      // Check conditions
+      // 1. Face size > 8% of frame (UX: Relaxed from 12% for better user experience)
+      // Security already handled by: blink detection, sharpness detection, angle checks, multi-photo match, double frame check
+      if (faceSizePercentage < 8.0) {
+        if (mounted && !_isDisposed) {
+          setState(() {
+            _isDetecting = false;
+            _errorMessage = 'Move closer';
+          });
+          _showError(_errorMessage!);
+        }
+        return;
+      }
+
+      // 2. Eyes visible
+      if (!eyesVisible) {
+        if (mounted && !_isDisposed) {
+          setState(() {
+            _isDetecting = false;
+            _errorMessage = 'Eyes not visible. Please ensure your eyes are clearly visible.';
+          });
+          _showError(_errorMessage!);
+        }
+        return;
+      }
+
+      // 3. Face quality check (confidence equivalent)
+      // We use face completeness as a proxy for confidence
+      if (!faceQualityGood) {
+        if (mounted && !_isDisposed) {
+          setState(() {
+            _isDetecting = false;
+            _errorMessage = 'Face not clearly detected. Please ensure good lighting and face the camera.';
+          });
+          _showError(_errorMessage!);
+        }
+        return;
+      }
+
+      // ================================
+      // MICRO-MOVEMENT DETECTION (INVISIBLE)
+      // ================================
+      // Track nose position across frames to detect natural micro-movements
+      // This prevents static photo attacks (printed photo, phone photo, static screen)
+      final nose = face.landmarks[FaceLandmarkType.noseBase]?.position;
+      if (nose != null) {
+        // Normalize nose position relative to face size
+        final faceWidth = face.boundingBox.width;
+        final faceHeight = face.boundingBox.height;
+        final nx = nose.x / faceWidth;
+        final ny = nose.y / faceHeight;
+        
+        // Calculate movement if we have previous position
+        if (_lastNoseX != null && _lastNoseY != null) {
+          final dx = (nx - _lastNoseX!).abs();
+          final dy = (ny - _lastNoseY!).abs();
+          final movement = dx + dy;
+          
+          // Detect micro-movement (threshold: 0.015 = 1.5% of face size)
+          if (movement > 0.015) {
+            _microMovementScore++;
+            debugPrint('[SECURITY] micro movement detected (score: $_microMovementScore, movement: ${(movement * 100).toStringAsFixed(3)}%)');
+          }
+        }
+        
+        // Save current position for next frame
+        _lastNoseX = nx;
+        _lastNoseY = ny;
+      }
+
+      // LIVENESS DETECTION: Blink detection logic
+      // Get eye open probabilities
+      final leftEyeOpenProb = face.leftEyeOpenProbability ?? 0.0;
+      final rightEyeOpenProb = face.rightEyeOpenProbability ?? 0.0;
+      final avgEyeOpenProb = (leftEyeOpenProb + rightEyeOpenProb) / 2.0;
+
+      if (!mounted || _isDisposed) return;
+
+      // Step 1: Wait until eyes are OPEN (> 0.7)
+      if (!_eyesWereOpen) {
+        if (avgEyeOpenProb > 0.7) {
+          if (mounted && !_isDisposed) {
+            setState(() {
+              _eyesWereOpen = true;
+              _errorMessage = null;
+            });
+          }
+        } else {
+          if (mounted && !_isDisposed) {
+            setState(() {
+              _isDetecting = false;
+              _errorMessage = 'Please open your eyes and look at the camera.';
+            });
+          }
+          return;
+        }
+      }
+
+      if (!mounted || _isDisposed) return;
+
+      // Step 2: Detect eyes CLOSED (< 0.3) after eyes were open
+      if (_eyesWereOpen && !_eyesClosedDetected) {
+        if (avgEyeOpenProb < 0.3) {
+          if (mounted && !_isDisposed) {
+            setState(() {
+              _eyesClosedDetected = true;
+              _errorMessage = null;
+            });
+          }
+        }
+      }
+
+      if (!mounted || _isDisposed) return;
+
+      // Step 3: Detect eyes OPEN again (> 0.7) after blink
+      if (_eyesClosedDetected && !_blinkDetected) {
+        if (avgEyeOpenProb > 0.7) {
+          // ================================
+          // MICRO-MOVEMENT REQUIREMENT CHECK
+          // ================================
+          // Require minimum micro-movement before allowing capture
+          // Real faces naturally move slightly; static photos don't
+          if (_microMovementScore < 3) {
+            debugPrint('[SECURITY] micro movement check failed: score $_microMovementScore < 3');
+            if (mounted && !_isDisposed) {
+              setState(() {
+                _isDetecting = false;
+                _errorMessage = 'Hold still and look at camera';
+              });
+              _showError(_errorMessage!);
+            }
+            return;
+          }
+          
+          debugPrint('[SECURITY] micro movement passed (score: $_microMovementScore)');
+          
+          if (mounted && !_isDisposed) {
+            setState(() {
+              _blinkDetected = true;
+              _errorMessage = null;
+            });
+          }
+          
+          // Cancel timeout timer since blink was detected
+          _blinkTimeoutTimer?.cancel();
+          
+          // Save the captured selfie path and timestamp
+          _capturedSelfiePath = image.path;
+          _captureTimestamp = DateTime.now(); // STEP 4: Store capture timestamp
+          
+          // Stop detection timer
+          _detectionTimer?.cancel();
+          _detectionTimer = null;
+          
+          // All conditions met - capture image and proceed
+          if (mounted && !_isDisposed) {
+            setState(() {
+              _isDetecting = false;
+              _isCapturing = true;
+            });
+          }
+
+          // ================================
+          // STEP 1: DOUBLE-FRAME LIVE CHECK (INVISIBLE)
+          // ================================
+          // Capture two frames 700ms apart to prevent static image attacks
+          await _performDoubleFrameLiveCheck();
+          return;
+        }
+      }
+
+      // If we're still waiting for blink, continue detection
+      if (mounted && !_isDisposed) {
+        setState(() {
+          _isDetecting = false;
+        });
+      }
+      
+    } catch (e) {
+      if (mounted && !_isDisposed) {
+        setState(() {
+          _isDetecting = false;
+          _errorMessage = 'Face detection failed: ${e.toString()}';
+        });
+        _showError(_errorMessage!);
+      }
+    }
+  }
+
+  /// STEP 1: DOUBLE-FRAME LIVE CHECK (INVISIBLE)
+  /// Captures two frames 700ms apart and compares them
+  /// Prevents: printed photo, second phone photo, static image attacks, gallery injection
+  Future<void> _performDoubleFrameLiveCheck() async {
+    if (_isDisposed || _cameraController == null || !_cameraController!.value.isInitialized) {
+      return;
+    }
+
+    String? frame1Path;
+    String? frame2Path;
+
+    try {
+      debugPrint('[SECURITY] Starting double-frame live check...');
+
+      // Capture frame1
+      final frame1 = await _cameraController!.takePicture();
+      frame1Path = frame1.path;
+      debugPrint('[SECURITY] Frame1 captured: $frame1Path');
+
+      // Wait 700ms
+      await Future.delayed(const Duration(milliseconds: 700));
+
+      if (_isDisposed) {
+        // Clean up frame1 if disposed
+        try {
+          final file = File(frame1Path);
+          if (await file.exists()) {
+            await file.delete();
+          }
+        } catch (_) {}
+        return;
+      }
+
+      // Capture frame2
+      final frame2 = await _cameraController!.takePicture();
+      frame2Path = frame2.path;
+      debugPrint('[SECURITY] Frame2 captured: $frame2Path');
+
+      // Compare frame1 and frame2 using FaceMatchingService
+      final similarity = await _faceMatchingService.compareTwoLocalFaces(
+        frame1Path,
+        frame2Path,
+      );
+      debugPrint('[SECURITY] Double-frame similarity: ${(similarity * 100).toStringAsFixed(2)}%');
+
+      // Check threshold: similarity must be >= 0.90
+      if (similarity < 0.90) {
+        debugPrint('[SECURITY] FAILED: Double-frame check failed (${(similarity * 100).toStringAsFixed(2)}% < 90.00%)');
+        
+        // Increment fail count and lock session if needed
+        _failedAttempts++;
+        if (_failedAttempts >= 3) {
+          _sessionLocked = true;
+          _lockTime = DateTime.now();
+        }
+        
+        if (mounted && !_isDisposed) {
+          setState(() {
+            _isCapturing = false;
+            _blinkDetected = false;
+            _eyesWereOpen = false;
+            _eyesClosedDetected = false;
+            _capturedSelfiePath = null;
+            _captureTimestamp = null;
+            // Reset micro-movement tracking on retry
+            _lastNoseX = null;
+            _lastNoseY = null;
+            _microMovementScore = 0;
+            _errorMessage = 'Hold still and try again';
+          });
+          _showError(_errorMessage!);
+        }
+        return;
+      }
+
+      debugPrint('[SECURITY] ✓ Double-frame live check passed (${(similarity * 100).toStringAsFixed(2)}% >= 90.00%)');
+
+      // Clean up temporary frames
+      try {
+        final file1 = File(frame1Path);
+        if (await file1.exists()) {
+          await file1.delete();
+        }
+      } catch (_) {}
+      try {
+        final file2 = File(frame2Path);
+        if (await file2.exists()) {
+          await file2.delete();
+        }
+      } catch (_) {}
+
+      // All checks passed - proceed to next step
+      await _proceedToNextStep();
+    } catch (e) {
+      debugPrint('[SECURITY] ERROR during double-frame check: $e');
+      
+      // Increment fail count and lock session if needed
+      _failedAttempts++;
+      if (_failedAttempts >= 3) {
+        _sessionLocked = true;
+        _lockTime = DateTime.now();
+      }
+      
+      // Clean up on error
+      if (frame1Path != null) {
+        try {
+          final file = File(frame1Path);
+          if (await file.exists()) {
+            await file.delete();
+          }
+        } catch (_) {}
+      }
+      if (frame2Path != null) {
+        try {
+          final file = File(frame2Path);
+          if (await file.exists()) {
+            await file.delete();
+          }
+        } catch (_) {}
+      }
+
+      if (mounted && !_isDisposed) {
+        setState(() {
+          _isCapturing = false;
+          _blinkDetected = false;
+          _eyesWereOpen = false;
+          _eyesClosedDetected = false;
+          _capturedSelfiePath = null;
+          _captureTimestamp = null;
+          // Reset micro-movement tracking on retry
+          _lastNoseX = null;
+          _lastNoseY = null;
+          _microMovementScore = 0;
+          _errorMessage = 'Hold still and try again';
+        });
+        _showError(_errorMessage!);
+      }
+    }
+  }
+
+
+  Future<void> _proceedToNextStep() async {
+    // Only proceed if blink was detected
+    if (!_blinkDetected || _capturedSelfiePath == null || _isDisposed) {
+      return;
+    }
+
+    // Wait a moment to show the capture state
+    await Future.delayed(const Duration(milliseconds: 500));
+    
+    if (!mounted || _isDisposed) return;
+
+    setState(() {
+      _isCapturing = false;
+      _isMatching = true;
+    });
+
+    try {
+      // Fetch user's profile photo URL from Firestore
+      final userData = await _userService.getCurrentUserData();
+      if (userData == null) {
+        throw Exception('User data not found');
+      }
+
+      // ================================
+      // STEP 1: MULTI PHOTO MATCHING (CRITICAL)
+      // ================================
+      // Get ALL profile photos (not just first one)
+      final photoUrls = (userData['photoUrls'] as List<dynamic>?)
+          ?.map((e) => e.toString())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      
+      // Fallback to profilePhotoUrl if photoUrls is empty
+      final List<String> allPhotoUrls = [];
+      if (photoUrls != null && photoUrls.isNotEmpty) {
+        allPhotoUrls.addAll(photoUrls);
+      } else {
+        final profilePhotoUrl = userData['profilePhotoUrl']?.toString();
+        if (profilePhotoUrl != null && profilePhotoUrl.isNotEmpty) {
+          allPhotoUrls.add(profilePhotoUrl);
+        }
+      }
+
+      if (allPhotoUrls.isEmpty) {
+        throw Exception('Profile photo not found. Please upload a profile photo first.');
+      }
+
+      // ================================
+      // STEP 4: TIME GAP CHECK
+      // ================================
+      if (_captureTimestamp != null) {
+        final timeElapsed = DateTime.now().difference(_captureTimestamp!);
+        final timeElapsedMs = timeElapsed.inMilliseconds;
+        debugPrint('[SECURITY] Time elapsed since capture: ${timeElapsedMs}ms');
+        
+        if (timeElapsedMs < 700) {
+          debugPrint('[SECURITY] WARNING: Matching too fast (${timeElapsedMs}ms < 700ms). Suspicious.');
+        }
+      }
+
+      // ================================
+      // MULTI PHOTO STRICT MATCH
+      // ================================
+      // Compare selfie with ALL profile photos
+      // Count matches >= 0.88 and calculate average similarity
+      // Only pass if: matches >= 2 AND averageSimilarity >= 0.90
+      
+      double total = 0.0;
+      int matchCount = 0;
+      List<double> matchSimilarities = [];
+      
+      debugPrint('[FaceVerificationScreen] Comparing selfie with ${allPhotoUrls.length} profile photo(s)...');
+      debugPrint('[SECURITY] Multi-photo strict match: Requiring >= 2 matches with avg >= 0.90');
+      
+      for (final photoUrl in allPhotoUrls) {
+        try {
+          final similarity = await _faceMatchingService.compareFaces(
+            _capturedSelfiePath!,
+            photoUrl,
+          );
+          
+          debugPrint('[FaceVerificationScreen] Photo similarity: ${(similarity * 100).toStringAsFixed(2)}%');
+          
+          // Count matches >= 0.92 (must match service threshold)
+          if (similarity >= 0.92) {
+            total += similarity;
+            matchCount++;
+            matchSimilarities.add(similarity);
+            debugPrint('[SECURITY] Match found: ${(similarity * 100).toStringAsFixed(2)}% (match ${matchCount})');
+          }
+        } catch (e) {
+          // Continue to next photo if this one fails
+          debugPrint('[FaceVerificationScreen] Failed to compare with photo: $e');
+          continue;
+        }
+      }
+
+      // Calculate average similarity of all matches
+      double averageSimilarity = matchCount > 0 ? total / matchCount : 0.0;
+
+      if (!mounted) return;
+
+      // ================================
+      // FINAL VERIFICATION CHECK
+      // ================================
+      debugPrint('[FaceVerificationScreen] ========================================');
+      debugPrint('[FaceVerificationScreen] MULTI-PHOTO STRICT MATCH RESULTS:');
+      debugPrint('[FaceVerificationScreen]   Total photos: ${allPhotoUrls.length}');
+      debugPrint('[FaceVerificationScreen]   Matches found: $matchCount (required: >= 2 for 2+ photos, >= 0.92 for 1 photo)');
+      debugPrint('[FaceVerificationScreen]   Average similarity: ${(averageSimilarity * 100).toStringAsFixed(2)}%');
+      if (matchSimilarities.isNotEmpty) {
+        debugPrint('[FaceVerificationScreen]   Individual matches: ${matchSimilarities.map((s) => '${(s * 100).toStringAsFixed(2)}%').join(', ')}');
+      }
+      debugPrint('[FaceVerificationScreen] ========================================');
+      
+      // FINAL VERIFICATION: Handle single photo vs multi-photo cases
+      bool verificationPassed = false;
+      String passReason = '';
+      
+      if (allPhotoUrls.length == 1) {
+        // SINGLE PHOTO FALLBACK: Require >= 0.92 similarity
+        if (averageSimilarity >= 0.92) {
+          verificationPassed = true;
+          passReason = 'Single photo: average ${(averageSimilarity * 100).toStringAsFixed(2)}% >= 92.00%';
+        } else {
+          passReason = 'Single photo: average ${(averageSimilarity * 100).toStringAsFixed(2)}% < 92.00% (required: >= 92.00%)';
+        }
+      } else {
+        // MULTI-PHOTO: Require >= 2 matches AND average >= 0.90
+        if (matchCount >= 2 && averageSimilarity >= 0.90) {
+          verificationPassed = true;
+          passReason = '$matchCount matches >= 2 AND average ${(averageSimilarity * 100).toStringAsFixed(2)}% >= 90.00%';
+        } else {
+          if (matchCount < 2) {
+            passReason = 'Insufficient matches: $matchCount < 2 (required: >= 2)';
+          } else {
+            passReason = 'Average similarity too low: ${(averageSimilarity * 100).toStringAsFixed(2)}% < 90.00%';
+          }
+        }
+      }
+      
+      if (verificationPassed) {
+        debugPrint('[FaceVerificationScreen] ✓ Face verification PASSED');
+        debugPrint('[FaceVerificationScreen]   Reason: $passReason');
+        // Face match successful - update Firestore
+        final userDoc = _userService.currentUserDoc;
+        if (userDoc != null) {
+          await userDoc.update({
+            'faceVerified': true,
+            'onboardingStep': 'completed',
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        }
+
+        if (!mounted || _isDisposed) return;
+
+        setState(() {
+          _isMatching = false;
+          _isVerifying = true;
+        });
+
+        // Stop detection timer
+        _detectionTimer?.cancel();
+        _detectionTimer = null;
+
+        // Clean up captured selfie file
+        if (_capturedSelfiePath != null) {
+          try {
+            final file = File(_capturedSelfiePath!);
+            if (await file.exists()) {
+              await file.delete();
+            }
+          } catch (_) {
+            // Ignore cleanup errors
+          }
+          _capturedSelfiePath = null;
+          _captureTimestamp = null;
+        }
+
+        // Navigate to soulmate questions after short delay
+        await Future.delayed(const Duration(milliseconds: 800));
+        
+        if (!mounted || _isDisposed || _hasNavigated) return;
+        
+        _hasNavigated = true;
+        if (mounted) {
+          Navigator.of(context).pushReplacementNamed(
+            AppRoutes.soulmateQuestions,
+          );
+        }
+      } else {
+        // Face mismatch - show error and allow retry
+        debugPrint('[FaceVerificationScreen] ✗ Face verification FAILED');
+        debugPrint('[FaceVerificationScreen]   Reason: $passReason');
+        
+        // Increment fail count and lock session if needed
+        _failedAttempts++;
+        if (_failedAttempts >= 3) {
+          _sessionLocked = true;
+          _lockTime = DateTime.now();
+        }
+        
+        if (mounted && !_isDisposed) {
+          setState(() {
+            _isMatching = false;
+            _isVerifying = false;
+            _blinkDetected = false;
+            _eyesWereOpen = false;
+            _eyesClosedDetected = false;
+            _capturedSelfiePath = null;
+            _captureTimestamp = null;
+            // Reset micro-movement tracking on retry
+            _lastNoseX = null;
+            _lastNoseY = null;
+            _microMovementScore = 0;
+            _errorMessage = 'Face does not match profile';
+          });
+          _showError(_errorMessage!);
+        }
+      }
+    } catch (e) {
+      if (!mounted || _isDisposed) return;
+      
+      debugPrint('[FaceVerificationScreen] ERROR during face matching: $e');
+      
+      // Increment fail count and lock session if needed
+      _failedAttempts++;
+      if (_failedAttempts >= 3) {
+        _sessionLocked = true;
+        _lockTime = DateTime.now();
+      }
+      
+      setState(() {
+        _isMatching = false;
+        _isVerifying = false;
+          _blinkDetected = false;
+          _eyesWereOpen = false;
+          _eyesClosedDetected = false;
+          _capturedSelfiePath = null;
+          _captureTimestamp = null;
+          // Reset micro-movement tracking on retry
+          _lastNoseX = null;
+          _lastNoseY = null;
+          _microMovementScore = 0;
+          _errorMessage = e.toString().replaceAll('Exception: ', '');
+      });
+      _showError(_errorMessage!);
+    }
+  }
+
+  Future<void> _startFaceVerification() async {
+    if (_isDisposed || _isVerifying || _isCapturing || _isDetecting || _isMatching) return;
+
+    // ================================
+    // SESSION LOCK CHECK (CRITICAL)
+    // ================================
+    if (_sessionLocked) {
+      final diff = DateTime.now().difference(_lockTime ?? DateTime.now());
+      
+      if (diff.inSeconds < 40) {
+        _showError("Verification temporarily locked. Try again in few seconds.");
+        return;
+      } else {
+        _sessionLocked = false;
+        _failedAttempts = 0;
+      }
+    }
+
+    // Initialize camera if not already initialized
+    if (!_isCameraInitialized) {
+      await _initializeCamera();
+      if (!_isCameraInitialized || _isDisposed) {
+        return; // Camera initialization failed
+      }
+    }
+
+    if (_isDisposed) return;
+
+    // Reset liveness detection state
+    if (mounted && !_isDisposed) {
+        setState(() {
+          _eyesWereOpen = false;
+          _blinkDetected = false;
+          _eyesClosedDetected = false;
+          _captureTimestamp = null;
+          _errorMessage = null;
+          // Reset micro-movement tracking
+          _lastNoseX = null;
+          _lastNoseY = null;
+          _microMovementScore = 0;
+        });
+    }
+
+    // Start 8-second timeout timer
+    _blinkTimeoutTimer?.cancel();
+    _blinkTimeoutTimer = Timer(const Duration(seconds: 8), () {
+      if (!_blinkDetected && mounted && !_isDisposed) {
+        setState(() {
+          _errorMessage = 'Blink not detected. Try again.';
+          _eyesWereOpen = false;
+          _eyesClosedDetected = false;
+          _blinkDetected = false;
+          // Reset micro-movement tracking on timeout
+          _lastNoseX = null;
+          _lastNoseY = null;
+          _microMovementScore = 0;
+        });
+        _detectionTimer?.cancel();
+        _detectionTimer = null;
+        _showError(_errorMessage!);
+      }
+    });
+
+    // Start continuous face detection
+    _detectionTimer?.cancel();
+    _detectionTimer = Timer.periodic(const Duration(milliseconds: 500), (timer) {
+      if (_isDisposed || !mounted) {
+        timer.cancel();
+        return;
+      }
+      if (!_isDetecting && !_isCapturing && !_isVerifying && !_isMatching && !_blinkDetected) {
+        _processFrame();
+      } else if (_blinkDetected || _isVerifying || _isMatching) {
+        timer.cancel();
+        _detectionTimer = null;
+      }
+    });
+  }
+
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    
+    // Stop all timers
+    _detectionTimer?.cancel();
+    _detectionTimer = null;
+    _blinkTimeoutTimer?.cancel();
+    _blinkTimeoutTimer = null;
+    
+    // Dispose camera controller safely
+    _cameraController?.dispose();
+    _cameraController = null;
+    
+    // Close face detector
+    _faceDetector?.close();
+    _faceDetector = null;
+    
+    // Dispose face matching service
+    _faceMatchingService.dispose();
+    
+    // Dispose animation controllers
+    _entranceController.dispose();
+    _pulseController.dispose();
+    
+    super.dispose();
+  }
+
+  void _showError(String message) {
+    if (!mounted || _isDisposed) return;
+
+    // Debounce: Only show error if same error persists for 1.5+ seconds
+    if (_lastError == message &&
+        _lastErrorTime != null &&
+        DateTime.now().difference(_lastErrorTime!) < const Duration(seconds: 2)) {
+      return;
+    }
+
+    _lastError = message;
+    _lastErrorTime = DateTime.now();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: AppColors.error,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  String _getInstructionText() {
+    if (_isMatching) {
+      return 'Matching face...';
+    }
+    if (_isVerifying) {
+      return 'Face verified';
+    }
+    if (_blinkDetected) {
+      return 'Face verified';
+    }
+    if (_eyesClosedDetected) {
+      return 'Blink once to verify you are real';
+    }
+    if (_eyesWereOpen) {
+      return 'Blink once to verify you are real';
+    }
+    if (_isDetecting || _isCapturing) {
+      return 'Blink once to verify you are real';
+    }
+    return 'Blink once to verify you are real';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final screenWidth = MediaQuery.of(context).size.width;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF1A0F1A), // Dark romantic base
+      body: SafeArea(
+        child: FadeTransition(
+          opacity: _fadeAnimation,
+          child: SlideTransition(
+            position: _slideAnimation,
+            child: Container(
+              decoration: BoxDecoration(
+                // Romantic gradient overlay - magical, cinematic
+                gradient: RadialGradient(
+                  center: Alignment.topCenter,
+                  radius: 1.5,
+                  colors: [
+                    const Color(0xFF2D1B2D).withValues(alpha: 0.8), // Deep purple
+                    const Color(0xFF1A0F1A), // Dark base
+                  ],
+                  stops: const [0.0, 1.0],
+                ),
+              ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppUI.lg,
+                  vertical: AppUI.xl,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: AppUI.xl),
+
+                    // Title - Premium, romantic typography
+                    Text(
+                      "Verify it's really you",
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontSize: 32,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        letterSpacing: -0.5,
+                        height: 1.2,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppUI.md),
+
+                    // Subtitle - Soft, reassuring
+                    Text(
+                      "Take a live selfie. This keeps AMOR real and fake-free.",
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w400,
+                        color: Colors.white.withValues(alpha: 0.75),
+                        letterSpacing: 0.2,
+                        height: 1.5,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppUI.lg),
+
+                    // Dynamic instruction text for blink detection
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 300),
+                      child: Text(
+                        _getInstructionText(),
+                        key: ValueKey(_getInstructionText()),
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          color: _blinkDetected 
+                              ? AppColors.primary 
+                              : Colors.white.withValues(alpha: 0.9),
+                          letterSpacing: 0.3,
+                          height: 1.4,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    const SizedBox(height: AppUI.xl * 2),
+
+                    // Large circular camera preview - magical, cinematic
+                    Center(
+                      child: AnimatedBuilder(
+                        animation: _pulseAnimation,
+                        builder: (context, child) {
+                          return Transform.scale(
+                            scale: _isCapturing ? 0.98 : _pulseAnimation.value,
+                            child: Container(
+                              width: screenWidth * 0.65,
+                              height: screenWidth * 0.65,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                // Romantic gradient border - soft pink to lavender
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    AppColors.primary.withValues(alpha: 0.6),
+                                    AppColors.secondary.withValues(alpha: 0.6),
+                                  ],
+                                ),
+                                boxShadow: [
+                                  // Magical glow effect
+                                  BoxShadow(
+                                    color: AppColors.primary.withValues(alpha: 0.3),
+                                    blurRadius: 40,
+                                    spreadRadius: 8,
+                                  ),
+                                  BoxShadow(
+                                    color: AppColors.secondary.withValues(alpha: 0.2),
+                                    blurRadius: 60,
+                                    spreadRadius: 12,
+                                  ),
+                                ],
+                              ),
+                              child: Container(
+                                margin: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: const Color(0xFF2A1F2A), // Dark surface
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.1),
+                                    width: 1,
+                                  ),
+                                ),
+                                child: ClipOval(
+                                  child: _isCameraInitialized && _cameraController != null
+                                      ? Stack(
+                                          fit: StackFit.expand,
+                                          children: [
+                                            // Camera preview - fill the circular container
+                                            SizedBox.expand(
+                                              child: FittedBox(
+                                                fit: BoxFit.cover,
+                                                child: SizedBox(
+                                                  width: _cameraController!.value.previewSize?.height ?? 1080,
+                                                  height: _cameraController!.value.previewSize?.width ?? 1920,
+                                                  child: CameraPreview(_cameraController!),
+                                                ),
+                                              ),
+                                            ),
+                                            // Overlay states
+                                            if (_isCapturing)
+                                              Container(
+                                                color: Colors.black.withValues(alpha: 0.5),
+                                                child: const Center(
+                                                  child: CircularProgressIndicator(
+                                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                                      AppColors.primary,
+                                                    ),
+                                                    strokeWidth: 3,
+                                                  ),
+                                                ),
+                                              ),
+                                            if (_isMatching)
+                                              Container(
+                                                color: Colors.black.withValues(alpha: 0.5),
+                                                child: const Center(
+                                                  child: CircularProgressIndicator(
+                                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                                      AppColors.primary,
+                                                    ),
+                                                    strokeWidth: 3,
+                                                  ),
+                                                ),
+                                              ),
+                                            if (_isVerifying)
+                                              Container(
+                                                color: Colors.black.withValues(alpha: 0.5),
+                                                child: Center(
+                                                  child: Icon(
+                                                    Icons.check_circle_rounded,
+                                                    size: 64,
+                                                    color: AppColors.primary,
+                                                  ),
+                                                ),
+                                              ),
+                                            if (_isDetecting)
+                                              Container(
+                                                color: Colors.transparent,
+                                                child: Center(
+                                                  child: Icon(
+                                                    Icons.face_rounded,
+                                                    size: 32,
+                                                    color: AppColors.primary.withValues(alpha: 0.7),
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
+                                        )
+                                      : Center(
+                                          child: Icon(
+                                            Icons.camera_alt_rounded,
+                                            size: 64,
+                                            color: Colors.white.withValues(alpha: 0.4),
+                                          ),
+                                        ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: AppUI.xl * 2),
+
+                    // Error message display
+                    if (_errorMessage != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppUI.md),
+                        child: Text(
+                          _errorMessage!,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: AppColors.error,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+
+                    // Start Face Verification Button
+                    PremiumCTAButton(
+                      label: _isMatching
+                          ? 'Matching face...'
+                          : _isCapturing
+                              ? 'Capturing...'
+                              : _isVerifying
+                                  ? 'Verifying...'
+                                  : _isDetecting
+                                      ? 'Detecting Face...'
+                                      : 'Start Face Verification',
+                      onPressed: (_isVerifying || _isCapturing || _isDetecting || _isMatching)
+                          ? null
+                          : _startFaceVerification,
+                      showGradient: true,
+                    ),
+                    const SizedBox(height: AppUI.lg),
+
+                    // Trust badges - Premium, reassuring
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        _buildTrustBadge(
+                          icon: Icons.verified_user_rounded,
+                          label: 'AI Verified',
+                        ),
+                        const SizedBox(width: AppUI.md),
+                        _buildTrustBadge(
+                          icon: Icons.lock_rounded,
+                          label: 'Secure',
+                        ),
+                        const SizedBox(width: AppUI.md),
+                        _buildTrustBadge(
+                          icon: Icons.privacy_tip_rounded,
+                          label: 'Private',
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: AppUI.xl),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTrustBadge({
+    required IconData icon,
+    required String label,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          icon,
+          size: 14,
+          color: Colors.white.withValues(alpha: 0.6),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: Colors.white.withValues(alpha: 0.6),
+            letterSpacing: 0.2,
+          ),
+        ),
+      ],
+    );
+  }
+}

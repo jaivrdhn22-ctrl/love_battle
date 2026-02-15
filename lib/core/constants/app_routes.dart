@@ -21,6 +21,7 @@ import '../../features/profile/screens/profile_preview_screen.dart';
 import '../../features/profile/screens/settings_screen.dart';
 import '../../features/soulmate/screens/soulmate_questions_screen.dart';
 import '../../features/soulmate/screens/soulmate_guess_game_screen.dart';
+import '../../features/verification/screens/face_verification_screen.dart';
 import '../../screens/welcome_screen.dart';
 import '../../shared/services/auth_service.dart';
 
@@ -48,6 +49,7 @@ class AppRoutes {
   static const String photoViewer = '/photo-viewer';
   static const String chatDetail = '/chat-detail';
   static const String profilePreview = '/profile-preview';
+  static const String faceVerification = '/face-verification';
   static const String soulmateQuestions = '/soulmate-questions';
   static const String soulmateGuessGame = '/soulmate-guess-game';
 
@@ -271,6 +273,19 @@ class AppRoutes {
       case profilePreview:
         return MaterialPageRoute(
           builder: (_) => const ProfilePreviewScreen(),
+          settings: settings,
+        );
+      case faceVerification:
+        return PageRouteBuilder(
+          pageBuilder: (context, animation, secondaryAnimation) => const FaceVerificationScreen(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            const begin = Offset(1.0, 0.0);
+            const end = Offset.zero;
+            const curve = Curves.easeInOut;
+            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+            var offsetAnimation = animation.drive(tween);
+            return SlideTransition(position: offsetAnimation, child: child);
+          },
           settings: settings,
         );
       case soulmateQuestions:
