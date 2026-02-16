@@ -204,6 +204,14 @@ class _InterestsScreenState extends State<InterestsScreen>
           'onboardingStep': 'questions', // Move to questions step
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
+        
+        // Set interestsCompleted flag
+        await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .update({
+            'interestsCompleted': true,
+          });
       }
 
       if (mounted) {

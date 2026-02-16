@@ -1,4 +1,5 @@
-package com.example.love_battle
+package com.amor.lovebattle
+
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -36,6 +36,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
   DateTime? _captureTimestamp; // Track when selfie was captured for time gap check
   bool _hasNavigated = false; // Prevent double navigation
   bool _isDisposed = false; // Track disposal state
+  bool _autoVerificationRunning = false; // Auto-retry loop flag
   
   // Services
   final UserService _userService = UserService();
@@ -246,6 +247,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
           });
           _showError(_errorMessage!);
         }
+        _retryAutoVerification();
         return;
       }
 
@@ -257,6 +259,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
           });
           _showError(_errorMessage!);
         }
+        _retryAutoVerification();
         return;
       }
 
@@ -300,6 +303,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
           });
           _showError(_errorMessage!);
         }
+        _retryAutoVerification();
         return;
       }
 
@@ -312,6 +316,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
           });
           _showError(_errorMessage!);
         }
+        _retryAutoVerification();
         return;
       }
 
@@ -325,6 +330,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
           });
           _showError(_errorMessage!);
         }
+        _retryAutoVerification();
         return;
       }
 
@@ -383,6 +389,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
               _errorMessage = 'Please open your eyes and look at the camera.';
             });
           }
+          // Don't retry here - this is just waiting for eyes to open, continue detection
           return;
         }
       }
@@ -420,6 +427,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
               });
               _showError(_errorMessage!);
             }
+            _retryAutoVerification();
             return;
           }
           
@@ -475,6 +483,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
         });
         _showError(_errorMessage!);
       }
+      _retryAutoVerification();
     }
   }
 
@@ -550,6 +559,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
           });
           _showError(_errorMessage!);
         }
+        _retryAutoVerification();
         return;
       }
 
@@ -615,6 +625,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
         });
         _showError(_errorMessage!);
       }
+      _retryAutoVerification();
     }
   }
 
@@ -763,12 +774,16 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
       if (verificationPassed) {
         debugPrint('[FaceVerificationScreen] ✓ Face verification PASSED');
         debugPrint('[FaceVerificationScreen]   Reason: $passReason');
+        
+        // Stop auto-retry loop on success
+        _autoVerificationRunning = false;
+        
         // Face match successful - update Firestore
         final userDoc = _userService.currentUserDoc;
         if (userDoc != null) {
           await userDoc.update({
             'faceVerified': true,
-            'onboardingStep': 'completed',
+            'onboardingStep': 'interests',
             'updatedAt': FieldValue.serverTimestamp(),
           });
         }
@@ -798,7 +813,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
           _captureTimestamp = null;
         }
 
-        // Navigate to soulmate questions after short delay
+        // Navigate to interests after short delay
         await Future.delayed(const Duration(milliseconds: 800));
         
         if (!mounted || _isDisposed || _hasNavigated) return;
@@ -806,7 +821,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
         _hasNavigated = true;
         if (mounted) {
           Navigator.of(context).pushReplacementNamed(
-            AppRoutes.soulmateQuestions,
+            AppRoutes.interests,
           );
         }
       } else {
@@ -838,6 +853,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
           });
           _showError(_errorMessage!);
         }
+        _retryAutoVerification();
       }
     } catch (e) {
       if (!mounted || _isDisposed) return;
@@ -866,11 +882,48 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
           _errorMessage = e.toString().replaceAll('Exception: ', '');
       });
       _showError(_errorMessage!);
+      _retryAutoVerification();
     }
   }
 
+  void _retryAutoVerification() async {
+    if (!_autoVerificationRunning) return;
+    if (_isDisposed) return;
+    
+    // Stop loop if session is locked
+    if (_sessionLocked) {
+      _autoVerificationRunning = false;
+      return;
+    }
+
+    debugPrint("[AUTO] Retrying verification in 1.2s");
+
+    await Future.delayed(const Duration(milliseconds: 1200));
+
+    if (!mounted || _isDisposed) return;
+
+    // reset state safely
+    setState(() {
+      _isDetecting = false;
+      _isCapturing = false;
+      _isMatching = false;
+      _isVerifying = false;
+      _blinkDetected = false;
+      _eyesWereOpen = false;
+      _eyesClosedDetected = false;
+      _capturedSelfiePath = null;
+      _captureTimestamp = null;
+    });
+
+    _startFaceVerification();
+  }
+
   Future<void> _startFaceVerification() async {
+    // Prevent starting if already in active verification state
     if (_isDisposed || _isVerifying || _isCapturing || _isDetecting || _isMatching) return;
+
+    // Set flag at start (will be true for retries, but that's fine - we check state flags above)
+    _autoVerificationRunning = true;
 
     // ================================
     // SESSION LOCK CHECK (CRITICAL)
@@ -880,6 +933,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
       
       if (diff.inSeconds < 40) {
         _showError("Verification temporarily locked. Try again in few seconds.");
+        _autoVerificationRunning = false; // Stop auto loop if locked
         return;
       } else {
         _sessionLocked = false;
@@ -929,6 +983,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
         _detectionTimer?.cancel();
         _detectionTimer = null;
         _showError(_errorMessage!);
+        _retryAutoVerification();
       }
     });
 
@@ -952,6 +1007,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
   @override
   void dispose() {
     _isDisposed = true;
+    _autoVerificationRunning = false;
     
     // Stop all timers
     _detectionTimer?.cancel();
@@ -1248,16 +1304,18 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
 
                     // Start Face Verification Button
                     PremiumCTAButton(
-                      label: _isMatching
-                          ? 'Matching face...'
-                          : _isCapturing
-                              ? 'Capturing...'
-                              : _isVerifying
-                                  ? 'Verifying...'
-                                  : _isDetecting
-                                      ? 'Detecting Face...'
-                                      : 'Start Face Verification',
-                      onPressed: (_isVerifying || _isCapturing || _isDetecting || _isMatching)
+                      label: _autoVerificationRunning
+                          ? 'Verifying...'
+                          : _isMatching
+                              ? 'Matching face...'
+                              : _isCapturing
+                                  ? 'Capturing...'
+                                  : _isVerifying
+                                      ? 'Verifying...'
+                                      : _isDetecting
+                                          ? 'Detecting Face...'
+                                          : 'Start Face Verification',
+                      onPressed: (_autoVerificationRunning || _isVerifying || _isCapturing || _isDetecting || _isMatching)
                           ? null
                           : _startFaceVerification,
                       showGradient: true,
