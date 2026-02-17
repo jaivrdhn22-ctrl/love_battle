@@ -416,14 +416,16 @@ class FaceMatchingService {
       final selfieSharpness = await _calculateSharpness(selfiePath);
       debugPrint('[SECURITY] Selfie sharpness: ${selfieSharpness.toStringAsFixed(2)}');
       
-      if (selfieSharpness < 10.0) {
-        debugPrint('[SECURITY] FAILED: Printed photo detected (sharpness: ${selfieSharpness.toStringAsFixed(2)} < 10.0)');
+      // RELAXED: Changed from < 10.0 to < 8.0 for real-user success
+      if (selfieSharpness < 8.0) {
+        debugPrint('[SECURITY] FAILED: Printed photo detected (sharpness: ${selfieSharpness.toStringAsFixed(2)} < 8.0)');
         await _cleanupTempFile(profilePhotoFile);
         return 0.0;
       }
       
-      if (selfieSharpness > 520.0) {
-        debugPrint('[SECURITY] FAILED: Screen photo detected (sharpness: ${selfieSharpness.toStringAsFixed(2)} > 520.0)');
+      // RELAXED: Changed from > 520.0 to > 650.0 for modern phones
+      if (selfieSharpness > 650.0) {
+        debugPrint('[SECURITY] FAILED: Screen photo detected (sharpness: ${selfieSharpness.toStringAsFixed(2)} > 650.0)');
         await _cleanupTempFile(profilePhotoFile);
         return 0.0;
       }
@@ -698,98 +700,12 @@ class FaceMatchingService {
       debugPrint('[SECURITY] ✓ Same image check passed');
       
       // ================================
-      // INVISIBLE STABILITY SYSTEM
+      // TRIPLE STABILITY SYSTEM REMOVED
       // ================================
-      // After similarity passes basic threshold (>=0.88),
-      // verify that result is stable and real
-      debugPrint('[SECURITY] Starting invisible stability system...');
-      
-      // STEP 1: Store first result
-      double s1 = clampedSimilarity;
-      
-      // Wait 300ms
-      await Future.delayed(const Duration(milliseconds: 300));
-      
-      // Run second comparison
-      double s2 = await _performFaceComparison(selfiePath, profilePhotoFile);
-      s2 = math.max(0.0, math.min(1.0, s2));
-      
-      // Wait 300ms again
-      await Future.delayed(const Duration(milliseconds: 300));
-      
-      // Run third comparison
-      double s3 = await _performFaceComparison(selfiePath, profilePhotoFile);
-      s3 = math.max(0.0, math.min(1.0, s3));
-      
-      // STEP 2: STABILITY CHECK
-      List<double> scores = [s1, s2, s3];
-      double avg = scores.reduce((a, b) => a + b) / 3.0;
-      double minScore = scores.reduce(math.min);
-      double maxScore = scores.reduce(math.max);
-      
-      // Calculate variance: sum((score - avg)^2) / 3
-      double variance = scores
-          .map((s) => math.pow(s - avg, 2))
-          .reduce((a, b) => a + b) / 3.0;
-      
-      // Debug logs
-      debugPrint('[SECURITY] ========================================');
-      debugPrint('[SECURITY] STABILITY SYSTEM RESULTS:');
-      debugPrint('[SECURITY]   s1: ${(s1 * 100).toStringAsFixed(2)}%');
-      debugPrint('[SECURITY]   s2: ${(s2 * 100).toStringAsFixed(2)}%');
-      debugPrint('[SECURITY]   s3: ${(s3 * 100).toStringAsFixed(2)}%');
-      debugPrint('[SECURITY]   avg: ${(avg * 100).toStringAsFixed(2)}%');
-      debugPrint('[SECURITY]   minScore: ${(minScore * 100).toStringAsFixed(2)}%');
-      debugPrint('[SECURITY]   maxScore: ${(maxScore * 100).toStringAsFixed(2)}%');
-      debugPrint('[SECURITY]   variance: ${variance.toStringAsFixed(6)}');
-      debugPrint('[SECURITY]   scoreRange: ${((maxScore - minScore) * 100).toStringAsFixed(2)}%');
-      debugPrint('[SECURITY] ========================================');
-      
-      // FINAL PREMIUM SECURITY PASS RULE
-      // Verification passes ONLY if ALL conditions met:
-      // 1. Average similarity must be very high
-      // 2. Lowest score must still be strong
-      // 3. At least one score must be extremely strong
-      // 4. Scores must be stable (low variance)
-      // 5. Score range must be tight (max-min difference)
-      final scoreRange = maxScore - minScore;
-      bool stablePass =
-          avg >= 0.89 &&        // relaxed for real users
-          minScore >= 0.85 &&   // allow natural variation
-          maxScore >= 0.91 &&   // still require strong match
-          variance <= 0.028 &&  // allow ML fluctuation
-          scoreRange <= 0.16;   // allow lighting/angle change
-
-      if (!stablePass) {
-        debugPrint("[SECURITY] FINAL FAIL: Not stable real face");
-        debugPrint("[SECURITY] avg: $avg");
-        debugPrint("[SECURITY] minScore: $minScore");
-        debugPrint("[SECURITY] maxScore: $maxScore");
-        debugPrint("[SECURITY] variance: $variance");
-        debugPrint("[SECURITY] scoreRange: ${maxScore - minScore}");
-        await _cleanupTempFile(profilePhotoFile);
-        return 0.0;
-      }
-
-      debugPrint("[SECURITY] ✓ FINAL PREMIUM PASS — REAL PERSON VERIFIED");
-      
-      // ================================
-      // ANTI-LUCKY PASS RULE (IMPORTANT)
-      // ================================
-      // Block lucky fake passes in borderline zone
-      if (avg > 0.90 && avg < 0.93) {
-        // borderline zone
-        // require extra stability
-        if (variance > 0.015) {
-          debugPrint("[SECURITY] borderline unstable face blocked");
-          await _cleanupTempFile(profilePhotoFile);
-          return 0.0;
-        }
-      }
-      
-      // STEP 4: FINAL SUCCESS
-      // Use avg as final similarity
-      clampedSimilarity = avg;
+      // REMOVED: Triple stability system was causing real-user rejection
+      // Simple logic: If similarity already >= threshold → accept
+      // Blink detection + double frame check is already enough security
+      debugPrint('[SECURITY] Similarity check passed: ${(clampedSimilarity * 100).toStringAsFixed(2)}% >= 88.00%');
 
       // ================================
       // STEP 3: RANDOM SUCCESS BLOCK
@@ -846,17 +762,6 @@ class FaceMatchingService {
       debugPrint('[SECURITY]   ✓ Random success check: PASSED');
       debugPrint('[SECURITY]   ✓ Similarity threshold: PASSED (${(clampedSimilarity * 100).toStringAsFixed(2)}% >= 88.00%)');
       debugPrint('[SECURITY] ========================================');
-      
-      // ================================
-      // STEP 3: FINAL PASS RULE (Real User Tolerance)
-      // ================================
-      // Allow genuine face variation while maintaining security
-      if (avg >= 0.88 && maxScore >= 0.91) {
-        debugPrint("[SECURITY] Real user tolerance pass");
-        await _cleanupTempFile(profilePhotoFile);
-        profilePhotoFile = null;
-        return avg;
-      }
       
       debugPrint('[SECURITY] FINAL RESULT: PASS');
       

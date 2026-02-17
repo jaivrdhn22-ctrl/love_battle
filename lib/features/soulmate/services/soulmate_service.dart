@@ -14,6 +14,10 @@ class SoulmateService {
   CollectionReference<Map<String, dynamic>> get _usersCollection =>
       _firestore.collection('users');
 
+  /// Collection reference for locked soulmate scores
+  CollectionReference<Map<String, dynamic>> get _soulmateScoresCollection =>
+      _firestore.collection('soulmateScores');
+
   /// Default compatibility score when data is missing
   /// Set to 72% to provide a positive medium match experience
   static const int _defaultCompatibilityScore = 72;
@@ -46,8 +50,36 @@ class SoulmateService {
   }
 
   /// Internal implementation of compatibility calculation
+  /// 
+  /// DESTINY LOCK SYSTEM:
+  /// - First checks Firestore for locked score
+  /// - If exists, returns saved score immediately (destiny locked)
+  /// - If not, calculates, saves, and returns (destiny created)
   Future<int> _getCompatibilityInternal(String userA, String userB) async {
     try {
+      // ===============================
+      // STEP 1: CHECK FOR LOCKED SCORE
+      // ===============================
+      final pairId = _createPairId(userA, userB);
+      final scoreDoc = await _soulmateScoresCollection.doc(pairId).get();
+      
+      if (scoreDoc.exists) {
+        // Score is locked - return saved destiny score
+        final data = scoreDoc.data();
+        final savedScore = data?['score'];
+        
+        if (savedScore is int) {
+          // Ensure score is in valid range
+          if (savedScore >= 45 && savedScore <= 98) {
+            return savedScore;
+          }
+        }
+        // If saved score is invalid, fall through to recalculate
+      }
+
+      // ===============================
+      // STEP 2: CALCULATE NEW SCORE
+      // ===============================
       // Fetch soulmate data for both users in parallel
       final userADoc = _usersCollection.doc(userA).get();
       final userBDoc = _usersCollection.doc(userB).get();
@@ -96,13 +128,37 @@ class SoulmateService {
       final finalScore = _applyPsychologyRule(compatibilityScore);
       
       // Final hard clamp to ensure 45-98 range (override psychology rule if needed)
-      if (finalScore < 45) return 45;
-      if (finalScore > 98) return 98;
-      return finalScore;
+      int lockedScore = finalScore;
+      if (lockedScore < 45) lockedScore = 45;
+      if (lockedScore > 98) lockedScore = 98;
+
+      // ===============================
+      // STEP 3: LOCK SCORE IN FIRESTORE
+      // ===============================
+      try {
+        await _soulmateScoresCollection.doc(pairId).set({
+          'users': [userA, userB],
+          'score': lockedScore,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      } catch (e) {
+        // Fail-safe: if save fails, still return the score
+        // Score will be recalculated next time, but user gets result now
+      }
+
+      return lockedScore;
     } catch (e) {
       // On any error, return default to prevent crashes
       return _defaultCompatibilityScore;
     }
+  }
+
+  /// Create sorted pair ID for Firestore document
+  /// Format: smallerUid_biggerUid
+  /// Ensures consistent document ID regardless of parameter order
+  String _createPairId(String userA, String userB) {
+    final sortedUids = [userA, userB]..sort();
+    return '${sortedUids[0]}_${sortedUids[1]}';
   }
 
   /// Apply psychology rule to compatibility score
