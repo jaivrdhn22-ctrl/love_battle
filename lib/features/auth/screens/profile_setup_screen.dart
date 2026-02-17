@@ -1,13 +1,12 @@
-import 'dart:io';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
+import '../../../core/theme/theme.dart';
 import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/auth_service.dart';
-import '../../../shared/services/storage_service.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/app_textfield.dart';
 import '../../../shared/widgets/buttons.dart';
@@ -23,7 +22,6 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
     with TickerProviderStateMixin, SafeStateResetMixin {
   final AuthService _authService = AuthService();
   final UserService _userService = UserService();
-  final StorageService _storageService = StorageService();
   
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
@@ -33,19 +31,15 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
   final _ageController = TextEditingController();
   final _aboutController = TextEditingController();
   
-  List<File> _selectedPhotos = [];
-  List<String> _uploadedPhotoUrls = [];
   bool _isLoading = false;
-  bool _isUploading = false;
 
   @override
-  bool get isLoadingActive => _isLoading || _isUploading;
+  bool get isLoadingActive => _isLoading;
 
   @override
   void resetLoadingState() {
     setState(() {
       _isLoading = false;
-      _isUploading = false;
     });
   }
   String? _userEmail;
@@ -115,11 +109,6 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
             _yearController.text = userData['year']?.toString() ?? '';
             _ageController.text = userData['age']?.toString() ?? '';
             _aboutController.text = userData['about']?.toString() ?? '';
-            if (userData['photos'] != null) {
-              _uploadedPhotoUrls = List<String>.from(
-                (userData['photos'] as List).map((e) => e.toString())
-              ).where((url) => url.isNotEmpty).toList();
-            }
           });
         }
       } catch (e) {
@@ -140,113 +129,10 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
     super.dispose();
   }
 
-  Future<void> _pickPhotos() async {
-    final totalPhotos = _selectedPhotos.length + _uploadedPhotoUrls.length;
-    if (totalPhotos >= 5) {
-      _showSnackBar('You can upload up to 5 photos');
-      return;
-    }
-
-    try {
-      final file = await _storageService.pickImageFromGallery();
-      if (file != null && mounted) {
-        setState(() {
-          _selectedPhotos.add(file);
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        _showSnackBar('Failed to pick image: ${e.toString()}');
-      }
-    }
-  }
-
-  void _removePhoto(int index) {
-    setState(() {
-      _selectedPhotos.removeAt(index);
-    });
-  }
-
-  void _removeUploadedPhoto(int index) {
-    setState(() {
-      _uploadedPhotoUrls.removeAt(index);
-    });
-  }
-
-
-  Future<List<String>> _uploadPhotos() async {
-    final user = _authService.currentUser;
-    if (user == null) {
-      throw Exception('No authenticated user');
-    }
-
-    if (_selectedPhotos.isEmpty) {
-      return [];
-    }
-
-    setState(() {
-      _isUploading = true;
-    });
-
-    final uploadedUrls = <String>[];
-    final startIndex = _uploadedPhotoUrls.length;
-    final List<String> errors = [];
-
-    // Upload all photos and collect URLs
-    for (int i = 0; i < _selectedPhotos.length; i++) {
-      try {
-        final url = await _storageService.uploadUserPhoto(
-          _selectedPhotos[i],
-          user.uid,
-          startIndex + i + 1,
-        );
-        
-        // Only add non-empty URLs
-        if (url.isNotEmpty) {
-          uploadedUrls.add(url);
-        } else {
-          errors.add('Photo ${i + 1} uploaded but returned empty URL');
-        }
-      } catch (e) {
-        errors.add('Photo ${i + 1}: ${e.toString()}');
-        // Continue with other photos instead of throwing immediately
-      }
-    }
-
-    setState(() {
-      _isUploading = false;
-    });
-
-    // If no photos were successfully uploaded, throw error
-    if (uploadedUrls.isEmpty && _selectedPhotos.isNotEmpty) {
-      final errorMessage = errors.isNotEmpty 
-          ? 'Failed to upload photos:\n${errors.join('\n')}'
-          : 'Failed to upload photos. Please try again.';
-      throw Exception(errorMessage);
-    }
-
-    // If some photos failed, show warning but continue
-    if (errors.isNotEmpty && uploadedUrls.isNotEmpty) {
-      if (mounted) {
-        _showSnackBar('Some photos failed to upload, but ${uploadedUrls.length} photo(s) uploaded successfully');
-      }
-    }
-
-    return uploadedUrls;
-  }
-
   Future<void> _saveProfile() async {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-
-    // Validate photos
-    final totalPhotos = _selectedPhotos.length + _uploadedPhotoUrls.length;
-    if (totalPhotos == 0) {
-      _showSnackBar('Please upload at least 1 photo');
-      return;
-    }
-
 
     setState(() {
       _isLoading = true;
@@ -258,38 +144,7 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
         throw Exception('No authenticated user');
       }
 
-      // Upload new photos first - wait for ALL uploads to complete
-      List<String> newPhotoUrls = [];
-      if (_selectedPhotos.isNotEmpty) {
-        try {
-          newPhotoUrls = await _uploadPhotos();
-        } catch (e) {
-          setState(() {
-            _isLoading = false;
-          });
-          if (mounted) {
-            _showSnackBar('Failed to upload photos: ${e.toString()}');
-          }
-          return;
-        }
-      }
-
-      // Combine existing and new photo URLs, filter out empty/null URLs
-      final allPhotoUrls = [
-        ..._uploadedPhotoUrls.where((url) => url.isNotEmpty),
-        ...newPhotoUrls.where((url) => url.isNotEmpty),
-      ];
-
-      // Validate we have at least one photo after filtering
-      if (allPhotoUrls.isEmpty) {
-        setState(() {
-          _isLoading = false;
-        });
-        _showSnackBar('No valid photos to save. Please upload at least 1 photo.');
-        return;
-      }
-
-      // Save to Firestore with proper format
+      // Save basic profile info (without photos)
       await _userService.saveProfileSetup(
         uid: user.uid,
         name: _nameController.text.trim().isNotEmpty 
@@ -297,7 +152,7 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
             : 'User',
         email: _userEmail ?? '',
         gender: _userGender ?? 'female',
-        photos: allPhotoUrls,
+        photos: [], // Photos will be added in next screen
         course: _courseController.text.trim(),
         branch: _branchController.text.trim(),
         year: _yearController.text.trim(),
@@ -313,10 +168,13 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
         .set({'onboardingStep': 'interests'}, SetOptions(merge: true));
 
       if (mounted) {
-        // Navigate to face verification screen (mandatory before soulmate questions)
-        Navigator.pushReplacementNamed(
+        setState(() {
+          _isLoading = false;
+        });
+        // Navigate to premium photo upload screen
+        Navigator.pushNamed(
           context,
-          AppRoutes.faceVerification,
+          AppRoutes.photoUploadPremium,
         );
       }
     } catch (e) {
@@ -340,293 +198,219 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        elevation: 0,
-        backgroundColor: AppColors.background,
-        title: const Text('Profile Basics'),
-      ),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: AppUI.lg, vertical: AppUI.xl),
-            child: FadeTransition(
-              opacity: _fadeAnimation,
-              child: SlideTransition(
-                position: _slideAnimation,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Photo Upload Section - Hero Element
-                    _buildPhotoSection(theme),
-                    const SizedBox(height: AppUI.xl + AppUI.md),
-
-                    // Name
-                    AppTextField(
-                      controller: _nameController,
-                      labelText: 'Name',
-                      hintText: 'Enter your name',
-                      textCapitalization: TextCapitalization.words,
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Name is required';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: AppUI.lg),
-
-                    // Course
-                    AppTextField(
-                      controller: _courseController,
-                      labelText: 'Course',
-                      hintText: 'e.g., B.Tech, MBA, BBA',
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Course is required';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: AppUI.lg),
-
-                    // Branch
-                    AppTextField(
-                      controller: _branchController,
-                      labelText: 'Branch',
-                      hintText: 'e.g., CSE, ECE, MBA',
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Branch is required';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: AppUI.lg),
-
-                    // Year
-                    AppTextField(
-                      controller: _yearController,
-                      labelText: 'Year',
-                      hintText: 'e.g., 1st Year, 2nd Year, 3rd Year',
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Year is required';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: AppUI.lg),
-
-                    // Age
-                    AppTextField(
-                      controller: _ageController,
-                      labelText: 'Age',
-                      hintText: 'e.g., 20',
-                      keyboardType: TextInputType.number,
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Age is required';
-                        }
-                        final age = int.tryParse(value.trim());
-                        if (age == null || age < 16 || age > 100) {
-                          return 'Please enter a valid age';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: AppUI.lg),
-
-                    // About Me
-                    AppTextField(
-                      controller: _aboutController,
-                      labelText: 'About Me',
-                      hintText: 'Tell us about yourself (optional)',
-                      maxLines: 4,
-                    ),
-                    const SizedBox(height: AppUI.xl + AppUI.md),
-
-                    // Continue Button
-                    PremiumCTAButton(
-                      label: _isLoading || _isUploading
-                          ? (_isUploading ? 'Uploading photos...' : 'Saving...')
-                          : 'Continue',
-                      onPressed: (_isLoading || _isUploading) ? null : _saveProfile,
-                      showGradient: false,
-                    ),
-                    const SizedBox(height: AppUI.lg),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPhotoSection(ThemeData theme) {
-    final totalPhotos = _selectedPhotos.length + _uploadedPhotoUrls.length;
-    final canAddMore = totalPhotos < 5;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Photos',
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
-            letterSpacing: 0.2,
-          ),
-        ),
-        const SizedBox(height: AppUI.xs),
-        Text(
-          'Add up to 5 photos',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: AppColors.textSecondary,
-            fontWeight: FontWeight.w300,
-          ),
-        ),
-        const SizedBox(height: AppUI.lg),
-        SizedBox(
-          height: 160,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              // Existing uploaded photos
-              ..._uploadedPhotoUrls.asMap().entries.map((entry) {
-                final index = entry.key;
-                final url = entry.value;
-                return _buildPhotoItem(
-                  imageUrl: url,
-                  onRemove: () => _removeUploadedPhoto(index),
-                  isNetwork: true,
-                );
-              }),
-              // New selected photos
-              ..._selectedPhotos.asMap().entries.map((entry) {
-                final index = entry.key;
-                final file = entry.value;
-                return _buildPhotoItem(
-                  imageFile: file,
-                  onRemove: () => _removePhoto(index),
-                  isNetwork: false,
-                );
-              }),
-              // Add photo button
-              if (canAddMore) _buildAddPhotoButton(),
+      body: Container(
+        decoration: BoxDecoration(
+          // Discover theme: Soft romantic pink gradient
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              const Color(0xFFFFF9F9), // Luxury white
+              const Color(0xFFFDEFF3), // Very soft pink
             ],
           ),
         ),
-      ],
-    );
-  }
-
-  Widget _buildPhotoItem({
-    File? imageFile,
-    String? imageUrl,
-    required VoidCallback onRemove,
-    required bool isNetwork,
-  }) {
-    return Container(
-      width: 160,
-      height: 160,
-      margin: const EdgeInsets.only(right: AppUI.md),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppUI.r20),
-        border: Border.all(
-          color: AppColors.border,
-          width: 1.0,
-        ),
-      ),
-      child: Stack(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppUI.r20),
-            child: isNetwork && imageUrl != null
-                ? Image.network(
-                    imageUrl,
-                    width: 160,
-                    height: 160,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Container(
-                        color: AppColors.surfaceVariant,
-                        child: const Icon(Icons.broken_image, color: AppColors.textSecondary),
-                      );
-                    },
-                  )
-                : imageFile != null
-                    ? Image.file(
-                        imageFile,
-                        width: 160,
-                        height: 160,
-                        fit: BoxFit.cover,
-                      )
-                    : const SizedBox(),
-          ),
-          Positioned(
-            top: 8,
-            right: 8,
-            child: GestureDetector(
-              onTap: onRemove,
+        child: Stack(
+          children: [
+            // Floating light blobs for depth (matching Discover theme)
+            Positioned(
+              top: -50,
+              right: -50,
+              width: 200,
+              height: 200,
               child: Container(
-                padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: AppColors.error,
                   shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.close,
-                  color: AppColors.onError,
-                  size: 16,
+                  gradient: RadialGradient(
+                    colors: [
+                      AppThemeKit.rosePink.withOpacity(0.15),
+                      Colors.transparent,
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAddPhotoButton() {
-    return GestureDetector(
-      onTap: _pickPhotos,
-      child: Container(
-        width: 160,
-        height: 160,
-        margin: const EdgeInsets.only(right: AppUI.md),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppUI.r20),
-          border: Border.all(
-            color: AppColors.primary.withValues(alpha: 0.4),
-            width: 1.5,
-            style: BorderStyle.solid,
-          ),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.add_photo_alternate_outlined,
-              color: AppColors.primary.withValues(alpha: 0.7),
-              size: 36,
+            Positioned(
+              bottom: -80,
+              left: -80,
+              width: 250,
+              height: 250,
+              child: Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      AppThemeKit.lavender.withOpacity(0.12),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
             ),
-            const SizedBox(height: AppUI.xs),
-            Text(
-              'Add Photo',
-              style: TextStyle(
-                color: AppColors.primary.withValues(alpha: 0.7),
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                letterSpacing: 0.2,
+            SafeArea(
+              child: Form(
+                key: _formKey,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+                  child: FadeTransition(
+                    opacity: _fadeAnimation,
+                    child: SlideTransition(
+                      position: _slideAnimation,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: 20),
+
+                          // Premium heading - Cinematic typography with luxury spacing
+                          Text(
+                            'Create your AMOR profile ✨',
+                            style: TextStyle(
+                              fontSize: 36,
+                              fontWeight: FontWeight.w700,
+                              color: AppThemeKit.textPrimary,
+                              letterSpacing: -0.8,
+                              height: 1.1,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Subtitle - Premium wording with human tone
+                          Text(
+                            'This is how your soulmate will see you first',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w400,
+                              color: AppThemeKit.textSecondary,
+                              letterSpacing: 0.3,
+                              height: 1.5,
+                            ),
+                          ),
+                          const SizedBox(height: 48),
+
+                          // Name - Glassmorphism card with enhanced spacing
+                          _buildGlassInputCard(
+                        child: AppTextField(
+                          controller: _nameController,
+                          labelText: 'Name',
+                          hintText: 'Enter your name',
+                          textCapitalization: TextCapitalization.words,
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Name is required';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                          const SizedBox(height: 24),
+
+                          // Course - Glassmorphism card
+                          _buildGlassInputCard(
+                        child: AppTextField(
+                          controller: _courseController,
+                          labelText: 'Course',
+                          hintText: 'e.g., B.Tech, MBA, BBA',
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Course is required';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                          const SizedBox(height: 24),
+
+                          // Branch - Glassmorphism card
+                          _buildGlassInputCard(
+                        child: AppTextField(
+                          controller: _branchController,
+                          labelText: 'Branch',
+                          hintText: 'e.g., CSE, ECE, MBA',
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Branch is required';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                          const SizedBox(height: 24),
+
+                          // Year - Glassmorphism card
+                          _buildGlassInputCard(
+                        child: AppTextField(
+                          controller: _yearController,
+                          labelText: 'Year',
+                          hintText: 'e.g., 1st Year, 2nd Year, 3rd Year',
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Year is required';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                          const SizedBox(height: 24),
+
+                          // Age - Glassmorphism card
+                          _buildGlassInputCard(
+                        child: AppTextField(
+                          controller: _ageController,
+                          labelText: 'Age',
+                          hintText: 'e.g., 20',
+                          keyboardType: TextInputType.number,
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Age is required';
+                            }
+                            final age = int.tryParse(value.trim());
+                            if (age == null || age < 16 || age > 100) {
+                              return 'Please enter a valid age';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                          const SizedBox(height: 24),
+
+                          // About Me - Premium bio box
+                          _buildGlassInputCard(
+                        child: AppTextField(
+                          controller: _aboutController,
+                          labelText: 'About me',
+                          hintText: 'Write something attractive about yourself…',
+                          maxLines: 4,
+                        ),
+                      ),
+                          const SizedBox(height: 72),
+
+                          // Continue Button - Premium gradient with glow
+                          PremiumCTAButton(
+                        label: _isLoading ? 'Saving...' : 'Continue',
+                        onPressed: _isLoading ? null : _saveProfile,
+                            showGradient: true,
+                          ),
+                          const SizedBox(height: AppUI.md),
+
+                          // Micro-text below button
+                          Center(
+                        child: Text(
+                          'Takes less than 30 seconds',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w400,
+                            color: AppThemeKit.textSecondary,
+                            letterSpacing: 0.2,
+                            ),
+                          ),
+                          ),
+                          const SizedBox(height: AppUI.lg),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ],
@@ -635,6 +419,139 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
     );
   }
 
+  Widget _buildGlassInputCard({required Widget child}) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 600),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) {
+        return Transform.translate(
+          offset: Offset(0, 20 * (1 - value)),
+          child: Opacity(
+            opacity: value,
+            child: Container(
+              decoration: BoxDecoration(
+                // Premium glassmorphism matching Discover theme
+                color: Colors.white.withOpacity(0.7),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: AppThemeKit.rosePink.withOpacity(0.2),
+                  width: 1.5,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppThemeKit.rosePink.withOpacity(0.15),
+                    blurRadius: 24,
+                    spreadRadius: 0,
+                    offset: const Offset(0, 6),
+                  ),
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.05),
+                    blurRadius: 16,
+                    spreadRadius: 0,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      // Subtle inner glow when active
+                      border: Border.all(
+                        color: Colors.white.withOpacity(0.12),
+                        width: 1,
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Theme(
+                        data: Theme.of(context).copyWith(
+                          inputDecorationTheme: InputDecorationTheme(
+                            labelStyle: TextStyle(
+                              color: AppThemeKit.textSecondary,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            hintStyle: TextStyle(
+                              color: AppThemeKit.textSecondary.withOpacity(0.6),
+                              fontSize: 15,
+                            ),
+                            fillColor: Colors.transparent,
+                            filled: true,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(20),
+                              borderSide: BorderSide(
+                                color: AppThemeKit.rosePink.withOpacity(0.15),
+                                width: 1,
+                              ),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(20),
+                              borderSide: BorderSide(
+                                color: AppThemeKit.rosePink.withOpacity(0.15),
+                                width: 1,
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(20),
+                              borderSide: BorderSide(
+                                color: AppThemeKit.rosePink.withOpacity(0.6),
+                                width: 2.5,
+                              ),
+                            ),
+                            errorBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(20),
+                              borderSide: BorderSide(
+                                color: AppThemeKit.error.withOpacity(0.6),
+                                width: 1.5,
+                              ),
+                            ),
+                            focusedErrorBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(20),
+                              borderSide: BorderSide(
+                                color: AppThemeKit.error.withOpacity(0.7),
+                                width: 2.5,
+                              ),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 20,
+                            ),
+                            errorStyle: TextStyle(
+                              color: AppThemeKit.error,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                          textSelectionTheme: TextSelectionThemeData(
+                            cursorColor: AppThemeKit.rosePink,
+                            selectionColor: AppThemeKit.rosePink.withOpacity(0.3),
+                            selectionHandleColor: AppThemeKit.rosePink,
+                          ),
+                        ),
+                        child: DefaultTextStyle(
+                          style: TextStyle(
+                            color: AppThemeKit.textPrimary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w400,
+                          ),
+                          child: child!,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      child: child,
+    );
+  }
 
 }
 

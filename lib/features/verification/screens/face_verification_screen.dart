@@ -1,18 +1,20 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui';
 import 'package:camera/camera.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:permission_handler/permission_handler.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
+import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/buttons.dart';
 import '../../../shared/services/user_service.dart';
 import '../services/face_matching_service.dart';
+import 'face_verification_failure_screen.dart';
 
 class FaceVerificationScreen extends StatefulWidget {
   const FaceVerificationScreen({super.key});
@@ -38,6 +40,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
   bool _hasNavigated = false; // Prevent double navigation
   bool _isDisposed = false; // Track disposal state
   bool _autoVerificationRunning = false; // Auto-retry loop flag
+  bool _showFailureScreen = false; // Show failure screen instead of retrying
   
   // Services
   final UserService _userService = UserService();
@@ -755,6 +758,9 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
             debugPrint('[SECURITY]   Difference: ${(similarityDifference * 100).toStringAsFixed(2)}% > 4.00%');
             debugPrint('[SECURITY]   Reason: Fluctuating score indicates different person');
             
+            // Stop auto-retry loop
+            _autoVerificationRunning = false;
+            
             // Increment fail count and lock session if needed
             _failedAttempts++;
             if (_failedAttempts >= 8) {
@@ -776,11 +782,10 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
                 _lastNoseX = null;
                 _lastNoseY = null;
                 _microMovementScore = 0;
-                _errorMessage = 'Face does not match profile';
+                _errorMessage = null; // Clear error message
+                _showFailureScreen = true; // Show failure screen
               });
-              _showError(_errorMessage!);
             }
-            _retryAutoVerification();
             return;
           }
           
@@ -791,6 +796,10 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
           debugPrint('[SECURITY]   Using lower similarity: ${(highestSimilarity * 100).toStringAsFixed(2)}%');
         } catch (e) {
           debugPrint('[SECURITY] ERROR during identity safety check: $e');
+          
+          // Stop auto-retry loop
+          _autoVerificationRunning = false;
+          
           // On error, fail securely
           _failedAttempts++;
           if (_failedAttempts >= 8) {
@@ -812,11 +821,10 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
               _lastNoseX = null;
               _lastNoseY = null;
               _microMovementScore = 0;
-              _errorMessage = 'Verification failed. Please try again.';
+              _errorMessage = null; // Clear error message
+              _showFailureScreen = true; // Show failure screen
             });
-            _showError(_errorMessage!);
           }
-          _retryAutoVerification();
           return;
         }
       }
@@ -924,9 +932,12 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
           );
         }
       } else {
-        // Face mismatch - show error and allow retry
+        // Face mismatch - show premium failure screen
         debugPrint('[FaceVerificationScreen] ✗ Face verification FAILED');
         debugPrint('[FaceVerificationScreen]   Reason: $passReason');
+        
+        // Stop auto-retry loop
+        _autoVerificationRunning = false;
         
         // Increment fail count and lock session if needed
         _failedAttempts++;
@@ -949,16 +960,18 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
             _lastNoseX = null;
             _lastNoseY = null;
             _microMovementScore = 0;
-            _errorMessage = 'Face does not match profile';
+            _errorMessage = null; // Clear error message
+            _showFailureScreen = true; // Show failure screen
           });
-          _showError(_errorMessage!);
         }
-        _retryAutoVerification();
       }
     } catch (e) {
       if (!mounted || _isDisposed) return;
       
       debugPrint('[FaceVerificationScreen] ERROR during face matching: $e');
+      
+      // Stop auto-retry loop
+      _autoVerificationRunning = false;
       
       // Increment fail count and lock session if needed
       _failedAttempts++;
@@ -970,20 +983,19 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
       setState(() {
         _isMatching = false;
         _isVerifying = false;
-          _blinkDetected = false;
-          _eyesWereOpen = false;
-          _eyesClosedDetected = false;
-          _eyesClosedTimestamp = null;
-          _capturedSelfiePath = null;
-          _captureTimestamp = null;
-          // Reset micro-movement tracking on retry
-          _lastNoseX = null;
-          _lastNoseY = null;
-          _microMovementScore = 0;
-          _errorMessage = e.toString().replaceAll('Exception: ', '');
+        _blinkDetected = false;
+        _eyesWereOpen = false;
+        _eyesClosedDetected = false;
+        _eyesClosedTimestamp = null;
+        _capturedSelfiePath = null;
+        _captureTimestamp = null;
+        // Reset micro-movement tracking on retry
+        _lastNoseX = null;
+        _lastNoseY = null;
+        _microMovementScore = 0;
+        _errorMessage = null; // Clear error message
+        _showFailureScreen = true; // Show failure screen
       });
-      _showError(_errorMessage!);
-      _retryAutoVerification();
     }
   }
 
@@ -1150,166 +1162,264 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
     _lastError = message;
     _lastErrorTime = DateTime.now();
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: AppColors.error,
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 3),
-      ),
-    );
+    // Soft floating message instead of harsh red snackbar
+    // Error is now shown in the UI as a soft floating card above
+    // No need for snackbar - the error message is displayed inline
   }
 
   String _getInstructionText() {
     if (_isMatching) {
-      return 'Matching face...';
+      return 'Verifying…';
     }
     if (_isVerifying) {
-      return 'Face verified';
+      return 'Verified successfully ✨';
     }
     if (_blinkDetected) {
-      return 'Face verified';
+      return 'Verifying…';
     }
     if (_eyesClosedDetected) {
-      return 'Blink once to verify you are real';
+      return 'Blink once to verify';
     }
     if (_eyesWereOpen) {
-      return 'Blink once to verify you are real';
+      return 'Blink once to verify';
     }
     if (_isDetecting || _isCapturing) {
-      return 'Blink once to verify you are real';
+      return 'Position your face inside circle';
     }
-    return 'Blink once to verify you are real';
+    return 'Position your face inside circle';
+  }
+
+  void _handleRetakeSelfie() {
+    // Reset failure screen state
+    setState(() {
+      _showFailureScreen = false;
+      _errorMessage = null;
+      // Reset all verification state
+      _blinkDetected = false;
+      _eyesWereOpen = false;
+      _eyesClosedDetected = false;
+      _eyesClosedTimestamp = null;
+      _capturedSelfiePath = null;
+      _captureTimestamp = null;
+      _lastNoseX = null;
+      _lastNoseY = null;
+      _microMovementScore = 0;
+      _isDetecting = false;
+      _isCapturing = false;
+      _isMatching = false;
+      _isVerifying = false;
+    });
+    
+    // Restart verification
+    _startFaceVerification();
   }
 
   @override
   Widget build(BuildContext context) {
+    // Show failure screen if verification failed
+    if (_showFailureScreen) {
+      return FaceVerificationFailureScreen(
+        onRetakeSelfie: _handleRetakeSelfie,
+      );
+    }
+    
     final theme = Theme.of(context);
     final screenWidth = MediaQuery.of(context).size.width;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF1A0F1A), // Dark romantic base
-      body: SafeArea(
-        child: FadeTransition(
-          opacity: _fadeAnimation,
-          child: SlideTransition(
-            position: _slideAnimation,
-            child: Container(
-              decoration: BoxDecoration(
-                // Romantic gradient overlay - magical, cinematic
-                gradient: RadialGradient(
-                  center: Alignment.topCenter,
-                  radius: 1.5,
-                  colors: [
-                    const Color(0xFF2D1B2D).withValues(alpha: 0.8), // Deep purple
-                    const Color(0xFF1A0F1A), // Dark base
-                  ],
-                  stops: const [0.0, 1.0],
+    return PopScope(
+      canPop: false,
+      onPopInvoked: (didPop) {
+        if (didPop) return;
+        // Navigate to photo upload screen on back press
+        Navigator.of(context).pushReplacementNamed(
+          AppRoutes.photoUploadPremium,
+        );
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xFFFFF9F9), // Discover theme base
+        body: Container(
+        decoration: BoxDecoration(
+          // Discover theme: Soft romantic pink gradient
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              const Color(0xFFFFF9F9), // Luxury white
+              const Color(0xFFFDEFF3), // Very soft pink
+            ],
+          ),
+        ),
+        child: Stack(
+          children: [
+            // Floating light blobs for depth (matching Discover theme)
+            Positioned(
+              top: -50,
+              right: -50,
+              width: 200,
+              height: 200,
+              child: Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      AppThemeKit.rosePink.withOpacity(0.15),
+                      Colors.transparent,
+                    ],
+                  ),
                 ),
               ),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppUI.lg,
-                  vertical: AppUI.xl,
+            ),
+            Positioned(
+              bottom: -80,
+              left: -80,
+              width: 250,
+              height: 250,
+              child: Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      AppThemeKit.lavender.withOpacity(0.12),
+                      Colors.transparent,
+                    ],
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: AppUI.xl),
-
-                    // Title - Premium, romantic typography
-                    Text(
-                      "Verify it's really you",
-                      style: theme.textTheme.headlineMedium?.copyWith(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                        letterSpacing: -0.5,
-                        height: 1.2,
-                      ),
-                      textAlign: TextAlign.center,
+              ),
+            ),
+            SafeArea(
+              child: FadeTransition(
+                opacity: _fadeAnimation,
+                child: SlideTransition(
+                  position: _slideAnimation,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 48,
                     ),
-                    const SizedBox(height: AppUI.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 32),
 
-                    // Subtitle - Soft, reassuring
-                    Text(
-                      "Take a live selfie. This keeps AMOR real and fake-free.",
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w400,
-                        color: Colors.white.withValues(alpha: 0.75),
-                        letterSpacing: 0.2,
-                        height: 1.5,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: AppUI.lg),
-
-                    // Dynamic instruction text for blink detection
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 300),
-                      child: Text(
-                        _getInstructionText(),
-                        key: ValueKey(_getInstructionText()),
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          color: _blinkDetected 
-                              ? AppColors.primary 
-                              : Colors.white.withValues(alpha: 0.9),
-                          letterSpacing: 0.3,
-                          height: 1.4,
+                        // Title - Premium, romantic typography
+                        Text(
+                          "Real people only. Quick face verification.",
+                          style: TextStyle(
+                            fontSize: 32,
+                            fontWeight: FontWeight.w700,
+                            color: AppThemeKit.textPrimary,
+                            letterSpacing: -0.8,
+                            height: 1.15,
+                          ),
+                          textAlign: TextAlign.center,
                         ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                    const SizedBox(height: AppUI.xl * 2),
+                        const SizedBox(height: AppUI.md),
 
-                    // Large circular camera preview - magical, cinematic
-                    Center(
-                      child: AnimatedBuilder(
-                        animation: _pulseAnimation,
-                        builder: (context, child) {
-                          return Transform.scale(
-                            scale: _isCapturing ? 0.98 : _pulseAnimation.value,
-                            child: Container(
-                              width: screenWidth * 0.65,
-                              height: screenWidth * 0.65,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                // Romantic gradient border - soft pink to lavender
-                                gradient: LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    AppColors.primary.withValues(alpha: 0.6),
-                                    AppColors.secondary.withValues(alpha: 0.6),
-                                  ],
-                                ),
-                                boxShadow: [
-                                  // Magical glow effect
-                                  BoxShadow(
-                                    color: AppColors.primary.withValues(alpha: 0.3),
-                                    blurRadius: 40,
-                                    spreadRadius: 8,
+                        // Subtitle - Soft, reassuring
+                        Text(
+                          "This keeps AMOR real & fake-free",
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w400,
+                            color: AppThemeKit.textSecondary,
+                            letterSpacing: 0.2,
+                            height: 1.5,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: AppUI.lg),
+
+                        // Dynamic instruction text for blink detection
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 300),
+                          child: Text(
+                            _getInstructionText(),
+                            key: ValueKey(_getInstructionText()),
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: _blinkDetected 
+                                  ? AppThemeKit.rosePink 
+                                  : AppThemeKit.textPrimary,
+                              letterSpacing: 0.3,
+                              height: 1.4,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                        const SizedBox(height: AppUI.xl * 2),
+
+                        // Large circular camera preview - Premium FaceID feel with Discover theme
+                        Center(
+                          child: AnimatedBuilder(
+                            animation: _pulseAnimation,
+                            builder: (context, child) {
+                              // Breathing glow animation - soft scanning effect
+                              final glowIntensity = _isDetecting 
+                                  ? 0.5 + (_pulseAnimation.value - 1.0) * 0.15
+                                  : _isVerifying
+                                      ? 0.7
+                                      : 0.3;
+                              
+                              return Transform.scale(
+                                scale: _isCapturing ? 0.98 : (_isVerifying ? 1.05 : _pulseAnimation.value),
+                                child: Container(
+                                  width: screenWidth * 0.7,
+                                  height: screenWidth * 0.7,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    // Soft pink glow matching Discover theme
+                                    gradient: _isVerifying
+                                        ? LinearGradient(
+                                            begin: Alignment.topLeft,
+                                            end: Alignment.bottomRight,
+                                            colors: [
+                                              const Color(0xFF4CAF50).withValues(alpha: glowIntensity),
+                                              const Color(0xFF66BB6A).withValues(alpha: glowIntensity),
+                                            ],
+                                          )
+                                        : LinearGradient(
+                                            begin: Alignment.topLeft,
+                                            end: Alignment.bottomRight,
+                                            colors: [
+                                              AppThemeKit.rosePink.withValues(alpha: glowIntensity),
+                                              AppThemeKit.lavender.withValues(alpha: glowIntensity * 0.8),
+                                            ],
+                                          ),
+                                    boxShadow: [
+                                      // Soft glow effect matching Discover theme
+                                      BoxShadow(
+                                        color: _isVerifying
+                                            ? const Color(0xFF4CAF50).withValues(alpha: 0.3)
+                                            : AppThemeKit.rosePink.withValues(alpha: 0.25 * glowIntensity),
+                                        blurRadius: 40,
+                                        spreadRadius: 8,
+                                      ),
+                                      BoxShadow(
+                                        color: _isVerifying
+                                            ? const Color(0xFF66BB6A).withValues(alpha: 0.2)
+                                            : AppThemeKit.lavender.withValues(alpha: 0.15 * glowIntensity),
+                                        blurRadius: 60,
+                                        spreadRadius: 12,
+                                      ),
+                                      // Inner glow
+                                      BoxShadow(
+                                        color: Colors.white.withValues(alpha: 0.2),
+                                        blurRadius: 20,
+                                        spreadRadius: -8,
+                                      ),
+                                    ],
                                   ),
-                                  BoxShadow(
-                                    color: AppColors.secondary.withValues(alpha: 0.2),
-                                    blurRadius: 60,
-                                    spreadRadius: 12,
-                                  ),
-                                ],
-                              ),
-                              child: Container(
-                                margin: const EdgeInsets.all(4),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: const Color(0xFF2A1F2A), // Dark surface
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.1),
-                                    width: 1,
-                                  ),
-                                ),
+                                  child: Container(
+                                    margin: const EdgeInsets.all(5),
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Colors.white, // Light surface matching Discover theme
+                                      border: Border.all(
+                                        color: AppThemeKit.rosePink.withValues(alpha: 0.2),
+                                        width: 2,
+                                      ),
+                                    ),
                                 child: ClipOval(
                                   child: _isCameraInitialized && _cameraController != null
                                       ? Stack(
@@ -1329,47 +1439,71 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
                                             // Overlay states
                                             if (_isCapturing)
                                               Container(
-                                                color: Colors.black.withValues(alpha: 0.5),
-                                                child: const Center(
+                                                decoration: BoxDecoration(
+                                                  color: Colors.black.withValues(alpha: 0.3),
+                                                  shape: BoxShape.circle,
+                                                ),
+                                                child: Center(
                                                   child: CircularProgressIndicator(
                                                     valueColor: AlwaysStoppedAnimation<Color>(
-                                                      AppColors.primary,
+                                                      AppThemeKit.rosePink,
                                                     ),
-                                                    strokeWidth: 3,
+                                                    strokeWidth: 3.5,
                                                   ),
                                                 ),
                                               ),
                                             if (_isMatching)
                                               Container(
-                                                color: Colors.black.withValues(alpha: 0.5),
-                                                child: const Center(
+                                                decoration: BoxDecoration(
+                                                  color: Colors.black.withValues(alpha: 0.3),
+                                                  shape: BoxShape.circle,
+                                                ),
+                                                child: Center(
                                                   child: CircularProgressIndicator(
                                                     valueColor: AlwaysStoppedAnimation<Color>(
-                                                      AppColors.primary,
+                                                      AppThemeKit.rosePink,
                                                     ),
-                                                    strokeWidth: 3,
+                                                    strokeWidth: 3.5,
                                                   ),
                                                 ),
                                               ),
                                             if (_isVerifying)
                                               Container(
-                                                color: Colors.black.withValues(alpha: 0.5),
+                                                decoration: BoxDecoration(
+                                                  gradient: RadialGradient(
+                                                    colors: [
+                                                      const Color(0xFF4CAF50).withValues(alpha: 0.3),
+                                                      Colors.transparent,
+                                                    ],
+                                                  ),
+                                                  shape: BoxShape.circle,
+                                                ),
                                                 child: Center(
-                                                  child: Icon(
-                                                    Icons.check_circle_rounded,
-                                                    size: 64,
-                                                    color: AppColors.primary,
+                                                  child: TweenAnimationBuilder<double>(
+                                                    tween: Tween(begin: 0.0, end: 1.0),
+                                                    duration: const Duration(milliseconds: 600),
+                                                    curve: Curves.easeOutBack,
+                                                    builder: (context, value, child) {
+                                                      return Transform.scale(
+                                                        scale: value,
+                                                        child: Icon(
+                                                          Icons.check_circle_rounded,
+                                                          size: 80,
+                                                          color: const Color(0xFF4CAF50),
+                                                        ),
+                                                      );
+                                                    },
                                                   ),
                                                 ),
                                               ),
-                                            if (_isDetecting)
+                                              if (_isDetecting && !_isCapturing && !_isMatching)
                                               Container(
                                                 color: Colors.transparent,
                                                 child: Center(
                                                   child: Icon(
                                                     Icons.face_rounded,
-                                                    size: 32,
-                                                    color: AppColors.primary.withValues(alpha: 0.7),
+                                                    size: 40,
+                                                    color: AppThemeKit.rosePink.withValues(alpha: 0.8),
                                                   ),
                                                 ),
                                               ),
@@ -1379,7 +1513,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
                                           child: Icon(
                                             Icons.camera_alt_rounded,
                                             size: 64,
-                                            color: Colors.white.withValues(alpha: 0.4),
+                                            color: AppThemeKit.textSecondary.withValues(alpha: 0.4),
                                           ),
                                         ),
                                 ),
@@ -1389,71 +1523,208 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
                         },
                       ),
                     ),
-                    const SizedBox(height: AppUI.xl * 2),
-
-                    // Error message display
-                    if (_errorMessage != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: AppUI.md),
-                        child: Text(
-                          _errorMessage!,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: AppColors.error,
-                            fontWeight: FontWeight.w500,
+                        const SizedBox(height: 48),
+                        
+                        // Premium floating glass error card - Elegant retry card matching Discover theme
+                        if (_errorMessage != null)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: TweenAnimationBuilder<double>(
+                              tween: Tween(begin: 0.0, end: 1.0),
+                              duration: const Duration(milliseconds: 400),
+                              curve: Curves.easeOutCubic,
+                              builder: (context, value, child) {
+                                return Transform.translate(
+                                  offset: Offset(0, 20 * (1 - value)),
+                                  child: Opacity(
+                                    opacity: value,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 20,
+                                        vertical: 16,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        // Premium glass error card matching Discover theme
+                                        color: Colors.white.withOpacity(0.7),
+                                        borderRadius: BorderRadius.circular(24),
+                                        border: Border.all(
+                                          color: AppThemeKit.rosePink.withOpacity(0.25),
+                                          width: 1.5,
+                                        ),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: AppThemeKit.rosePink.withOpacity(0.1),
+                                            blurRadius: 24,
+                                            offset: const Offset(0, 6),
+                                          ),
+                                        ],
+                                      ),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(24),
+                                        child: BackdropFilter(
+                                          filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons.info_outline_rounded,
+                                                size: 20,
+                                                color: AppThemeKit.textPrimary,
+                                              ),
+                                              const SizedBox(width: 12),
+                                              Flexible(
+                                                child: Text(
+                                                  _errorMessage!,
+                                                  style: TextStyle(
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.w500,
+                                                    color: AppThemeKit.textPrimary,
+                                                    letterSpacing: 0.3,
+                                                  ),
+                                                  textAlign: TextAlign.center,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                           ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
+                        if (_errorMessage != null) const SizedBox(height: 24),
+                    
+                        // Action buttons - Change photos / Try again (matching Discover theme)
+                        if (_errorMessage != null && !_autoVerificationRunning)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: () {
+                                      Navigator.of(context).pushReplacementNamed(
+                                        AppRoutes.photoUploadPremium,
+                                      );
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 14),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withOpacity(0.7),
+                                        borderRadius: BorderRadius.circular(24),
+                                        border: Border.all(
+                                          color: AppThemeKit.rosePink.withOpacity(0.2),
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                      child: Center(
+                                        child: Text(
+                                          'Change photos',
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppThemeKit.textPrimary,
+                                            letterSpacing: 0.3,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: _startFaceVerification,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 14),
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          colors: [
+                                            AppThemeKit.rosePink,
+                                            AppThemeKit.rosePinkDark,
+                                          ],
+                                        ),
+                                        borderRadius: BorderRadius.circular(24),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: AppThemeKit.rosePink.withOpacity(0.3),
+                                            blurRadius: 20,
+                                            offset: const Offset(0, 6),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Center(
+                                        child: Text(
+                                          'Try again',
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.white,
+                                            letterSpacing: 0.3,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        if (_errorMessage != null && !_autoVerificationRunning) const SizedBox(height: 24),
 
-                    // Start Face Verification Button
-                    PremiumCTAButton(
-                      label: _autoVerificationRunning
-                          ? 'Verifying...'
-                          : _isMatching
-                              ? 'Matching face...'
-                              : _isCapturing
-                                  ? 'Capturing...'
-                                  : _isVerifying
-                                      ? 'Verifying...'
-                                      : _isDetecting
-                                          ? 'Detecting Face...'
-                                          : 'Start Face Verification',
-                      onPressed: (_autoVerificationRunning || _isVerifying || _isCapturing || _isDetecting || _isMatching)
-                          ? null
-                          : _startFaceVerification,
-                      showGradient: true,
-                    ),
-                    const SizedBox(height: AppUI.lg),
+                        // Start Face Verification Button
+                        PremiumCTAButton(
+                          label: _autoVerificationRunning
+                              ? 'Verifying...'
+                              : _isMatching
+                                  ? 'Matching face...'
+                                  : _isCapturing
+                                      ? 'Capturing...'
+                                      : _isVerifying
+                                          ? 'Verifying...'
+                                          : _isDetecting
+                                              ? 'Detecting Face...'
+                                              : 'Start Face Verification',
+                          onPressed: (_autoVerificationRunning || _isVerifying || _isCapturing || _isDetecting || _isMatching)
+                              ? null
+                              : _startFaceVerification,
+                          showGradient: true,
+                        ),
+                        const SizedBox(height: 24),
 
-                    // Trust badges - Premium, reassuring
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _buildTrustBadge(
-                          icon: Icons.verified_user_rounded,
-                          label: 'AI Verified',
+                        // Trust badges - Premium, reassuring
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            _buildTrustBadge(
+                              icon: Icons.verified_user_rounded,
+                              label: 'AI Verified',
+                            ),
+                            const SizedBox(width: AppUI.md),
+                            _buildTrustBadge(
+                              icon: Icons.lock_rounded,
+                              label: 'Private',
+                            ),
+                            const SizedBox(width: AppUI.md),
+                            _buildTrustBadge(
+                              icon: Icons.security_rounded,
+                              label: 'Secure',
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: AppUI.md),
-                        _buildTrustBadge(
-                          icon: Icons.lock_rounded,
-                          label: 'Secure',
-                        ),
-                        const SizedBox(width: AppUI.md),
-                        _buildTrustBadge(
-                          icon: Icons.privacy_tip_rounded,
-                          label: 'Private',
-                        ),
+
+                        const SizedBox(height: 32),
                       ],
                     ),
-
-                    const SizedBox(height: AppUI.xl),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ),
+      ),
       ),
     );
   }
@@ -1468,7 +1739,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
         Icon(
           icon,
           size: 14,
-          color: Colors.white.withValues(alpha: 0.6),
+          color: AppThemeKit.textSecondary,
         ),
         const SizedBox(width: 4),
         Text(
@@ -1476,7 +1747,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w500,
-            color: Colors.white.withValues(alpha: 0.6),
+            color: AppThemeKit.textSecondary,
             letterSpacing: 0.2,
           ),
         ),
@@ -1484,3 +1755,4 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
     );
   }
 }
+

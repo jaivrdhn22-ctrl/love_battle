@@ -123,15 +123,28 @@ class _PremiumCTAButtonState extends State<PremiumCTAButton>
                     )
                   : null,
               color: widget.showGradient ? null : premiumPink,
-              borderRadius: BorderRadius.circular(28), // Subtly increased from pill for refinement
+              borderRadius: BorderRadius.circular(32), // Larger pill shape
               boxShadow: [
-                // Wider, softer, breathing shadow for subtle premium animation
-                // Opacity animates very subtly between 0.05 and 0.07 for calm breathing effect
+                // Enhanced premium shadow with multiple layers
                 BoxShadow(
-                  color: premiumPink.withOpacity(_shadowOpacityAnimation.value),
-                  blurRadius: 40, // Wider blur for softer feel
-                  spreadRadius: 2, // Slight spread for wider presence
-                  offset: const Offset(0, 4),
+                  color: premiumPink.withOpacity(_shadowOpacityAnimation.value * 1.2),
+                  blurRadius: 50, // Wider blur for softer feel
+                  spreadRadius: 3, // Slight spread for wider presence
+                  offset: const Offset(0, 6),
+                ),
+                // Inner glow effect
+                BoxShadow(
+                  color: Colors.white.withOpacity(0.15),
+                  blurRadius: 20,
+                  spreadRadius: -5,
+                  offset: const Offset(0, 2),
+                ),
+                // Deeper shadow for depth
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.2),
+                  blurRadius: 30,
+                  spreadRadius: 0,
+                  offset: const Offset(0, 8),
                 ),
               ],
             ),
@@ -141,21 +154,35 @@ class _PremiumCTAButtonState extends State<PremiumCTAButton>
                 onTapDown: _handleTapDown,
                 onTapUp: _handleTapUp,
                 onTapCancel: _handleTapCancel,
-                borderRadius: BorderRadius.circular(28),
+                borderRadius: BorderRadius.circular(32),
                 splashColor: Colors.transparent, // No ripple effect
                 highlightColor: Colors.transparent, // No glow effect
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: AppThemeKit.spacingXL,
-                    vertical: AppThemeKit.spacingSM + 2, // Slightly reduced height
+                    horizontal: 32,
+                    vertical: 18, // More height for premium feel
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(32),
+                    // Gloss effect - subtle inner gradient
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.white.withOpacity(0.2),
+                        Colors.white.withOpacity(0.0),
+                      ],
+                      stops: const [0.0, 0.3],
+                    ),
                   ),
                   child: Center(
                     child: Text(
                       widget.label,
                       style: const TextStyle(
-                        fontSize: 16,
+                        fontSize: 17,
                         fontWeight: FontWeight.w600,
                         color: AppThemeKit.onPrimary,
+                        letterSpacing: 0.3, // Luxury letter spacing
                       ),
                     ),
                   ),
