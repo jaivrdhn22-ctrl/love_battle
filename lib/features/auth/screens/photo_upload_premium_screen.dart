@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/constants/app_routes.dart';
+import '../../../core/config/dev_flags.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/services/auth_service.dart';
@@ -305,11 +306,20 @@ class _PhotoUploadPremiumScreenState extends State<PhotoUploadPremiumScreen>
       }
 
       if (mounted) {
-        // Navigate to face verification transition screen
-        Navigator.pushReplacementNamed(
-          context,
-          AppRoutes.faceVerificationTransition,
-        );
+        // TEMPORARY BYPASS: Skip face verification if DevFlags.disableFaceVerification is true
+        if (DevFlags.disableFaceVerification) {
+          // Navigate directly to interests screen
+          Navigator.pushReplacementNamed(
+            context,
+            AppRoutes.interests,
+          );
+        } else {
+          // Navigate to face verification transition screen
+          Navigator.pushReplacementNamed(
+            context,
+            AppRoutes.faceVerificationTransition,
+          );
+        }
       }
     } catch (e) {
       if (mounted) {

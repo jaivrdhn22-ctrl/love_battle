@@ -4,7 +4,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/state/social_state.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/enums/compatibility_tier.dart';
 import '../../../features/chats/screens/chat_detail_screen.dart';
+import '../../../features/destiny/destiny_queue_service.dart';
+import '../../../features/destiny/destiny_popup_screen.dart';
 import '../../../features/matches/widgets/soulmate_popup.dart';
 import '../../../features/profile/models/profile_model.dart';
 import '../../../features/profile/screens/full_profile_screen.dart';
@@ -191,11 +194,21 @@ class _HomeScreenState extends State<HomeScreen> {
           _profiles = others;
           _isLoading = false;
         });
+        
+        // Check for destiny popup after profiles load
+        Future.delayed(const Duration(seconds: 2), () {
+          _checkAndShowDestinyPopup(recommended.isNotEmpty ? recommended : others);
+        });
       } else {
         final profiles = await _recommendationService.getVerifiedFemales();
         setState(() {
           _profiles = profiles;
           _isLoading = false;
+        });
+        
+        // Check for destiny popup after profiles load
+        Future.delayed(const Duration(seconds: 2), () {
+          _checkAndShowDestinyPopup(profiles);
         });
       }
     } catch (e) {
@@ -203,6 +216,54 @@ class _HomeScreenState extends State<HomeScreen> {
         _errorMessage = e.toString();
         _isLoading = false;
       });
+    }
+  }
+
+  /// Check for destiny popup trigger
+  /// 
+  /// Uses Firebase-based destiny queue service:
+  /// - Checks if user can play today (24h cooldown)
+  /// - Gets next eligible profile from queue (highest tier first)
+  /// - Shows popup if conditions are met
+  Future<void> _checkAndShowDestinyPopup(List<AmityProfile> profiles) async {
+    if (!mounted) return;
+    
+    try {
+      final destinyQueueService = DestinyQueueService();
+      
+      // Check if user can play today
+      final canPlay = await destinyQueueService.canPlayToday();
+      if (!canPlay) {
+        return;
+      }
+      
+      // Get next eligible profile from queue
+      final eligibleData = await destinyQueueService.getNextEligibleProfile();
+      if (eligibleData == null) {
+        return;
+      }
+      
+      final profile = eligibleData['profile'] as AmityProfile?;
+      final tier = eligibleData['tier'] as CompatibilityTier?;
+      
+      if (profile == null || tier == null) {
+        return;
+      }
+      
+      if (!mounted) return;
+      
+      // Show popup with profile and tier
+      await showDialog(
+        context: context,
+        barrierDismissible: false,
+        barrierColor: Colors.transparent,
+        builder: (context) => DestinyPopupScreen(
+          tier: tier,
+          profileId: profile.id,
+        ),
+      );
+    } catch (_) {
+      // Fail-safe: silently ignore errors
     }
   }
 

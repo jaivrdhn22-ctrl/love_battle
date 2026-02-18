@@ -23,7 +23,13 @@ import '../widgets/success_selection_banner.dart';
 /// Soulmate Guess Game Screen
 /// Shows 5 blurred profile cards, user has 1 free guess to find the soulmate
 class SoulmateGuessGameScreen extends StatefulWidget {
-  const SoulmateGuessGameScreen({super.key});
+  const SoulmateGuessGameScreen({
+    super.key,
+    this.destinyProfileId,
+  });
+
+  /// Optional profile ID from destiny popup. If provided, uses this profile directly.
+  final String? destinyProfileId;
 
   @override
   State<SoulmateGuessGameScreen> createState() => _SoulmateGuessGameScreenState();
@@ -133,7 +139,10 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
 
   Future<void> _loadGameData() async {
     try {
-      final profiles = await _guessService.prepareGameData();
+      // Pass destinyProfileId if available (from destiny popup)
+      final profiles = await _guessService.prepareGameData(
+        destinyProfileId: widget.destinyProfileId,
+      );
       if (profiles == null || profiles.length != 5) {
         // No game data available - show graceful error card and return
         if (mounted) {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_routes.dart';
+import '../../../core/config/dev_flags.dart';
 
 class FaceVerificationTransitionScreen extends StatefulWidget {
   const FaceVerificationTransitionScreen({super.key});
@@ -37,13 +38,22 @@ class _FaceVerificationTransitionScreenState
     // Start fade in animation
     _fadeController.forward();
     
-    // Navigate to FaceVerificationScreen after 1.5 seconds
+    // TEMPORARY BYPASS: Skip face verification if DevFlags.disableFaceVerification is true
     Timer(const Duration(milliseconds: 1500), () {
       if (mounted) {
-        Navigator.pushReplacementNamed(
-          context,
-          AppRoutes.faceVerification,
-        );
+        if (DevFlags.disableFaceVerification) {
+          // Navigate directly to interests screen
+          Navigator.pushReplacementNamed(
+            context,
+            AppRoutes.interests,
+          );
+        } else {
+          // Navigate to FaceVerificationScreen
+          Navigator.pushReplacementNamed(
+            context,
+            AppRoutes.faceVerification,
+          );
+        }
       }
     });
   }

@@ -5,11 +5,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/state/user_state.dart';
-import '../../../shared/services/algorithm_score_service.dart';
 import '../../../shared/services/user_service.dart';
 import '../../chats/screens/chats_screen.dart';
 import '../../interests/screens/interests_screen.dart';
-import '../../matches/screens/matches_screen.dart';
 import 'home_screen.dart';
 
 class MainTabsScreen extends StatefulWidget {
@@ -84,10 +82,6 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
       ),
       Container(
         color: theme.colorScheme.background,
-        child: const MatchesScreen(),
-      ),
-      Container(
-        color: theme.colorScheme.background,
         child: const InterestsScreen(),
       ),
       Container(
@@ -139,22 +133,16 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
                       onTap: () => _handleNavTap(0),
                     ),
                     _PremiumNavItem(
-                      icon: Icons.favorite_rounded,
-                      label: 'Soulmate',
+                      icon: Icons.favorite_border_rounded,
+                      label: 'Interest',
                       isSelected: _currentIndex == 1,
                       onTap: () => _handleNavTap(1),
                     ),
                     _PremiumNavItem(
-                      icon: Icons.favorite_border_rounded,
-                      label: 'Interest',
-                      isSelected: _currentIndex == 2,
-                      onTap: () => _handleNavTap(2),
-                    ),
-                    _PremiumNavItem(
                       icon: Icons.chat_bubble_rounded,
                       label: 'Chat',
-                      isSelected: _currentIndex == 3,
-                      onTap: () => _handleNavTap(3),
+                      isSelected: _currentIndex == 2,
+                      onTap: () => _handleNavTap(2),
                     ),
                   ],
                 ),

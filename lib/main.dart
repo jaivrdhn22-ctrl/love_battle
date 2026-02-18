@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'core/constants/app_routes.dart';
+import 'core/config/dev_flags.dart';
 import 'core/theme/app_theme.dart';
 import 'screens/boot_shell_screen.dart';
 import 'shared/services/auth_service.dart';
@@ -119,7 +120,9 @@ class _AmorAppState extends State<AmorApp> {
                              (profilePhotoUrl != null && profilePhotoUrl.isNotEmpty);
 
       // 🚨 FACE VERIFICATION FIRST
-      if (!faceVerified || !hasProfilePhoto) {
+      // TEMPORARY BYPASS: If DevFlags.disableFaceVerification is true, skip face verification
+      final shouldRequireFaceVerification = !DevFlags.disableFaceVerification && (!faceVerified || !hasProfilePhoto);
+      if (shouldRequireFaceVerification) {
         _initialRoute = AppRoutes.faceVerification;
       }
       // 🚨 AFTER FACE VERIFY → INTERESTS

@@ -531,24 +531,54 @@ class SoulmateGuessService {
   /// - Logs errors internally for debugging
   /// - Returns null on error (gracefully skip session)
   /// - Does NOT crash or permanently disable game
-  Future<List<AmityProfile>?> prepareGameData() async {
+  /// 
+  /// Parameters:
+  /// - [destinyProfileId]: Optional profile ID from destiny popup. If provided, uses this profile directly.
+  Future<List<AmityProfile>?> prepareGameData({String? destinyProfileId}) async {
     try {
-      // Load game state to get soulmate UID
-      final gameState = await _loadGameState();
-      String? soulmateUid = gameState.soulmateUid;
+      String? soulmateUid;
+      AmityProfile? soulmateCandidate;
 
-      // If no soulmate UID in state, find one
-      if (soulmateUid == null) {
-        final soulmateCandidate = await _findSoulmateCandidate();
-        if (soulmateCandidate == null) {
-          if (kDebugMode) {
-            debugPrint('[SoulmateGuessService] prepareGameData: Failed to find soulmate candidate');
+      // If destinyProfileId is provided, use it directly (from destiny popup)
+      if (destinyProfileId != null) {
+        try {
+          final soulmateDoc = await _db.collection('users').doc(destinyProfileId).get();
+          if (soulmateDoc.exists) {
+            soulmateCandidate = _userService.documentToProfile(soulmateDoc);
+            if (soulmateCandidate != null) {
+              soulmateUid = destinyProfileId;
+              _cachedSoulmateCandidate = soulmateCandidate;
+              if (kDebugMode) {
+                debugPrint('[SoulmateGuessService] prepareGameData: Using destiny profile ID: $destinyProfileId');
+              }
+            }
           }
-          return null;
+        } catch (e) {
+          if (kDebugMode) {
+            debugPrint('[SoulmateGuessService] prepareGameData: Error loading destiny profile: $e');
+          }
+          // Fall through to normal flow if destiny profile fails to load
         }
-        soulmateUid = soulmateCandidate.id;
-        _cachedSoulmateCandidate = soulmateCandidate;
-      } else {
+      }
+
+      // If no destiny profile or it failed to load, use normal flow
+      if (soulmateUid == null) {
+        // Load game state to get soulmate UID
+        final gameState = await _loadGameState();
+        soulmateUid = gameState.soulmateUid;
+
+        // If no soulmate UID in state, find one
+        if (soulmateUid == null) {
+          soulmateCandidate = await _findSoulmateCandidate();
+          if (soulmateCandidate == null) {
+            if (kDebugMode) {
+              debugPrint('[SoulmateGuessService] prepareGameData: Failed to find soulmate candidate');
+            }
+            return null;
+          }
+          soulmateUid = soulmateCandidate.id;
+          _cachedSoulmateCandidate = soulmateCandidate;
+        } else {
         // Load soulmate profile from stored UID and verify it still has >= 80% compatibility
         final currentUid = _authService.currentUser?.uid;
         if (currentUid == null) return null;
@@ -612,6 +642,7 @@ class SoulmateGuessService {
           }
           return null;
         }
+      }
       }
 
       // Use cached decoys if available

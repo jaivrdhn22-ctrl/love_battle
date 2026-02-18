@@ -324,8 +324,9 @@ class AppRoutes {
           settings: settings,
         );
       case soulmateGuessGame:
+        final profileId = args is String ? args : null;
         return MaterialPageRoute(
-          builder: (_) => const SoulmateGuessGameScreen(),
+          builder: (_) => SoulmateGuessGameScreen(destinyProfileId: profileId),
           settings: settings,
         );
       default:

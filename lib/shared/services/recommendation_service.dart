@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../../features/profile/models/profile_model.dart';
 import '../../features/soulmate/services/soulmate_service.dart';
 import '../../features/soulmate/services/soulmate_guess_service.dart';
+import '../../core/utils/compatibility_tier_helper.dart';
 import 'auth_service.dart';
 import 'user_service.dart';
 import 'match_service.dart';
@@ -571,6 +572,13 @@ class RecommendationService {
         // Calculate compatibility asynchronously
         final future = SoulmateService.getCompatibility(currentUid, doc.id)
             .then((compatibility) {
+          // Classify compatibility into tier (classification layer only - no core changes)
+          // Tier is available in memory for destiny trigger hooks (not stored yet)
+          // Hook ready: CompatibilityTierHelper.shouldTriggerDestiny(tier) can be used to trigger popup
+          // Hook ready: CompatibilityTierHelper.destinyTypeFromTier(tier) can be used to determine popup type
+          // ignore: unused_local_variable
+          final tier = CompatibilityTierHelper.getTier(compatibility);
+          
           // Apply new user boost
           final boostedScores = _applyNewUserBoost(
             visibilityScore: visibilityScore,
@@ -718,6 +726,13 @@ class RecommendationService {
                         
                         // Calculate compatibility
                         final compatibility = await SoulmateService.getCompatibility(currentUid, soulmateUid);
+                        
+                        // Classify compatibility into tier (classification layer only - no core changes)
+                        // Tier is available in memory for destiny trigger hooks (not stored yet)
+                        // Hook ready: CompatibilityTierHelper.shouldTriggerDestiny(tier) can be used to trigger popup
+                        // Hook ready: CompatibilityTierHelper.destinyTypeFromTier(tier) can be used to determine popup type
+                        // ignore: unused_local_variable
+                        final tier = CompatibilityTierHelper.getTier(compatibility);
                         
                         // Apply new user boost
                         final boostedScores = _applyNewUserBoost(
