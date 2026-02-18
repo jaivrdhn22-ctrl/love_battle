@@ -522,6 +522,13 @@ class UserService {
       
       // Link permanent soulmates after saving answers
       await _linkPermanentSoulmates(uid);
+
+      // 💎 Update soulmate count instantly after quiz completion
+      try {
+        await updateSoulmateLinkedCount();
+      } catch (_) {
+        // Silent fail-safe
+      }
     } catch (e) {
       throw Exception('Failed to save soulmate answers: ${e.toString()}');
     }

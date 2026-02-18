@@ -134,6 +134,17 @@ class _AmorAppState extends State<AmorApp> {
       else {
         _initialRoute = AppRoutes.home;
         _routeArguments = gender;
+
+        // 💎 SAFE SOULMATE COUNT CALCULATION ON APP ENTRY
+        // Runs only after onboarding + face verification complete
+        // Does NOT block UI or navigation
+        Future.microtask(() async {
+          try {
+            await UserService().updateSoulmateLinkedCount();
+          } catch (_) {
+            // Silent fail-safe (never crash app)
+          }
+        });
       }
     }
     
