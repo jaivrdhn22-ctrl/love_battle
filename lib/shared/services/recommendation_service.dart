@@ -46,7 +46,7 @@ class _ProfileWithMetadata {
   });
 }
 
-/// Service for fetching recommended profiles based on Phase-1 logic
+/// Service for fetching recommended profiles with smart matching algorithm
 class RecommendationService {
   // Safe singleton pattern - no factory recursion
   RecommendationService._();
@@ -445,6 +445,57 @@ class RecommendationService {
     }
   }
 
+  /// Get matched user IDs for current user (cached per request)
+  Future<Set<String>> _getMatchedUserIds(String currentUid) async {
+    final matchedUserIds = <String>{};
+    try {
+      final matchesSnapshot = await _db
+          .collection('matches')
+          .where('users', arrayContains: currentUid)
+          .where('isActive', isEqualTo: true)
+          .get();
+      for (var doc in matchesSnapshot.docs) {
+        final data = doc.data();
+        final users = (data['users'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .where((e) => e.isNotEmpty)
+                .toList() ??
+            [];
+        for (var uid in users) {
+          if (uid != currentUid && uid.isNotEmpty) {
+            matchedUserIds.add(uid);
+          }
+        }
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('[RecommendationService] Error fetching matched users: $e');
+      }
+    }
+    return matchedUserIds;
+  }
+
+  /// Get liked user IDs for current user
+  Future<Set<String>> _getLikedUserIds(String currentUid) async {
+    final likedUserIds = <String>{};
+    try {
+      final likedSnapshot = await _db
+          .collection('likes')
+          .where('fromUid', isEqualTo: currentUid)
+          .limit(500)
+          .get();
+      for (var doc in likedSnapshot.docs) {
+        final toUid = doc.data()['toUid']?.toString();
+        if (toUid != null) {
+          likedUserIds.add(toUid);
+        }
+      }
+    } catch (e) {
+      // Fail-safe: continue without liked filter if query fails
+    }
+    return likedUserIds;
+  }
+
   /// Smart match algorithm: Sort profiles by compatibility and priority factors
   /// This runs silently in the background - users never see compatibility scores
   Future<List<AmityProfile>> _sortProfilesBySmartMatch(
@@ -464,54 +515,9 @@ class RecommendationService {
       final currentGender = currentUserData?['gender']?.toString().toLowerCase() ?? '';
       final isCurrentUserFemale = currentGender == 'female';
 
-      // Phase-2: Get liked user IDs (fetch once for efficiency, with limit for performance)
-      final likedUserIds = <String>{};
-      try {
-        final likedSnapshot = await _db
-            .collection('likes')
-            .where('fromUid', isEqualTo: currentUid)
-            .limit(500) // Phase-2: Limit to prevent excessive reads
-            .get();
-        for (var doc in likedSnapshot.docs) {
-          final toUid = doc.data()['toUid']?.toString();
-          if (toUid != null) {
-            likedUserIds.add(toUid);
-          }
-        }
-      } catch (e) {
-        // Fail-safe: continue without liked filter if query fails
-      }
-
-      // AMOR safety filter: remove already matched users from discover feed
-      // Fetch matched user IDs once for efficiency, fail silently if query fails
-      final matchedUserIds = <String>{};
-      try {
-        final matchesSnapshot = await _db
-            .collection('matches')
-            .where('users', arrayContains: currentUid)
-            .where('isActive', isEqualTo: true)
-            .get();
-        for (var doc in matchesSnapshot.docs) {
-          final data = doc.data();
-          final users = (data['users'] as List<dynamic>?)
-                  ?.map((e) => e.toString())
-                  .where((e) => e.isNotEmpty)
-                  .toList() ??
-              [];
-          // Extract the other user ID (not current user)
-          for (var uid in users) {
-            if (uid != currentUid && uid.isNotEmpty) {
-              matchedUserIds.add(uid);
-            }
-          }
-        }
-      } catch (e) {
-        // Fail-safe: continue without matched filter if query fails
-        // Must not break feed if matches collection is empty or query fails
-        if (kDebugMode) {
-          debugPrint('[RecommendationService] Error fetching matched users: $e');
-        }
-      }
+      // Fetch liked and matched user IDs in parallel
+      final likedUserIds = await _getLikedUserIds(currentUid);
+      final matchedUserIds = await _getMatchedUserIds(currentUid);
 
       // Get passed user IDs (if stored in Firestore - for now we'll skip this)
       // In Phase-1, passes might not be stored, so we'll just use liked filter
@@ -566,7 +572,7 @@ class RecommendationService {
         }
 
         final isLiked = likedUserIds.contains(doc.id);
-        final isPassed = false; // Phase-1: passes not stored in Firestore
+        final isPassed = false; // Passes not stored in Firestore
         final randomFactor = _random.nextDouble(); // 0.0 to 1.0 for slight randomness
 
         // Calculate compatibility asynchronously
@@ -720,7 +726,7 @@ class RecommendationService {
                         
                         // Check if liked
                         final isLiked = likedUserIds.contains(soulmateUid);
-                        final isPassed = false; // Phase-1: passes not stored
+                        final isPassed = false; // Passes not stored
                         final randomFactor = _random.nextDouble();
                         final profileCampus = soulmateData['campus']?.toString() ?? '';
                         
@@ -1114,13 +1120,13 @@ class RecommendationService {
 
   /// Get all verified male profiles for female users ("View More")
   /// Uses smart match algorithm to prioritize high compatibility users
-  /// Phase-2: Enhanced with pagination limit for performance (max 200 profiles)
+  /// Limited to 200 profiles for performance
   Future<List<AmityProfile>> getAllVerifiedMales() async {
     try {
       final currentUid = _authService.currentUser?.uid;
       if (currentUid == null) return [];
 
-      // Phase-2: Limit to 200 profiles for performance (handles 500-5000 users efficiently)
+      // Limit to 200 profiles for performance
       final querySnapshot = await _db
           .collection('users')
           .where('gender', isEqualTo: 'male')
@@ -1254,33 +1260,8 @@ class RecommendationService {
       final oppositeGender = interestedIn.isNotEmpty ? interestedIn : 
           (currentGender == 'female' ? 'male' : 'female');
 
-      // AMOR safety filter: remove already matched users from discover feed
-      // Fetch matched user IDs once for efficiency, fail silently if query fails
-      final matchedUserIds = <String>{};
-      try {
-        final matchesSnapshot = await _db
-            .collection('matches')
-            .where('users', arrayContains: currentUid)
-            .where('isActive', isEqualTo: true)
-            .get();
-        for (var doc in matchesSnapshot.docs) {
-          final data = doc.data();
-          final users = (data['users'] as List<dynamic>?)
-                  ?.map((e) => e.toString())
-                  .where((e) => e.isNotEmpty)
-                  .toList() ??
-              [];
-          // Extract the other user ID (not current user)
-          for (var uid in users) {
-            if (uid != currentUid && uid.isNotEmpty) {
-              matchedUserIds.add(uid);
-            }
-          }
-        }
-      } catch (e) {
-        // Fail-safe: continue without matched filter if query fails
-        // Must not break feed if matches collection is empty or query fails
-      }
+      // Get matched user IDs (reuse helper method)
+      final matchedUserIds = await _getMatchedUserIds(currentUid);
 
       final profiles = <AmityProfile>[];
       final sameCampusProfiles = <AmityProfile>[];

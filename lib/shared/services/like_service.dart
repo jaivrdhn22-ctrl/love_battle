@@ -20,7 +20,7 @@ class LikeService {
 
   /// Handle like action - saves like and checks for match
   /// Safe: handles errors gracefully, prevents crashes, retries on failure
-  /// Phase-2: Enhanced with retry logic and guaranteed chat creation
+  /// Enhanced with retry logic and guaranteed chat creation
   Future<void> handleLike(String targetUid) async {
     final currentUid = _authService.currentUser?.uid;
     if (currentUid == null || currentUid.isEmpty) {
@@ -102,7 +102,7 @@ class LikeService {
         await matchService.createMatch(currentUid, targetUid);
         
         // Auto-create chat thread on match (both users can see chat immediately)
-        // Phase-2: Guaranteed chat creation with retry
+        // Guaranteed chat creation with retry
         final chatService = ChatService();
         // Retry chat creation up to 2 times
         int chatAttempts = 0;

@@ -130,7 +130,7 @@ class MatchService {
 
   /// Get all matches for current user with createdAt timestamp, sorted by most recent first
   /// Ensures no duplicates and always returns valid matches
-  /// Phase-2: Enhanced with better error handling and duplicate prevention
+  /// Enhanced with better error handling and duplicate prevention
   Stream<List<Map<String, dynamic>>> getMatchedUsersWithTimestamp() {
     final currentUid = _authService.currentUser?.uid;
     if (currentUid == null) {

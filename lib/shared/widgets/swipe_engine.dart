@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -510,10 +511,8 @@ class _SwipeCard extends StatelessWidget {
       },
       child: Stack(
         children: [
-          // Main card content - wrapped in GestureDetector to absorb vertical drags
-          GestureDetector(
-            onVerticalDragUpdate: (_) {}, // Absorbs vertical drags to prevent conflicts
-            child: Card(
+          // Main card content - vertical scrolling enabled
+          Card(
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppUI.r28),
                 side: BorderSide(
@@ -698,7 +697,6 @@ class _SwipeCard extends StatelessWidget {
                 ],
               ),
             ),
-          ),
           
           // 👉 PROFILE OPEN BUTTON - Premium floating feel with press animation
           Positioned(

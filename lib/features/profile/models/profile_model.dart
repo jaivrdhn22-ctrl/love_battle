@@ -10,6 +10,7 @@ class AmityProfile {
     this.interests = const [],
     this.isRecommended = false,
     this.isSelf = false,
+    this.profileMusic,
   });
 
   final String id;
@@ -26,6 +27,9 @@ class AmityProfile {
   final List<String> interests;
   final bool isRecommended;
   final bool isSelf;
+  /// Profile music data for autoplay feature
+  /// Structure: { trackId: String, title: String, artist: String, previewUrl: String }
+  final Map<String, dynamic>? profileMusic;
 
   /// Validates if a URL string is a valid photo URL
   /// Returns true only if:
@@ -85,6 +89,7 @@ class AmityProfile {
     List<String>? interests,
     bool? isRecommended,
     bool? isSelf,
+    Map<String, dynamic>? profileMusic,
   }) {
     return AmityProfile(
       id: id,
@@ -97,6 +102,7 @@ class AmityProfile {
       interests: interests ?? this.interests,
       isRecommended: isRecommended ?? this.isRecommended,
       isSelf: isSelf ?? this.isSelf,
+      profileMusic: profileMusic ?? this.profileMusic,
     );
   }
 }

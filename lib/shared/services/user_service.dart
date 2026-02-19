@@ -36,6 +36,32 @@ class UserService {
     return 'female';
   }
 
+  /// Ensure default flags exist in user document
+  /// Returns map of flags to set if missing
+  Map<String, dynamic> _getDefaultFlags() {
+    return {
+      'q_completed': false,
+      'home_seen': false,
+      'game_unlocked': false,
+      'soulmateLinkedCount': 0,
+      'showInDiscover': true,
+      'profilePaused': false,
+      'faceVerified': false,
+    };
+  }
+
+  /// Merge default flags into userData if missing from existingData
+  void _ensureDefaultFlags(Map<String, dynamic> userData, Map<String, dynamic>? existingData) {
+    final defaults = _getDefaultFlags();
+    if (existingData != null) {
+      for (final entry in defaults.entries) {
+        if (!existingData.containsKey(entry.key)) {
+          userData[entry.key] = entry.value;
+        }
+      }
+    }
+  }
+
   /// Create or update user document in Firestore
   Future<void> createOrUpdateUser({
     required String uid,
@@ -66,7 +92,7 @@ class UserService {
         userData['gender'] = normalizedGender;
         userData['interestedIn'] = _calculateInterestedIn(normalizedGender);
         userData['campus'] = 'Amity'; // Always set to "Amity" as default
-        userData['amityVerified'] = true; // Always set to true for Phase-1 testing
+        userData['amityVerified'] = true;
       }
       
       if (branch != null) userData['branch'] = branch;
@@ -77,51 +103,23 @@ class UserService {
 
       // Check if document exists
       final docSnapshot = await userDoc.get();
+      final existingData = docSnapshot.data();
+      
       if (!docSnapshot.exists) {
         // New user - set createdAt and default flags
         userData['createdAt'] = FieldValue.serverTimestamp();
         userData['lastActiveAt'] = FieldValue.serverTimestamp();
-        userData['q_completed'] = false;
-        userData['home_seen'] = false;
-        userData['game_unlocked'] = false;
-        userData['soulmateLinkedCount'] = 0;
-        userData['showInDiscover'] = true; // Default: show in discover
-        userData['profilePaused'] = false; // Default: profile not paused
-        userData['onboardingStep'] = 'gender'; // Default onboarding step
-        userData['faceVerified'] = false;
+        userData['onboardingStep'] = 'gender';
+        userData.addAll(_getDefaultFlags());
         // If gender wasn't provided, set defaults for new users
         if (gender == null) {
-          userData['amityVerified'] = true; // Always set to true for Phase-1 testing
-          userData['campus'] = 'Amity'; // Always set to "Amity" as default
+          userData['amityVerified'] = true;
+          userData['campus'] = 'Amity';
         }
       } else {
         // Existing user - update lastActiveAt and ensure flags exist
         userData['lastActiveAt'] = FieldValue.serverTimestamp();
-        // Ensure flags exist with defaults if missing
-        final existingData = docSnapshot.data();
-        if (existingData != null) {
-          if (!existingData.containsKey('q_completed')) {
-            userData['q_completed'] = false;
-          }
-          if (!existingData.containsKey('home_seen')) {
-            userData['home_seen'] = false;
-          }
-          if (!existingData.containsKey('game_unlocked')) {
-            userData['game_unlocked'] = false;
-          }
-          if (!existingData.containsKey('soulmateLinkedCount')) {
-            userData['soulmateLinkedCount'] = 0;
-          }
-          if (!existingData.containsKey('showInDiscover')) {
-            userData['showInDiscover'] = true;
-          }
-          if (!existingData.containsKey('profilePaused')) {
-            userData['profilePaused'] = false;
-          }
-          if (!existingData.containsKey('faceVerified')) {
-            userData['faceVerified'] = false;
-          }
-        }
+        _ensureDefaultFlags(userData, existingData);
       }
 
       await userDoc.set(userData, SetOptions(merge: true));
@@ -247,6 +245,9 @@ class UserService {
     // Handle both 'about' and 'bio' fields (about is from saveProfileSetup)
     final bio = (data['about'] ?? data['bio'])?.toString().trim() ?? '';
 
+    // Extract profileMusic if available
+    final profileMusic = data['profileMusic'] as Map<String, dynamic>?;
+
     return AmityProfile(
       id: doc.id,
       name: data['name']?.toString() ?? 'Amity Student',
@@ -261,6 +262,7 @@ class UserService {
           [],
       isRecommended: data['isRecommended'] == true,
       isSelf: false,
+      profileMusic: profileMusic,
     );
   }
 
@@ -339,7 +341,8 @@ class UserService {
         "gender": gender.toLowerCase(),
         "interestedIn": interestedIn.toLowerCase(),
         "campus": campus,
-        "course": course,
+        "course": course, // Legacy field - maintain for backward compatibility
+        "branch": course, // Standardized field - always set when course is provided
         "year": year,
         "bio": bio,
         "interests": interests,
@@ -350,37 +353,13 @@ class UserService {
 
       // Only set createdAt if document doesn't exist
       final docSnapshot = await userDoc.get();
+      final existingData = docSnapshot.data();
+      
       if (!docSnapshot.exists) {
         userData["createdAt"] = FieldValue.serverTimestamp();
-        userData['q_completed'] = false;
-        userData['home_seen'] = false;
-        userData['game_unlocked'] = false;
-        userData['soulmateLinkedCount'] = 0;
-        userData['showInDiscover'] = true; // Default: show in discover
-        userData['profilePaused'] = false; // Default: profile not paused
+        userData.addAll(_getDefaultFlags());
       } else {
-        // Ensure flags exist with defaults if missing
-        final existingData = docSnapshot.data();
-        if (existingData != null) {
-          if (!existingData.containsKey('q_completed')) {
-            userData['q_completed'] = false;
-          }
-          if (!existingData.containsKey('home_seen')) {
-            userData['home_seen'] = false;
-          }
-          if (!existingData.containsKey('game_unlocked')) {
-            userData['game_unlocked'] = false;
-          }
-          if (!existingData.containsKey('soulmateLinkedCount')) {
-            userData['soulmateLinkedCount'] = 0;
-          }
-          if (!existingData.containsKey('showInDiscover')) {
-            userData['showInDiscover'] = true;
-          }
-          if (!existingData.containsKey('profilePaused')) {
-            userData['profilePaused'] = false;
-          }
-        }
+        _ensureDefaultFlags(userData, existingData);
       }
 
       await userDoc.set(userData, SetOptions(merge: true));
@@ -430,11 +409,12 @@ class UserService {
         'photos': photos,
         'photoUrls': photos, // Also store in photoUrls for compatibility
         'profilePhotoUrl': photos.isNotEmpty ? photos.first : '',
-        'course': course,
-        'branch': branch,
+        'course': course, // Legacy field - maintain for backward compatibility
+        'branch': branch.isNotEmpty ? branch : course, // Standardized field
         'year': year,
         'age': age,
-        'about': about,
+        'about': about, // Legacy field - maintain for backward compatibility
+        'bio': about.isNotEmpty ? about : '', // Standardized field
         'interests': interests,
         'amityVerified': true, // Always set to true for Phase-1 testing
         'updatedAt': FieldValue.serverTimestamp(),
@@ -449,40 +429,10 @@ class UserService {
       if (!docSnapshot.exists) {
         userData['createdAt'] = FieldValue.serverTimestamp();
         userData['lastActiveAt'] = FieldValue.serverTimestamp();
-        userData['q_completed'] = false;
-        userData['home_seen'] = false;
-        userData['game_unlocked'] = false;
-        userData['soulmateLinkedCount'] = 0;
-        userData['showInDiscover'] = true; // Default: show in discover
-        userData['profilePaused'] = false; // Default: profile not paused
-        userData['faceVerified'] = false;
+        userData.addAll(_getDefaultFlags());
       } else {
         userData['lastActiveAt'] = FieldValue.serverTimestamp();
-        // Ensure flags exist with defaults if missing
-        final existingData = docSnapshot.data();
-        if (existingData != null) {
-          if (!existingData.containsKey('q_completed')) {
-            userData['q_completed'] = false;
-          }
-          if (!existingData.containsKey('home_seen')) {
-            userData['home_seen'] = false;
-          }
-          if (!existingData.containsKey('game_unlocked')) {
-            userData['game_unlocked'] = false;
-          }
-          if (!existingData.containsKey('soulmateLinkedCount')) {
-            userData['soulmateLinkedCount'] = 0;
-          }
-          if (!existingData.containsKey('showInDiscover')) {
-            userData['showInDiscover'] = true;
-          }
-          if (!existingData.containsKey('profilePaused')) {
-            userData['profilePaused'] = false;
-          }
-          if (!existingData.containsKey('faceVerified')) {
-            userData['faceVerified'] = false;
-          }
-        }
+        _ensureDefaultFlags(userData, existingData);
       }
 
       await userDoc.set(userData, SetOptions(merge: true));
