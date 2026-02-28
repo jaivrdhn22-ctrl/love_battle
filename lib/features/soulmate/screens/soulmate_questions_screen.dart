@@ -223,10 +223,10 @@ class _SoulmateQuestionsScreenState extends State<SoulmateQuestionsScreen>
       final gender = userData?['gender']?.toString() ?? 'female';
       
       if (mounted) {
+        // Navigate to optional music onboarding screen
         Navigator.pushReplacementNamed(
           context,
-          AppRoutes.home,
-          arguments: gender,
+          AppRoutes.profileMusicOnboarding,
         );
       }
     } catch (e) {

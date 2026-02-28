@@ -8,6 +8,7 @@ import '../../features/auth/screens/interests_screen.dart';
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/photo_upload_premium_screen.dart';
 import '../../features/auth/screens/profile_setup_screen.dart' show ProfileBasicsScreen;
+import '../../features/auth/screens/profile_music_onboarding_screen.dart';
 import '../../features/auth/screens/universe_screen.dart';
 import '../../features/auth/screens/verification_screen.dart';
 import '../../features/home/screens/main_tabs_screen.dart';
@@ -56,6 +57,7 @@ class AppRoutes {
   static const String faceVerificationTransition = '/face-verification-transition';
   static const String soulmateQuestions = '/soulmate-questions';
   static const String soulmateGuessGame = '/soulmate-guess-game';
+  static const String profileMusicOnboarding = '/profile-music-onboarding';
 
   /// Centralized route generator for the app.
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
@@ -327,6 +329,20 @@ class AppRoutes {
         final profileId = args is String ? args : null;
         return MaterialPageRoute(
           builder: (_) => SoulmateGuessGameScreen(destinyProfileId: profileId),
+          settings: settings,
+        );
+      case profileMusicOnboarding:
+        return PageRouteBuilder(
+          pageBuilder: (context, animation, secondaryAnimation) =>
+              const ProfileMusicOnboardingScreen(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            const begin = Offset(1.0, 0.0);
+            const end = Offset.zero;
+            const curve = Curves.easeInOut;
+            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+            var offsetAnimation = animation.drive(tween);
+            return SlideTransition(position: offsetAnimation, child: child);
+          },
           settings: settings,
         );
       default:

@@ -1,3 +1,103 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+/// Profile music data model for user profiles
+class ProfileMusic {
+  const ProfileMusic({
+    required this.trackId,
+    required this.title,
+    required this.artist,
+    required this.previewUrl,
+    this.imageUrl,
+    this.startMs,
+    this.durationMs,
+    this.addedAt,
+  });
+
+  final String trackId;
+  final String title;
+  final String artist;
+  final String previewUrl;
+  final String? imageUrl;
+  final int? startMs;
+  final int? durationMs;
+  final DateTime? addedAt;
+
+  /// Create ProfileMusic from Firestore map
+  /// Returns null if map is null or invalid
+  static ProfileMusic? fromMap(Map<String, dynamic>? map) {
+    if (map == null) return null;
+    
+    final trackId = map['trackId']?.toString();
+    final title = map['title']?.toString();
+    final artist = map['artist']?.toString();
+    final previewUrl = map['previewUrl']?.toString();
+    
+    // Return null if required fields are missing
+    if (trackId == null || trackId.isEmpty ||
+        title == null || title.isEmpty) {
+      return null;
+    }
+    
+    return ProfileMusic(
+      trackId: trackId,
+      title: title,
+      artist: artist ?? '',
+      previewUrl: previewUrl ?? '',
+      imageUrl: map['imageUrl']?.toString(),
+      startMs: map['startMs'] is int ? map['startMs'] : (map['startMs'] != null ? int.tryParse(map['startMs'].toString()) : null),
+      durationMs: map['durationMs'] is int ? map['durationMs'] : (map['durationMs'] != null ? int.tryParse(map['durationMs'].toString()) : null),
+      addedAt: map['addedAt'] != null 
+          ? (map['addedAt'] is DateTime 
+              ? map['addedAt'] 
+              : (map['addedAt'] is Timestamp 
+                  ? (map['addedAt'] as Timestamp).toDate() 
+                  : null))
+          : null,
+    );
+  }
+
+  /// Convert ProfileMusic to Firestore map
+  Map<String, dynamic> toMap() {
+    final map = <String, dynamic>{
+      'trackId': trackId,
+      'title': title,
+      'artist': artist,
+      'previewUrl': previewUrl,
+    };
+    
+    if (imageUrl != null) map['imageUrl'] = imageUrl;
+    if (startMs != null) map['startMs'] = startMs;
+    if (durationMs != null) map['durationMs'] = durationMs;
+    if (addedAt != null) {
+      map['addedAt'] = Timestamp.fromDate(addedAt!);
+    }
+    
+    return map;
+  }
+
+  ProfileMusic copyWith({
+    String? trackId,
+    String? title,
+    String? artist,
+    String? previewUrl,
+    String? imageUrl,
+    int? startMs,
+    int? durationMs,
+    DateTime? addedAt,
+  }) {
+    return ProfileMusic(
+      trackId: trackId ?? this.trackId,
+      title: title ?? this.title,
+      artist: artist ?? this.artist,
+      previewUrl: previewUrl ?? this.previewUrl,
+      imageUrl: imageUrl ?? this.imageUrl,
+      startMs: startMs ?? this.startMs,
+      durationMs: durationMs ?? this.durationMs,
+      addedAt: addedAt ?? this.addedAt,
+    );
+  }
+}
+
 class AmityProfile {
   const AmityProfile({
     required this.id,
@@ -10,7 +110,7 @@ class AmityProfile {
     this.interests = const [],
     this.isRecommended = false,
     this.isSelf = false,
-    this.profileMusic,
+    this.music,
   });
 
   final String id;
@@ -28,8 +128,7 @@ class AmityProfile {
   final bool isRecommended;
   final bool isSelf;
   /// Profile music data for autoplay feature
-  /// Structure: { trackId: String, title: String, artist: String, previewUrl: String }
-  final Map<String, dynamic>? profileMusic;
+  final ProfileMusic? music;
 
   /// Validates if a URL string is a valid photo URL
   /// Returns true only if:
@@ -79,6 +178,53 @@ class AmityProfile {
   /// Primary photo URL - returns empty string if no valid photos exist
   String get primaryPhotoUrl => validPhotos.isEmpty ? '' : validPhotos.first;
 
+  /// Create AmityProfile from Firestore map
+  factory AmityProfile.fromMap(String id, Map<String, dynamic> map) {
+    return AmityProfile(
+      id: id,
+      name: map['name']?.toString() ?? '',
+      branch: map['branch']?.toString() ?? '',
+      year: map['year']?.toString() ?? '',
+      imageUrl: map['imageUrl']?.toString() ?? '',
+      bio: map['bio']?.toString() ?? '',
+      photoUrls: (map['photoUrls'] as List?)
+              ?.map((e) => e?.toString() ?? '')
+              .toList() ??
+          [],
+      interests: (map['interests'] as List?)
+              ?.map((e) => e?.toString() ?? '')
+              .toList() ??
+          [],
+      isRecommended: map['isRecommended'] == true,
+      isSelf: false,
+
+      /// MUSIC PARSE (safe null handling with try-catch)
+      music: () {
+        ProfileMusic? parsedMusic;
+
+        if (map['music'] != null && map['music'] is Map) {
+          try {
+            parsedMusic = ProfileMusic.fromMap(
+              Map<String, dynamic>.from(map['music']),
+            );
+          } catch (_) {
+            parsedMusic = null;
+          }
+        } else if (map['profileMusic'] != null && map['profileMusic'] is Map) {
+          try {
+            parsedMusic = ProfileMusic.fromMap(
+              Map<String, dynamic>.from(map['profileMusic']),
+            );
+          } catch (_) {
+            parsedMusic = null;
+          }
+        }
+
+        return parsedMusic;
+      }(),
+    );
+  }
+
   AmityProfile copyWith({
     String? name,
     String? branch,
@@ -89,7 +235,7 @@ class AmityProfile {
     List<String>? interests,
     bool? isRecommended,
     bool? isSelf,
-    Map<String, dynamic>? profileMusic,
+    ProfileMusic? music,
   }) {
     return AmityProfile(
       id: id,
@@ -102,7 +248,7 @@ class AmityProfile {
       interests: interests ?? this.interests,
       isRecommended: isRecommended ?? this.isRecommended,
       isSelf: isSelf ?? this.isSelf,
-      profileMusic: profileMusic ?? this.profileMusic,
+      music: music ?? this.music,
     );
   }
 }

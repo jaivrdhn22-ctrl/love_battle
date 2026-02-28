@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
@@ -9,6 +10,8 @@ import '../../../core/state/user_state.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/amor_loader.dart';
+import '../../../shared/widgets/profile_music_card.dart';
+import '../../../features/music/screens/music_picker_screen.dart';
 import '../models/profile_model.dart';
 
 class MyProfileScreen extends StatefulWidget {
@@ -87,7 +90,9 @@ class _MyProfileScreenState extends State<MyProfileScreen> with TickerProviderSt
         updatedProfile.bio != _profile.bio ||
         updatedProfile.primaryPhotoUrl != _profile.primaryPhotoUrl ||
         updatedProfile.interests.length != _profile.interests.length ||
-        !updatedProfile.interests.every((i) => _profile.interests.contains(i))) {
+        !updatedProfile.interests.every((i) => _profile.interests.contains(i)) ||
+        updatedProfile.music?.trackId != _profile.music?.trackId ||
+        updatedProfile.music?.startMs != _profile.music?.startMs) {
       
       setState(() {
         _profile = updatedProfile;
@@ -352,6 +357,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> with TickerProviderSt
                         _buildProfileHeader(context, theme),
                         _buildBasicInfoCard(context, theme),
                         _buildBioCard(context, theme),
+                        _buildMusicSection(context, theme),
                         _buildInterestsSection(context, theme),
                       ],
                     ),
@@ -704,6 +710,127 @@ class _MyProfileScreenState extends State<MyProfileScreen> with TickerProviderSt
         ),
       ),
     );
+  }
+
+  Widget _buildMusicSection(BuildContext context, ThemeData theme) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+      builder: (context, value, child) {
+        return Transform.translate(
+          offset: Offset(0, 15 * (1 - value)),
+          child: Opacity(opacity: value, child: child),
+        );
+      },
+      child: Container(
+        margin: const EdgeInsets.only(top: 22),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.06),
+              blurRadius: 22,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Profile Music',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 18,
+                  letterSpacing: -0.2,
+                ),
+              ),
+              const SizedBox(height: 16),
+              ProfileMusicCard(
+                music: _profile.music,
+                onChooseSong: _handleChooseMusic,
+                onChangeSong: _handleChooseMusic,
+                onRemoveSong: _profile.music != null ? _handleRemoveMusic : null,
+                onPreview: _handlePreviewMusic,
+                showPreviewButton: true,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _handleChooseMusic() async {
+    final result = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const MusicPickerScreen(),
+      ),
+    );
+
+    if (result != null && mounted) {
+      // Music is already saved by MusicTrimScreen
+      // Just reload profile to get updated music
+      await _reloadProfile();
+    }
+  }
+
+  Future<void> _handleRemoveMusic() async {
+    try {
+      final user = _authService.currentUser;
+      if (user == null) return;
+
+      // Remove music from Firestore
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .update({
+        'music': FieldValue.delete(),
+        'profileMusic': FieldValue.delete(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      // Reload profile
+      await _reloadProfile();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error removing music: ${e.toString()}'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      }
+    }
+  }
+
+  void _handlePreviewMusic() {
+    // Preview is handled by ProfileMusicCard
+  }
+
+  Future<void> _reloadProfile() async {
+    try {
+      // Reload profile from Firestore stream (userProfileNotifier)
+      // The stream will automatically update _profile via _onProfileChanged
+      final userData = await _userService.getCurrentUserData();
+      if (userData != null && mounted) {
+        // Trigger a refresh by updating userProfileNotifier
+        // The stream listener will handle the update
+        final updatedProfile = userProfileNotifier.value;
+        if (updatedProfile.id == _profile.id) {
+          setState(() {
+            _profile = updatedProfile;
+          });
+        }
+      }
+    } catch (e) {
+      // Silent error handling
+    }
   }
 
   Widget _buildInterestsSection(BuildContext context, ThemeData theme) {

@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import '../../features/profile/models/profile_model.dart';
 import '../../features/soulmate/services/soulmate_service.dart';
 import 'auth_service.dart';
@@ -245,8 +246,17 @@ class UserService {
     // Handle both 'about' and 'bio' fields (about is from saveProfileSetup)
     final bio = (data['about'] ?? data['bio'])?.toString().trim() ?? '';
 
-    // Extract profileMusic if available
-    final profileMusic = data['profileMusic'] as Map<String, dynamic>?;
+    // Extract music if available - safe parsing for legacy data
+    ProfileMusic? music;
+    final rawMusic = data['profileMusic'];
+
+    if (rawMusic is Map<String, dynamic>) {
+      try {
+        music = ProfileMusic.fromMap(rawMusic);
+      } catch (_) {
+        music = null;
+      }
+    }
 
     return AmityProfile(
       id: doc.id,
@@ -262,7 +272,7 @@ class UserService {
           [],
       isRecommended: data['isRecommended'] == true,
       isSelf: false,
-      profileMusic: profileMusic,
+      music: music,
     );
   }
 
@@ -621,6 +631,42 @@ class UserService {
       }
     } catch (e) {
       // Fail-safe: silently ignore errors
+    }
+  }
+
+  /// Update user's profile music
+  /// Updates the profileMusic field in the users collection
+  Future<void> updateProfileMusic(ProfileMusic music) async {
+    final userDoc = currentUserDoc;
+    if (userDoc == null) {
+      throw Exception('No authenticated user');
+    }
+
+    try {
+      final musicMap = {
+        'trackId': music.trackId,
+        'title': music.title,
+        'artist': music.artist,
+        'previewUrl': music.previewUrl,
+        'imageUrl': music.imageUrl,
+        'startMs': music.startMs ?? 0,
+        'durationMs': music.durationMs ?? 15000,
+        'addedAt': FieldValue.serverTimestamp(),
+      };
+
+      await userDoc.set({
+        // NEW global system
+        'music': musicMap,
+
+        // legacy fallback (safe)
+        'profileMusic': musicMap,
+
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+    } catch (e) {
+      debugPrint('Failed to update profile music: ${e.toString()}');
+      throw Exception('Failed to update profile music: ${e.toString()}');
     }
   }
 

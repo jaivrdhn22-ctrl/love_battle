@@ -19,6 +19,8 @@ import '../../shared/services/match_service.dart';
 import '../../shared/services/user_service.dart';
 import '../../shared/widgets/match_popup.dart';
 import '../../shared/widgets/presence_indicator.dart';
+import '../../shared/music/global_audio_controller.dart';
+import '../../shared/music/profile_music_model.dart' as music_model;
 
 /// Reusable swipe engine widget for Tinder-style card swiping
 /// Handles like/pass actions, match detection, and popups
@@ -43,13 +45,38 @@ class SwipeEngine extends StatefulWidget {
   State<SwipeEngine> createState() => _SwipeEngineState();
 }
 
-class _SwipeEngineState extends State<SwipeEngine> {
+class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
   int _currentIndex = 0;
   final LikeService _likeService = LikeService();
   final MatchService _matchService = MatchService();
   final UserService _userService = UserService();
   final AuthService _authService = AuthService();
   bool _isProcessingLike = false;
+  
+  // Global audio controller instance (singleton)
+  final GlobalAudioController _audioController = GlobalAudioController();
+  
+  // Track last played profile to avoid rebuild loops
+  String? _lastPlayedProfileId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      _audioController.stop();
+    }
+  }
 
   Future<void> _handleAction(bool liked, AmityProfile profile) async {
     if (!mounted || _isProcessingLike) {
@@ -210,6 +237,9 @@ class _SwipeEngineState extends State<SwipeEngine> {
 
               final soulmateCompatibility = compatibility ?? 90;
 
+              // Stop audio before showing match popup
+              await _audioController.stop();
+
               await showDialog(
                 context: context,
                 barrierDismissible: false,
@@ -232,6 +262,9 @@ class _SwipeEngineState extends State<SwipeEngine> {
                 ),
               );
             } else {
+              // Stop audio before showing match popup
+              await _audioController.stop();
+
               await showDialog(
                 context: context,
                 barrierDismissible: false,
@@ -302,6 +335,71 @@ class _SwipeEngineState extends State<SwipeEngine> {
     final hasMore = _currentIndex < widget.profiles.length;
     final AmityProfile? activeProfile =
         hasMore ? widget.profiles[_currentIndex] : null;
+
+    // Handle music autoplay when activeProfile changes (using post-frame callback to avoid rebuild loops)
+    if (activeProfile != null && _lastPlayedProfileId != activeProfile.id) {
+      _lastPlayedProfileId = activeProfile.id;
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+
+        music_model.ProfileMusic? music;
+
+        // Extract music data - check for musicData field first (if it exists), then fallback to music field
+        try {
+          Map<String, dynamic>? musicDataMap;
+          
+          // Try to access musicData using dynamic access (in case it's added later)
+          // For now, we'll primarily use the existing music field
+          final profileMap = activeProfile as dynamic;
+          if (profileMap.musicData != null && profileMap.musicData is Map) {
+            musicDataMap = Map<String, dynamic>.from(profileMap.musicData);
+          } else if (activeProfile.music != null) {
+            // Convert existing music object to map
+            musicDataMap = activeProfile.music!.toMap();
+            
+            // Convert Timestamp/DateTime to ISO string for new model
+            if (musicDataMap['addedAt'] != null) {
+              if (musicDataMap['addedAt'] is Timestamp) {
+                musicDataMap['addedAt'] = (musicDataMap['addedAt'] as Timestamp).toDate().toIso8601String();
+              } else if (musicDataMap['addedAt'] is DateTime) {
+                musicDataMap['addedAt'] = (musicDataMap['addedAt'] as DateTime).toIso8601String();
+              }
+            } else {
+              musicDataMap['addedAt'] = DateTime.now().toIso8601String();
+            }
+            
+            // Ensure all required fields for new model are present
+            musicDataMap['imageUrl'] ??= '';
+            musicDataMap['startMs'] ??= 0;
+            musicDataMap['durationMs'] ??= 15000;
+          }
+          
+          // Convert to new ProfileMusic model if we have valid data
+          if (musicDataMap != null) {
+            music = music_model.ProfileMusic.fromMap(musicDataMap);
+          }
+        } catch (_) {
+          // Silent error handling - if conversion fails, music remains null
+          music = null;
+        }
+
+        _audioController.onProfileVisible(
+          activeProfile.id,
+          music,
+        );
+      });
+    }
+
+    // Stop audio when no profiles left
+    if (!hasMore && _lastPlayedProfileId != null) {
+      _lastPlayedProfileId = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _audioController.stop();
+        }
+      });
+    }
 
     return StreamBuilder<User?>(
       stream: _authService.authStateChanges,
@@ -409,9 +507,12 @@ class _SwipeEngineState extends State<SwipeEngine> {
                             color: theme.colorScheme.error.withValues(alpha: 6),
                             iconColor: theme.colorScheme.error,
                           ),
-                          onDismissed: (direction) {
+                          onDismissed: (direction) async {
                             // ✅ FINAL CONFIRMATION TEST: Add INSIDE onDismissed BEFORE try-catch
                             debugPrint('🔥 onDismissed CALLED');
+                            
+                            // Stop audio immediately on swipe
+                            await _audioController.stopForSwipe();
                             
                             debugPrint('🎯 Dismissible triggered: ${direction == DismissDirection.endToStart ? 'PASS' : 'LIKE'}');
                             try {
