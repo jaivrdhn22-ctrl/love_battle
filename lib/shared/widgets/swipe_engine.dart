@@ -19,8 +19,8 @@ import '../../shared/services/match_service.dart';
 import '../../shared/services/user_service.dart';
 import '../../shared/widgets/match_popup.dart';
 import '../../shared/widgets/presence_indicator.dart';
-import '../../shared/music/global_audio_controller.dart';
-import '../../shared/music/profile_music_model.dart' as music_model;
+import '../../features/music/controllers/global_audio_controller.dart';
+import '../../features/music/data/models/profile_music_model.dart' as music_model;
 
 /// Reusable swipe engine widget for Tinder-style card swiping
 /// Handles like/pass actions, match detection, and popups

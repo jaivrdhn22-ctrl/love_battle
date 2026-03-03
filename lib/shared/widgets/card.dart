@@ -6,8 +6,8 @@ import '../../core/theme/theme.dart';
 import '../../features/profile/models/profile_model.dart';
 import '../../features/profile/screens/photo_viewer_screen.dart';
 import '../services/user_service.dart';
-import '../music/global_audio_controller.dart';
-import '../music/profile_music_model.dart' as audio_model;
+import '../../features/music/controllers/global_audio_controller.dart';
+import '../../features/music/data/models/profile_music_model.dart' as audio_model;
 
 // AMOR Design System v1 Colors
 class _AmorColors {

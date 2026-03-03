@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
-import 'profile_music_model.dart';
-import 'music_api_service.dart';
+import '../data/models/profile_music_model.dart';
+import '../data/services/music_api_service.dart';
 
 /// Production-perfect global audio controller for AMOR dating app.
 /// 
@@ -59,6 +59,7 @@ class GlobalAudioController {
   // Segment loop state (positionStream-based only)
   int? _segmentStartMs;
   int? _segmentEndMs;
+  bool _isLoopSeeking = false;
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<PlayerState>? _stateSubscription;
 
@@ -104,12 +105,19 @@ class GlobalAudioController {
   void _handlePositionUpdate(Duration position) {
     if (_segmentStartMs == null || _segmentEndMs == null) return;
     if (_isDisposed || !_isPlaying) return;
+    if (_isLoopSeeking) return;
 
     final positionMs = position.inMilliseconds;
-    
-    // If past segment end, loop back to start
-    if (positionMs >= _segmentEndMs!) {
-      _player.seek(Duration(milliseconds: _segmentStartMs!));
+
+    if (positionMs >= (_segmentEndMs! - 50)) {
+      _isLoopSeeking = true;
+
+      _player
+          .seek(Duration(milliseconds: _segmentStartMs!))
+          .catchError((_) {})
+          .whenComplete(() {
+            _isLoopSeeking = false;
+          });
     }
   }
 
@@ -167,22 +175,27 @@ class GlobalAudioController {
     // Stop previous audio first
     await _stopInternal();
 
-    // Update state
-    _currentProfileId = profileId;
-    _currentMusic = music;
-
-    // Get VPS stream URL (use trackId as videoId)
-    final streamUrl = MusicApiService.streamUrl(music.trackId);
-    
-    // Validate stream URL
-    if (streamUrl.isEmpty) {
-      if (kDebugMode) {
-        debugPrint('GlobalAudioController: Empty stream URL, skipping playback');
-      }
-      return;
-    }
-
     try {
+      // Update state
+      _currentProfileId = profileId;
+      _currentMusic = music;
+
+      // Prepare track package and get static stream URL
+      final musicPackage = await MusicApiService.prepareTrack(music.trackId);
+      if (musicPackage == null) {
+        return;
+      }
+
+      final streamUrl = musicPackage.streamUrl;
+      
+      // Validate stream URL
+      if (streamUrl.isEmpty) {
+        if (kDebugMode) {
+          debugPrint('GlobalAudioController: Empty stream URL, skipping playback');
+        }
+        return;
+      }
+
       // Configure player (reuse same instance)
       await _player.setLoopMode(LoopMode.off); // We handle looping manually
       await _player.setVolume(0.0); // Start muted for fade-in
@@ -291,6 +304,7 @@ class GlobalAudioController {
     isPlaying.value = false;
     _segmentStartMs = null;
     _segmentEndMs = null;
+    _isLoopSeeking = false;
     _currentProfileId = null;
     _currentMusic = null;
   }
@@ -326,6 +340,7 @@ class GlobalAudioController {
     isPlaying.value = false;
     _segmentStartMs = null;
     _segmentEndMs = null;
+    _isLoopSeeking = false;
     _currentProfileId = null;
     _currentMusic = null;
   }
@@ -397,6 +412,7 @@ class GlobalAudioController {
     isPlaying.value = false;
     _segmentStartMs = null;
     _segmentEndMs = null;
+    _isLoopSeeking = false;
     _currentProfileId = null;
     _currentMusic = null;
     
@@ -415,3 +431,4 @@ class GlobalAudioController {
   String? get currentProfileId => _currentProfileId;
   ProfileMusic? get currentMusic => _currentMusic;
 }
+

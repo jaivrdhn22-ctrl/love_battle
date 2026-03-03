@@ -2,9 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/theme/theme.dart';
-import '../../../shared/music/global_audio_controller.dart';
-import '../../../shared/music/music_api_service.dart';
-import '../../../shared/music/profile_music_model.dart' as audio_model;
+import '../controllers/global_audio_controller.dart';
+import '../data/services/music_api_service.dart';
+import '../data/models/profile_music_model.dart' as audio_model;
 import 'music_trim_screen.dart';
 
 /// Premium music picker screen for profile setup.

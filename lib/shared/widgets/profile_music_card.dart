@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_ui.dart';
 import '../../core/theme/theme.dart';
 import '../../features/profile/models/profile_model.dart';
-import '../../shared/music/global_audio_controller.dart';
-import '../../shared/music/profile_music_model.dart' as audio_model;
+import '../../features/music/controllers/global_audio_controller.dart';
+import '../../features/music/data/models/profile_music_model.dart' as audio_model;
 
 /// Premium glass music card widget for profile music selection.
 /// 

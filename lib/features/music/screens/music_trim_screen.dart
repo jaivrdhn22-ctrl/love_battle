@@ -2,8 +2,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/theme/theme.dart';
-import '../../../shared/music/trim_audio_controller.dart';
-import '../../../shared/music/widgets/segment_timeline_selector.dart';
+import '../controllers/trim_audio_controller.dart';
+import '../widgets/segment_timeline_selector.dart';
+import '../data/services/music_api_service.dart';
+import '../data/models/music_package_model.dart';
 import '../../profile/models/profile_model.dart' as profile_model;
 import '../../../shared/services/user_service.dart';
 
@@ -39,6 +41,7 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
   late final TrimAudioController _trimController;
   final UserService _userService = UserService();
   
+  MusicPackage? _package;
   Duration? _totalDuration;
   int _startMs = 0;
   static const int _segmentDurationMs = 15000;
@@ -49,9 +52,18 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
   void initState() {
     super.initState();
     _trimController = TrimAudioController();
-    _trimController.load(widget.trackId);
+    _loadPackage();
+  }
+
+  Future<void> _loadPackage() async {
+    final package = await MusicApiService.prepareTrack(widget.trackId);
+    if (package == null) return;
+
+    _package = package;
+    await _trimController.load(package);
+
     setState(() {
-      _totalDuration = Duration(milliseconds: widget.totalDurationMs);
+      _totalDuration = Duration(milliseconds: package.durationMs);
     });
   }
 

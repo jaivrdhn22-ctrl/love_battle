@@ -2,15 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import '../../data/models/music_package_model.dart';
 
 /// Production-safe music API service for VPS music server.
 /// 
-/// Provides search and streaming functionality for profile music.
+/// Provides search and package-based streaming functionality for profile music.
 /// 
 /// Usage:
 /// ```dart
 /// final results = await MusicApiService.searchSongs('query');
-/// final streamUrl = MusicApiService.streamUrl('videoId123');
 /// ```
 class MusicApiService {
   static const String _baseUrl = 'https://meu.in.net';
@@ -79,41 +79,21 @@ class MusicApiService {
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        
-        List<dynamic> resultsList = [];
-        
-        // Handle both list and map responses
-        if (data is List) {
-          resultsList = data;
-        } else if (data is Map && data.containsKey('results')) {
-          final results = data['results'];
-          if (results is List) {
-            resultsList = results;
-          }
+
+        if (data is! Map || data['results'] is! List) {
+          return [];
         }
-        
-        // Map API response to UI-expected format
-        final mappedResults = <Map<String, dynamic>>[];
-        for (final item in resultsList) {
-          if (item is! Map) continue;
-          
-          final url = item['url']?.toString() ?? '';
-          final videoId = _extractVideoId(url);
-          
-          // Skip items where videoId cannot be extracted
-          if (videoId.isEmpty) {
-            continue;
-          }
-          
-          mappedResults.add({
+
+        final List resultsList = data['results'];
+
+        return resultsList.map<Map<String, dynamic>>((item) {
+          return {
             'title': item['title']?.toString() ?? '',
             'thumbnail': item['thumbnail']?.toString() ?? '',
-            'videoId': videoId,
+            'videoId': item['videoId']?.toString() ?? '',
             'duration': item['duration']?.toString() ?? '',
-          });
-        }
-        
-        return mappedResults;
+          };
+        }).toList();
       } else {
         if (kDebugMode) {
           debugPrint('MusicApiService: Search failed with status ${response.statusCode}');
@@ -128,28 +108,44 @@ class MusicApiService {
     }
   }
 
-  /// Gets the stream URL for a video ID.
+  /// Prepares a track for package-based music loading.
   /// 
-  /// [videoId] - Video ID (from trackId or videoId field)
-  /// Returns the full stream URL string
-  /// Returns empty string on error (never throws)
-  static String streamUrl(String videoId) {
-    if (videoId.isEmpty) return '';
+  /// [videoId] - Video ID to prepare
+  /// Returns MusicPackage on success, null on error (never throws)
+  static Future<MusicPackage?> prepareTrack(String videoId) async {
+    if (videoId.isEmpty) return null;
 
     try {
-      // Backend expects FULL youtube URL, not videoId
-      final youtubeUrl = "https://www.youtube.com/watch?v=$videoId";
+      final uri = Uri.parse('$_baseUrl/api/music/prepare');
 
-      // Encode properly for query param
-      final encodedUrl = Uri.encodeComponent(youtubeUrl);
+      final response = await http.post(
+        uri,
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({'videoId': videoId}),
+      ).timeout(
+        const Duration(seconds: 15),
+        onTimeout: () {
+          throw TimeoutException('Prepare request timed out');
+        },
+      );
 
-      // Correct endpoint
-      return 'https://meu.in.net/api/stream?url=$encodedUrl';
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        if (data is Map<String, dynamic>) {
+          return MusicPackage.fromJson(data);
+        }
+      }
+
+      if (kDebugMode) {
+        debugPrint('MusicApiService: Prepare failed with status ${response.statusCode}');
+      }
+
+      return null;
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('MusicApiService: Stream URL error: $e');
+        debugPrint('MusicApiService: Prepare error: $e');
       }
-      return '';
+      return null;
     }
   }
 }

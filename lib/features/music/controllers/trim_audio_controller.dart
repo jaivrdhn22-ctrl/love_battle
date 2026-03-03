@@ -1,21 +1,24 @@
 import 'dart:async';
 import 'package:just_audio/just_audio.dart';
-import 'music_api_service.dart';
+import '../data/models/music_package_model.dart';
 
 class TrimAudioController {
   final AudioPlayer _player = AudioPlayer();
   StreamSubscription<Duration>? _positionSubscription;
   int? _segmentStartMs;
   int? _segmentEndMs;
+  bool _isLoopSeeking = false;
+  MusicPackage? _package;
 
-  Future<void> load(String trackId) async {
-    final streamUrl = MusicApiService.streamUrl(trackId);
-    if (streamUrl.isEmpty) return;
-
-    await _player.setUrl(streamUrl);
+  Future<void> load(MusicPackage package) async {
+    _package = package;
+    await _player.setUrl(package.streamUrl);
   }
 
-  Duration? get duration => _player.duration;
+  Duration? get duration {
+    if (_package == null) return null;
+    return Duration(milliseconds: _package!.durationMs);
+  }
 
   Future<void> playSegment({
     required int startMs,
@@ -39,17 +42,25 @@ class TrimAudioController {
     // After ready state is confirmed, perform seek and playback operations
     await _player.seek(Duration(milliseconds: startMs));
     await _player.setLoopMode(LoopMode.off);
+    await _player.setVolume(1.0);
     await _player.play();
 
     // Attach position subscription AFTER calling play()
     _positionSubscription = _player.positionStream.listen((position) {
       if (_segmentStartMs == null || _segmentEndMs == null) return;
+      if (_isLoopSeeking) return;
 
       final positionMs = position.inMilliseconds;
 
-      // If position reaches or exceeds segment end, seek back to start
-      if (positionMs >= _segmentEndMs!) {
-        _player.seek(Duration(milliseconds: _segmentStartMs!));
+      if (positionMs >= (_segmentEndMs! - 50)) {
+        _isLoopSeeking = true;
+
+        _player
+            .seek(Duration(milliseconds: _segmentStartMs!))
+            .catchError((_) {})
+            .whenComplete(() {
+              _isLoopSeeking = false;
+            });
       }
     });
   }
@@ -59,12 +70,16 @@ class TrimAudioController {
     _positionSubscription = null;
     _segmentStartMs = null;
     _segmentEndMs = null;
+    _isLoopSeeking = false;
     await _player.stop();
   }
 
   Future<void> dispose() async {
     await _positionSubscription?.cancel();
     _positionSubscription = null;
+    _segmentStartMs = null;
+    _segmentEndMs = null;
+    _isLoopSeeking = false;
     await _player.stop();
     await _player.dispose();
   }
