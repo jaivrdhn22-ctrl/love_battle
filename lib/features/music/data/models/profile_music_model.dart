@@ -20,6 +20,9 @@ class ProfileMusic {
   /// Track ID (e.g., 'track:abc123')
   final String trackId;
   
+  /// Video ID for the track
+  final String? videoId;
+  
   /// Track title
   final String title;
   
@@ -47,6 +50,7 @@ class ProfileMusic {
   /// [startMs] must be >= 0.
   ProfileMusic({
     required this.trackId,
+    this.videoId,
     required this.title,
     required this.artist,
     required this.previewUrl,
@@ -66,6 +70,7 @@ class ProfileMusic {
     }
 
     final trackId = map['trackId']?.toString();
+    final videoId = map['videoId']?.toString();
     final title = map['title']?.toString();
     final artist = map['artist']?.toString();
     final previewUrl = map['previewUrl']?.toString();
@@ -86,6 +91,7 @@ class ProfileMusic {
 
     return ProfileMusic(
       trackId: trackId,
+      videoId: videoId,
       title: title,
       artist: artist,
       previewUrl: previewUrl,
@@ -102,6 +108,7 @@ class ProfileMusic {
   Map<String, dynamic> toMap() {
     return {
       'trackId': trackId,
+      'videoId': videoId,
       'title': title,
       'artist': artist,
       'previewUrl': previewUrl,
@@ -117,6 +124,7 @@ class ProfileMusic {
   /// Only specified fields are changed; others remain the same.
   ProfileMusic copyWith({
     String? trackId,
+    String? videoId,
     String? title,
     String? artist,
     String? previewUrl,
@@ -127,6 +135,7 @@ class ProfileMusic {
   }) {
     return ProfileMusic(
       trackId: trackId ?? this.trackId,
+      videoId: videoId ?? this.videoId,
       title: title ?? this.title,
       artist: artist ?? this.artist,
       previewUrl: previewUrl ?? this.previewUrl,
@@ -142,6 +151,7 @@ class ProfileMusic {
     if (identical(this, other)) return true;
     return other is ProfileMusic &&
         other.trackId == trackId &&
+        other.videoId == videoId &&
         other.title == title &&
         other.artist == artist &&
         other.previewUrl == previewUrl &&
@@ -155,6 +165,7 @@ class ProfileMusic {
   int get hashCode {
     return Object.hash(
       trackId,
+      videoId,
       title,
       artist,
       previewUrl,

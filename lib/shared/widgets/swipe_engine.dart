@@ -21,6 +21,7 @@ import '../../shared/widgets/match_popup.dart';
 import '../../shared/widgets/presence_indicator.dart';
 import '../../features/music/controllers/global_audio_controller.dart';
 import '../../features/music/data/models/profile_music_model.dart' as music_model;
+import '../../features/music/services/audio_preload_manager.dart'; // ← NEW
 
 /// Reusable swipe engine widget for Tinder-style card swiping
 /// Handles like/pass actions, match detection, and popups
@@ -52,10 +53,10 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
   final UserService _userService = UserService();
   final AuthService _authService = AuthService();
   bool _isProcessingLike = false;
-  
+
   // Global audio controller instance (singleton)
   final GlobalAudioController _audioController = GlobalAudioController();
-  
+
   // Track last played profile to avoid rebuild loops
   String? _lastPlayedProfileId;
 
@@ -63,6 +64,24 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+
+    // ── PRELOAD: Seed cache as soon as profiles are available ────────────────
+    // Fire-and-forget — never blocks initState or the first frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _triggerPreload(0);
+    });
+  }
+
+  @override
+  void didUpdateWidget(SwipeEngine oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    // ── PRELOAD: Re-seed if the profiles list is replaced (e.g. refresh) ────
+    if (widget.profiles != oldWidget.profiles) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _triggerPreload(_currentIndex);
+      });
+    }
   }
 
   @override
@@ -78,6 +97,84 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
     }
   }
 
+  // ── PRELOAD HELPER ─────────────────────────────────────────────────────────
+
+  /// Schedules background preload for the next 2 profiles after [fromIndex].
+  ///
+  /// Converts each [AmityProfile] to a [music_model.ProfileMusic] exactly the
+  /// same way as the playback path does, so the preload manager always stores
+  /// data that is ready to hand straight to [GlobalAudioController].
+  ///
+  /// Fire-and-forget — never awaited, never blocks the UI frame.
+  void _triggerPreload(int fromIndex) {
+    if (widget.profiles.isEmpty) return;
+
+    // Build a list of ProfileMusic from the raw profiles so the preload
+    // manager receives typed data rather than raw AmityProfile objects.
+    final List<music_model.ProfileMusic> musicProfiles = [];
+
+    for (final profile in widget.profiles) {
+      final music = _extractProfileMusic(profile);
+      if (music != null) {
+        musicProfiles.add(music);
+      }
+    }
+
+    if (musicProfiles.isEmpty) return;
+
+    // Clamp index to valid range.
+    final safeIndex = fromIndex.clamp(0, musicProfiles.length - 1);
+
+    // Fire-and-forget — AudioPreloadManager uses Future.microtask internally.
+    AudioPreloadManager.instance.preloadProfiles(musicProfiles, safeIndex);
+  }
+
+  // ── MUSIC EXTRACTION (single source of truth) ─────────────────────────────
+
+  /// Converts an [AmityProfile] to a [music_model.ProfileMusic].
+  ///
+  /// Extracted into its own method so both the preload path and the playback
+  /// path use identical conversion logic — no drift between what is cached
+  /// and what is played.
+  music_model.ProfileMusic? _extractProfileMusic(AmityProfile profile) {
+    try {
+      Map<String, dynamic>? musicDataMap;
+
+      final profileDynamic = profile as dynamic;
+      if (profileDynamic.musicData != null &&
+          profileDynamic.musicData is Map) {
+        musicDataMap = Map<String, dynamic>.from(profileDynamic.musicData);
+      } else if (profile.music != null) {
+        musicDataMap = profile.music!.toMap();
+
+        if (musicDataMap['addedAt'] != null) {
+          if (musicDataMap['addedAt'] is Timestamp) {
+            musicDataMap['addedAt'] =
+                (musicDataMap['addedAt'] as Timestamp).toDate().toIso8601String();
+          } else if (musicDataMap['addedAt'] is DateTime) {
+            musicDataMap['addedAt'] =
+                (musicDataMap['addedAt'] as DateTime).toIso8601String();
+          }
+        } else {
+          musicDataMap['addedAt'] = DateTime.now().toIso8601String();
+        }
+
+        musicDataMap['imageUrl']   ??= '';
+        musicDataMap['startMs']    ??= 0;
+        musicDataMap['durationMs'] ??= 15000;
+      }
+
+      if (musicDataMap != null) {
+        return music_model.ProfileMusic.fromMap(musicDataMap);
+      }
+    } catch (_) {
+      // Silent — if conversion fails, preload is simply skipped for this profile.
+    }
+    return null;
+  }
+
+  // ── ACTION HANDLER ─────────────────────────────────────────────────────────
+
   Future<void> _handleAction(bool liked, AmityProfile profile) async {
     if (!mounted || _isProcessingLike) {
       debugPrint('❌ Skipped: !mounted or _isProcessingLike');
@@ -90,7 +187,8 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
       return;
     }
 
-    debugPrint('🎯 Handling ${liked ? 'LIKE' : 'PASS'} for ${profile.name} (${profile.id})');
+    debugPrint(
+        '🎯 Handling ${liked ? 'LIKE' : 'PASS'} for ${profile.name} (${profile.id})');
 
     if (liked) {
       setState(() => _isProcessingLike = true);
@@ -106,31 +204,26 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
       });
     }
 
+    // ── PRELOAD: Seed the next window after every swipe ──────────────────────
+    // Called after _currentIndex is already incremented so the preload window
+    // is always anchored to the new visible card.
+    _triggerPreload(_currentIndex);
+
     debugPrint('👤 Current UID: $currentUid');
 
     if (liked) {
-      // Fire-and-forget like processing
       _processLikeInBackground(profile);
-      // ✅ MOVE: Call onSwipe after processing starts
       widget.onSwipe();
     } else {
-      // ✅ PASS GESTURE DETECTED
       debugPrint('🔥🔥🔥 PASS GESTURE DETECTED 🔥🔥🔥');
       debugPrint('📝 Attempting to write profileView for ${profile.name}');
       debugPrint('  → currentUid (viewer): $currentUid');
       debugPrint('  → profile.id (target): ${profile.id}');
-      
+
       try {
-        // ✅ FIX: Document ID must match interests_screen.dart format
-        // interests_screen.dart line 170: doc('${targetUid}_$currentUid')
-        // When User A views interests for User B: targetUid=B, currentUid=A → profileViews/{B}_{A}
-        // When User B passes User A: currentUid=B, profile.id=A
-        // We need to create: profileViews/{B}_{A} = profileViews/{currentUid}_{profile.id}
         final docId = '${currentUid}_${profile.id}';
         debugPrint('📤 Writing to Firestore: profileViews/$docId');
-        debugPrint('  → Document ID format matches interests_screen: {targetUid}_{currentUid}');
-        debugPrint('  → For interests screen lookup: targetUid=$currentUid, currentUid=${profile.id}');
-        
+
         await FirebaseFirestore.instance
             .collection('profileViews')
             .doc(docId)
@@ -140,16 +233,13 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
           'createdAt': FieldValue.serverTimestamp(),
           'source': 'pass',
         }, SetOptions(merge: true));
-        
-        // ✅ DEBUG: Confirm successful write
+
         debugPrint('✅✅✅ FIRESTORE WRITE SUCCESS ✅✅✅');
         debugPrint('  → Document: profileViews/$docId');
         debugPrint('  → viewerUid: $currentUid');
         debugPrint('  → targetUid: ${profile.id}');
         debugPrint('  → source: pass');
-        
       } catch (e) {
-        // ✅ DEBUG: Print detailed error
         debugPrint('❌❌❌ PROFILE VIEW WRITE FAILED ❌❌❌');
         debugPrint('  → Error: $e');
         if (e is FirebaseException) {
@@ -159,14 +249,11 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
         debugPrint('  → Stack Trace: ${StackTrace.current}');
       }
 
-      // ✅ MOVE: Call onSwipe after Firestore writes complete
       widget.onSwipe();
-
       socialState.pass(profile);
       debugPrint('🎯 Local state updated: passed ${profile.name}');
     }
 
-    // Only set processing to false for pass actions (like actions handle it internally)
     if (!liked && mounted) {
       setState(() => _isProcessingLike = false);
       debugPrint('🔄 UI state reset: _isProcessingLike = false');
@@ -175,22 +262,23 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
 
   Future<void> _processLikeInBackground(AmityProfile profile) async {
     debugPrint('❤️ Processing like for ${profile.name}');
-    
+
     final currentUid = _authService.currentUser?.uid;
     if (currentUid == null) {
-      debugPrint('❌ Cannot process like: FirebaseAuth not ready - currentUser is null');
+      debugPrint(
+          '❌ Cannot process like: FirebaseAuth not ready - currentUser is null');
       if (mounted) {
         setState(() => _isProcessingLike = false);
       }
       return;
     }
-    
+
     try {
       await _likeService.handleLike(profile.id);
       debugPrint('✅ Like sent to Firestore');
 
       final matched = await _matchService.areMatched(currentUid, profile.id);
-      
+
       debugPrint(matched ? '🎉 MATCH DETECTED!' : 'No match yet');
 
       socialState.like(profile);
@@ -202,7 +290,8 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
         if (matched) {
           try {
             final currentUserData = await _userService.getCurrentUserData();
-            final currentUserPhoto = currentUserData?['photoUrl']?.toString() ?? '';
+            final currentUserPhoto =
+                currentUserData?['photoUrl']?.toString() ?? '';
             final matchedUserPhoto = profile.primaryPhotoUrl;
 
             int? compatibility;
@@ -237,7 +326,6 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
 
               final soulmateCompatibility = compatibility ?? 90;
 
-              // Stop audio before showing match popup
               await _audioController.stop();
 
               await showDialog(
@@ -256,13 +344,10 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
                       arguments: ChatDetailArgs(profile: profile),
                     );
                   },
-                  onContinueBrowsing: () {
-                    Navigator.of(context).pop();
-                  },
+                  onContinueBrowsing: () => Navigator.of(context).pop(),
                 ),
               );
             } else {
-              // Stop audio before showing match popup
               await _audioController.stop();
 
               await showDialog(
@@ -282,9 +367,7 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
                       arguments: ChatDetailArgs(profile: profile),
                     );
                   },
-                  onContinueBrowsing: () {
-                    Navigator.of(context).pop();
-                  },
+                  onContinueBrowsing: () => Navigator.of(context).pop(),
                 ),
               );
             }
@@ -310,11 +393,12 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
     }
   }
 
+  // ── BUILD ──────────────────────────────────────────────────────────────────
+
   @override
   Widget build(BuildContext context) {
-    // ✅ FINAL CONFIRMATION TEST: Add at VERY TOP of build()
     debugPrint('🧱 SwipeEngine build called');
-    
+
     final theme = Theme.of(context);
     final cardHeight =
         (MediaQuery.sizeOf(context).height * 0.56).clamp(340, 520).toDouble();
@@ -336,57 +420,26 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
     final AmityProfile? activeProfile =
         hasMore ? widget.profiles[_currentIndex] : null;
 
-    // Handle music autoplay when activeProfile changes (using post-frame callback to avoid rebuild loops)
+    // ── Autoplay: trigger when visible profile changes ─────────────────────
     if (activeProfile != null && _lastPlayedProfileId != activeProfile.id) {
       _lastPlayedProfileId = activeProfile.id;
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
 
-        music_model.ProfileMusic? music;
+        // Use the shared extractor — identical conversion to preload path.
+        final music = _extractProfileMusic(activeProfile);
 
-        // Extract music data - check for musicData field first (if it exists), then fallback to music field
-        try {
-          Map<String, dynamic>? musicDataMap;
-          
-          // Try to access musicData using dynamic access (in case it's added later)
-          // For now, we'll primarily use the existing music field
-          final profileMap = activeProfile as dynamic;
-          if (profileMap.musicData != null && profileMap.musicData is Map) {
-            musicDataMap = Map<String, dynamic>.from(profileMap.musicData);
-          } else if (activeProfile.music != null) {
-            // Convert existing music object to map
-            musicDataMap = activeProfile.music!.toMap();
-            
-            // Convert Timestamp/DateTime to ISO string for new model
-            if (musicDataMap['addedAt'] != null) {
-              if (musicDataMap['addedAt'] is Timestamp) {
-                musicDataMap['addedAt'] = (musicDataMap['addedAt'] as Timestamp).toDate().toIso8601String();
-              } else if (musicDataMap['addedAt'] is DateTime) {
-                musicDataMap['addedAt'] = (musicDataMap['addedAt'] as DateTime).toIso8601String();
-              }
-            } else {
-              musicDataMap['addedAt'] = DateTime.now().toIso8601String();
-            }
-            
-            // Ensure all required fields for new model are present
-            musicDataMap['imageUrl'] ??= '';
-            musicDataMap['startMs'] ??= 0;
-            musicDataMap['durationMs'] ??= 15000;
-          }
-          
-          // Convert to new ProfileMusic model if we have valid data
-          if (musicDataMap != null) {
-            music = music_model.ProfileMusic.fromMap(musicDataMap);
-          }
-        } catch (_) {
-          // Silent error handling - if conversion fails, music remains null
-          music = null;
-        }
-
+        // Pass allProfiles + currentIndex so GlobalAudioController can
+        // trigger its own preload call (belt-and-suspenders approach).
         _audioController.onProfileVisible(
           activeProfile.id,
           music,
+          allProfiles: widget.profiles
+              .map(_extractProfileMusic)
+              .whereType<music_model.ProfileMusic>()
+              .toList(),
+          currentIndex: _currentIndex,
         );
       });
     }
@@ -395,17 +448,16 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
     if (!hasMore && _lastPlayedProfileId != null) {
       _lastPlayedProfileId = null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _audioController.stop();
-        }
+        if (mounted) _audioController.stop();
       });
     }
 
     return StreamBuilder<User?>(
       stream: _authService.authStateChanges,
       builder: (context, authSnapshot) {
-        final isAuthReady = authSnapshot.hasData && authSnapshot.data != null;
-        
+        final isAuthReady =
+            authSnapshot.hasData && authSnapshot.data != null;
+
         if (!isAuthReady) {
           debugPrint('⏳ Auth not ready - showing loading state');
           return Column(
@@ -480,7 +532,8 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
                               curve: Curves.easeOutCubic,
                             ),
                             child: ScaleTransition(
-                              scale: Tween<double>(begin: 0.97, end: 1.0).animate(
+                              scale: Tween<double>(begin: 0.97, end: 1.0)
+                                  .animate(
                                 CurvedAnimation(
                                   parent: anim,
                                   curve: Curves.easeOutCubic,
@@ -497,45 +550,49 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
                             icon: Icons.favorite_rounded,
                             label: 'Like',
                             alignment: Alignment.centerLeft,
-                            color: theme.colorScheme.primary.withValues(alpha: 10),
+                            color: theme.colorScheme.primary
+                                .withValues(alpha: 10),
                             iconColor: theme.colorScheme.primary,
                           ),
                           secondaryBackground: _SwipeBackground(
                             icon: Icons.close_rounded,
                             label: 'Pass',
                             alignment: Alignment.centerRight,
-                            color: theme.colorScheme.error.withValues(alpha: 6),
+                            color: theme.colorScheme.error
+                                .withValues(alpha: 6),
                             iconColor: theme.colorScheme.error,
                           ),
                           onDismissed: (direction) async {
-                            // ✅ FINAL CONFIRMATION TEST: Add INSIDE onDismissed BEFORE try-catch
                             debugPrint('🔥 onDismissed CALLED');
-                            
+
                             // Stop audio immediately on swipe
                             await _audioController.stopForSwipe();
-                            
-                            debugPrint('🎯 Dismissible triggered: ${direction == DismissDirection.endToStart ? 'PASS' : 'LIKE'}');
+
+                            debugPrint(
+                              '🎯 Dismissible triggered: '
+                              '${direction == DismissDirection.endToStart ? 'PASS' : 'LIKE'}',
+                            );
                             try {
-                              final liked = direction != DismissDirection.endToStart;
+                              final liked =
+                                  direction != DismissDirection.endToStart;
                               _handleAction(liked, activeProfile);
                             } catch (e) {
                               debugPrint('❌ Error in onDismissed: $e');
                               if (mounted) {
-                                if (_currentIndex < widget.profiles.length - 1) {
-                                  setState(() {
-                                    _currentIndex++;
-                                  });
+                                if (_currentIndex <
+                                    widget.profiles.length - 1) {
+                                  setState(() => _currentIndex++);
                                 } else {
-                                  setState(() {
-                                    _currentIndex = widget.profiles.length;
-                                  });
+                                  setState(() =>
+                                      _currentIndex = widget.profiles.length);
                                 }
                               }
                             }
                           },
                           child: _SwipeCard(
                             profile: activeProfile,
-                            onProfileTap: () => widget.onProfileTap(activeProfile),
+                            onProfileTap: () =>
+                                widget.onProfileTap(activeProfile),
                           ),
                         ),
                       ),
@@ -556,6 +613,9 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
     );
   }
 }
+
+// ── _SwipeCard, _PremiumTapButton, _SwipeBackground ───────────────────────────
+// Unchanged from original — copied verbatim below.
 
 class _SwipeCard extends StatelessWidget {
   const _SwipeCard({
@@ -584,7 +644,6 @@ class _SwipeCard extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AppUI.r28),
                 boxShadow: [
-                  // Premium layered shadows - floating effect
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 3),
                     blurRadius: 24,
@@ -612,194 +671,182 @@ class _SwipeCard extends StatelessWidget {
       },
       child: Stack(
         children: [
-          // Main card content - vertical scrolling enabled
           Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppUI.r28),
-                side: BorderSide(
-                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
-                  width: 0.5,
-                ),
-              ),
-              child: Stack(
-                children: [
-                  // IMAGE ONLY — NO TAP HERE
-                  Positioned.fill(
-                    child: Hero(
-                      tag: heroTag,
-                      child: Image.network(
-                        profile.primaryPhotoUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(
-                          color: theme.colorScheme.surfaceContainerHighest,
-                          alignment: Alignment.center,
-                          child: Icon(
-                            Icons.person_rounded,
-                            size: 48,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  
-                  // Online status indicator - top-right overlay
-                  FutureBuilder<bool>(
-                    future: SharedPreferences.getInstance().then((prefs) => prefs.getBool('showOnlineStatus') ?? true),
-                    builder: (context, snapshot) {
-                      final showOnlineStatus = snapshot.data ?? true;
-                      return Positioned(
-                        top: AppThemeKit.spacingMD,
-                        right: AppThemeKit.spacingMD,
-                        child: PresenceIndicator(
-                          userId: profile.id,
-                          showOnlineStatus: showOnlineStatus,
-                        ),
-                      );
-                    },
-                  ),
-                  
-                  // 🎬 CINEMATIC GRADIENT OVERLAY - Ultra-soft premium gradient
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    height: (MediaQuery.sizeOf(context).height * 0.56 * 0.30).clamp(90, 160).toDouble(),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.transparent,
-                            Colors.black.withOpacity(0.25),
-                            Colors.black.withOpacity(0.50),
-                            Colors.black.withOpacity(0.70), // Premium deep black for readability
-                          ],
-                          stops: const [0.0, 0.4, 0.7, 1.0],
-                        ),
-                      ),
-                    ),
-                  ),
-                  
-                  // 🎨 LUXURY NAME SECTION - Premium magazine feel with glass depth
-                  Positioned(
-                    left: AppThemeKit.spacingMD + 4,
-                    right: AppThemeKit.spacingMD + 4,
-                    bottom: MediaQuery.of(context).padding.bottom + 110,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // 💎 Glass depth effect - very subtle (5-8% white blur feel)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            // Very subtle glass effect using gradient only (performance-safe)
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.white.withOpacity(0.06),
-                                Colors.white.withOpacity(0.08),
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: Colors.white.withOpacity(0.12),
-                              width: 0.5,
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // Name - elegant serif feel, stronger presence
-                              Text(
-                                profile.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppThemeKit.headlineSmall.copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 26,
-                                  letterSpacing: 0.5,
-                                  shadows: [
-                                    // Subtle text shadow for premium readability
-                                    Shadow(
-                                      color: Colors.black.withOpacity(0.3),
-                                      offset: const Offset(0, 1),
-                                      blurRadius: 3,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              // Course + year - softer, lighter opacity
-                              Text(
-                                '${profile.branch} • ${profile.year}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppThemeKit.subtitle.copyWith(
-                                  color: Colors.white.withOpacity(0.85),
-                                  fontWeight: FontWeight.w300,
-                                  fontSize: 15,
-                                  letterSpacing: 0.2,
-                                  shadows: [
-                                    Shadow(
-                                      color: Colors.black.withOpacity(0.2),
-                                      offset: const Offset(0, 1),
-                                      blurRadius: 2,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        // 2 interests chips - premium styling
-                        if (profile.interests.isNotEmpty)
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            children: profile.interests.take(2).map((interest) {
-                              return Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.18),
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: Colors.white.withOpacity(0.25),
-                                    width: 0.8,
-                                  ),
-                                ),
-                                child: Text(
-                                  interest,
-                                  style: AppThemeKit.caption.copyWith(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w300,
-                                    fontSize: 12,
-                                    letterSpacing: 0.2,
-                                  ),
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppUI.r28),
+              side: BorderSide(
+                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+                width: 0.5,
               ),
             ),
-          
-          // 👉 PROFILE OPEN BUTTON - Premium floating feel with press animation
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Hero(
+                    tag: heroTag,
+                    child: Image.network(
+                      profile.primaryPhotoUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        color: theme.colorScheme.surfaceContainerHighest,
+                        alignment: Alignment.center,
+                        child: Icon(
+                          Icons.person_rounded,
+                          size: 48,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                FutureBuilder<bool>(
+                  future: SharedPreferences.getInstance().then(
+                      (prefs) => prefs.getBool('showOnlineStatus') ?? true),
+                  builder: (context, snapshot) {
+                    final showOnlineStatus = snapshot.data ?? true;
+                    return Positioned(
+                      top: AppThemeKit.spacingMD,
+                      right: AppThemeKit.spacingMD,
+                      child: PresenceIndicator(
+                        userId: profile.id,
+                        showOnlineStatus: showOnlineStatus,
+                      ),
+                    );
+                  },
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: (MediaQuery.sizeOf(context).height * 0.56 * 0.30)
+                      .clamp(90, 160)
+                      .toDouble(),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withOpacity(0.25),
+                          Colors.black.withOpacity(0.50),
+                          Colors.black.withOpacity(0.70),
+                        ],
+                        stops: const [0.0, 0.4, 0.7, 1.0],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: AppThemeKit.spacingMD + 4,
+                  right: AppThemeKit.spacingMD + 4,
+                  bottom: MediaQuery.of(context).padding.bottom + 110,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.white.withOpacity(0.06),
+                              Colors.white.withOpacity(0.08),
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: Colors.white.withOpacity(0.12),
+                            width: 0.5,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              profile.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppThemeKit.headlineSmall.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 26,
+                                letterSpacing: 0.5,
+                                shadows: [
+                                  Shadow(
+                                    color: Colors.black.withOpacity(0.3),
+                                    offset: const Offset(0, 1),
+                                    blurRadius: 3,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              '${profile.branch} • ${profile.year}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppThemeKit.subtitle.copyWith(
+                                color: Colors.white.withOpacity(0.85),
+                                fontWeight: FontWeight.w300,
+                                fontSize: 15,
+                                letterSpacing: 0.2,
+                                shadows: [
+                                  Shadow(
+                                    color: Colors.black.withOpacity(0.2),
+                                    offset: const Offset(0, 1),
+                                    blurRadius: 2,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      if (profile.interests.isNotEmpty)
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children:
+                              profile.interests.take(2).map((interest) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.18),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: Colors.white.withOpacity(0.25),
+                                  width: 0.8,
+                                ),
+                              ),
+                              child: Text(
+                                interest,
+                                style: AppThemeKit.caption.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w300,
+                                  fontSize: 12,
+                                  letterSpacing: 0.2,
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
           Positioned(
             top: 16,
             right: 16,
@@ -836,7 +883,6 @@ class _SwipeCard extends StatelessWidget {
   }
 }
 
-/// Premium tap button with soft press animation
 class _PremiumTapButton extends StatefulWidget {
   const _PremiumTapButton({
     required this.onTap,
@@ -863,10 +909,7 @@ class _PremiumTapButtonState extends State<_PremiumTapButton>
       vsync: this,
     );
     _scaleAnimation = Tween<double>(begin: 1.0, end: 0.96).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Curves.easeOutCubic,
-      ),
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
     );
   }
 
@@ -876,18 +919,13 @@ class _PremiumTapButtonState extends State<_PremiumTapButton>
     super.dispose();
   }
 
-  void _handleTapDown(TapDownDetails details) {
-    _controller.forward();
-  }
-
+  void _handleTapDown(TapDownDetails details) => _controller.forward();
   void _handleTapUp(TapUpDetails details) {
     _controller.reverse();
     widget.onTap();
   }
 
-  void _handleTapCancel() {
-    _controller.reverse();
-  }
+  void _handleTapCancel() => _controller.reverse();
 
   @override
   Widget build(BuildContext context) {
@@ -966,5 +1004,3 @@ class _SwipeBackground extends StatelessWidget {
     );
   }
 }
-
-
