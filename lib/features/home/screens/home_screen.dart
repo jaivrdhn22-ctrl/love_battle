@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../music/data/models/profile_music_model.dart' as music_model;
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/constants/app_routes.dart';
@@ -23,6 +24,7 @@ import '../../../shared/widgets/match_popup.dart';
 import '../../../shared/widgets/card.dart';
 import '../../../shared/widgets/banners.dart';
 import '../../../shared/widgets/amor_loader.dart';
+import '../../../features/music/widgets/expandable_music_button.dart';
 
 // AMOR Design System v1 Colors
 class _AmorColors {
@@ -46,6 +48,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final RecommendationService _recommendationService = RecommendationService();
   final SoulmateGuessService _guessService = SoulmateGuessService();
   final UserService _userService = UserService();
+  final GlobalKey<ExpandableMusicButtonState> _musicButtonKey = GlobalKey();
   List<AmityProfile> _profiles = [];
   List<AmityProfile> _recommendedProfiles = [];
   bool _isLoading = true;
@@ -380,6 +383,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   // Swipe action - do not trigger eligibility check here
                   // Eligibility check runs only once in initState
                 },
+                musicButtonKey: _musicButtonKey,
               ),
             
             // Refined top bar with verified strip and profile icon
@@ -475,11 +479,13 @@ class _FullScreenSwipeView extends StatefulWidget {
     required this.profiles,
     required this.onProfileTap,
     required this.onSwipe,
+    required this.musicButtonKey,
   });
 
   final List<AmityProfile> profiles;
   final ValueChanged<AmityProfile> onProfileTap;
   final VoidCallback onSwipe;
+  final GlobalKey<ExpandableMusicButtonState> musicButtonKey;
 
   @override
   State<_FullScreenSwipeView> createState() => _FullScreenSwipeViewState();
@@ -494,6 +500,7 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
   bool _isProcessingLike = false;
   final Set<String> _processedProfiles = {};
   final ValueNotifier<double> _scrollProgress = ValueNotifier(0.0);
+  String? _lastMusicProfileId;
 
   Future<void> _handleAction(bool liked, AmityProfile profile) async {
     if (!mounted || _isProcessingLike || _processedProfiles.contains(profile.id)) {
@@ -680,6 +687,29 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
     final AmityProfile? activeProfile =
         hasMore ? widget.profiles[_currentIndex] : null;
 
+    // Trigger ExpandableMusicButton only when the visible profile changes and
+    // the profile actually has music. Post-frame avoids build conflicts.
+    if (activeProfile != null &&
+        activeProfile.music != null &&
+        _lastMusicProfileId != activeProfile.id) {
+      _lastMusicProfileId = activeProfile.id;
+      final rawMusic = activeProfile.music!;
+      final profileMusic = music_model.ProfileMusic(
+        trackId: rawMusic.trackId,
+        title: rawMusic.title,
+        artist: rawMusic.artist,
+        previewUrl: rawMusic.previewUrl,
+        imageUrl: rawMusic.imageUrl ?? '',
+        startMs: rawMusic.startMs ?? 0,
+        durationMs: rawMusic.durationMs,
+        addedAt: (rawMusic.addedAt ?? DateTime.now()).toIso8601String(),
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        widget.musicButtonKey.currentState?.showMusic(profileMusic);
+      });
+    }
+
     return hasMore && activeProfile != null
         ? Stack(
             children: [
@@ -781,6 +811,9 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
                   );
                 },
               ),
+
+              // ExpandableMusicButton - floating music indicator
+              ExpandableMusicButton(key: widget.musicButtonKey),
             ],
           )
         : Center(

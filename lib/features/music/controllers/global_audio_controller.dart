@@ -48,8 +48,8 @@ class GlobalAudioController {
   Timer? _fadeTimer;
 
   static const double _targetVolume = 0.6;
-  static const Duration _fadeDuration = Duration(seconds: 3);
-  static const int _fadeSteps = 30;
+  static const Duration _fadeDuration = Duration(milliseconds: 400);
+  static const int _fadeSteps = 10;
 
   /// ─────────────────────────────────────────────────────────
   /// Segment looping
