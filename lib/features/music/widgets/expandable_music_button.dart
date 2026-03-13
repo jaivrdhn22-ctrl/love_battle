@@ -65,6 +65,9 @@ class ExpandableMusicButtonState extends State<ExpandableMusicButton>
   bool               _isMuted = false;
   bool               _previousMuted = false;
 
+  double _idleOpacity = 1.0;
+  Timer? _fadeTimer;
+
   // ── Lifecycle ──────────────────────────────────────────────────────────────
 
   @override
@@ -102,6 +105,7 @@ class ExpandableMusicButtonState extends State<ExpandableMusicButton>
   @override
   void dispose() {
     _collapseTimer?.cancel();
+    _fadeTimer?.cancel();
     GlobalAudioController().isMuted.removeListener(_onMuteChanged);
     _controller.dispose();
     super.dispose();
@@ -146,6 +150,8 @@ class ExpandableMusicButtonState extends State<ExpandableMusicButton>
     if (!mounted) return;
 
     _collapseTimer?.cancel();
+    _fadeTimer?.cancel();
+    _idleOpacity = 1.0;
 
     setState(() => _currentMusic = music);
 
@@ -155,11 +161,24 @@ class ExpandableMusicButtonState extends State<ExpandableMusicButton>
     _collapseTimer = Timer(_autoCollapseDelay, () {
       if (mounted) _controller.reverse();
     });
+
+    _fadeTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) {
+        setState(() {
+          _idleOpacity = 0.55;
+        });
+      }
+    });
   }
 
   // ── Interaction ────────────────────────────────────────────────────────────
 
-  void _onTap() => GlobalAudioController().toggleMute();
+  void _onTap() {
+    setState(() {
+      _idleOpacity = 1.0;
+    });
+    GlobalAudioController().toggleMute();
+  }
 
   // ── Build ──────────────────────────────────────────────────────────────────
 
@@ -169,8 +188,8 @@ class ExpandableMusicButtonState extends State<ExpandableMusicButton>
       return _buildPill();
     }
     return Positioned(
-      bottom: 56,
-      right:  16,
+      bottom: 70,
+      right:  18,
       child:  _buildPill(),
     );
   }
@@ -187,10 +206,14 @@ class ExpandableMusicButtonState extends State<ExpandableMusicButton>
           child: SizedBox(
             width:  _widthAnim.value,
             height: _collapsedSize,
-            child: _buildGlass(
-              child: _widthAnim.value > _expandThreshold
-                  ? _buildExpandedContent()
-                  : _buildIndicator(iconSize: 24),
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 400),
+              opacity: _idleOpacity,
+              child: _buildGlass(
+                child: _widthAnim.value > _expandThreshold
+                    ? _buildExpandedContent()
+                    : _buildIndicator(iconSize: 22),
+              ),
             ),
           ),
         );
@@ -203,15 +226,22 @@ class ExpandableMusicButtonState extends State<ExpandableMusicButton>
     return ClipRRect(
       borderRadius: BorderRadius.circular(30),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
         child: Container(
           decoration: BoxDecoration(
-            color:        Colors.black.withOpacity(0.55),
+            color:        Colors.black.withOpacity(0.35),
             borderRadius: BorderRadius.circular(30),
             border: Border.all(
               color: Colors.white.withOpacity(0.2),
               width: 1,
             ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.15),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: child,
         ),
