@@ -103,7 +103,8 @@ class _AmorAppState extends State<AmorApp> {
     final userData = await userService.getCurrentUserData();
     
     if (userData == null) {
-      _initialRoute = AppRoutes.welcome;
+      // Fail-safe: user is authenticated but Firestore data not loaded yet
+      _initialRoute = AppRoutes.home;
     } else {
       final gender = userData['gender'] ?? 'female';
       final faceVerified = userData['faceVerified'] == true;

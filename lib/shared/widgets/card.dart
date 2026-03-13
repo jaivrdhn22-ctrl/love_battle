@@ -717,47 +717,47 @@ class _HeroPhotoBlock extends StatelessWidget {
                   child: Opacity(
                     opacity: (1.0 - (p * 0.15)).clamp(0.85, 1.0),
                     child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Name — premium typography
-                      Text(
-                        profile.name,
-                        style: AppThemeKit.headlineLarge.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.4,
-                          fontSize: AppThemeKit.headlineLarge.fontSize! + 6,
-                          shadows: const [
-                            Shadow(
-                              color: Color.fromRGBO(0, 0, 0, 0.25),
-                              offset: Offset(0, 2),
-                              blurRadius: 12,
-                            ),
-                          ],
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 6),
-                      // Year • Course — elegant secondary line
-                      if (profile.year.isNotEmpty || profile.branch.isNotEmpty)
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Name — premium typography (own line, no overlap)
                         Text(
-                          [
-                            if (profile.year.isNotEmpty) profile.year,
-                            if (profile.branch.isNotEmpty) profile.branch,
-                          ].join(' • '),
-                          style: AppThemeKit.bodyMedium.copyWith(
-                            color: Colors.white.withValues(alpha: 0.70),
-                            fontSize: 16,
-                            fontWeight: FontWeight.w400,
-                            letterSpacing: 0.2,
+                          profile.name,
+                          style: AppThemeKit.headlineLarge.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.4,
+                            fontSize: AppThemeKit.headlineLarge.fontSize! + 6,
+                            shadows: const [
+                              Shadow(
+                                color: Color.fromRGBO(0, 0, 0, 0.25),
+                                offset: Offset(0, 2),
+                                blurRadius: 12,
+                              ),
+                            ],
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                    ],
-                  ),
+                        const SizedBox(height: 6),
+                        // Subtitle (year • branch) — kept independent of music widget
+                        if (profile.year.isNotEmpty || profile.branch.isNotEmpty)
+                          Text(
+                            [
+                              if (profile.year.isNotEmpty) profile.year,
+                              if (profile.branch.isNotEmpty) profile.branch,
+                            ].join(' • '),
+                            style: AppThemeKit.bodyMedium.copyWith(
+                              color: Colors.white.withValues(alpha: 0.70),
+                              fontSize: 16,
+                              fontWeight: FontWeight.w400,
+                              letterSpacing: 0.2,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),

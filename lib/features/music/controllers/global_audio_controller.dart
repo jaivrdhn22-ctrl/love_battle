@@ -46,10 +46,11 @@ class GlobalAudioController {
   /// ─────────────────────────────────────────────────────────
 
   Timer? _fadeTimer;
+  bool _isFadeInProgress = false;
 
-  static const double _targetVolume = 0.6;
-  static const Duration _fadeDuration = Duration(milliseconds: 400);
-  static const int _fadeSteps = 10;
+  static const double _targetVolume = 1.0;
+  static const Duration _fadeDuration = Duration(milliseconds: 1500);
+  static const int _fadeSteps = 25;
 
   /// ─────────────────────────────────────────────────────────
   /// Segment looping
@@ -152,7 +153,9 @@ class GlobalAudioController {
           return;
         }
 
-        if (_isMuted) return;
+        // ── CRITICAL: Never exit early due to mute state ────────────────────────
+        // Audio must ALWAYS load and play internally, even when muted.
+        // Muting only controls volume (setVolume(0)), not playback state.
 
         if (_currentProfileId == profileId &&
             _isPlaying &&
@@ -226,34 +229,35 @@ class GlobalAudioController {
       /// Configure player
 
       await _player.setLoopMode(LoopMode.off);
-      await _player.setVolume(0.0);
+      
+      // ── Set initial volume based on mute state ────────────────────────────────
+      // If muted, start at 0.0; otherwise start at 0.05 to prevent silent-start race condition.
+      // Fade-in will respect mute state and keep volume at 0 if muted.
+      await _player.setVolume(_isMuted ? 0.0 : 0.05);
 
       await _player.setAudioSource(
         AudioSource.uri(Uri.parse(streamUrl)),
       );
 
-      _player.play();
+      /// Segment playback - seek before play
 
-      isPlaying.value = true;
-
-      _startFadeIn();
-
-      /// Segment playback
-
-      if (music.startMs > 0 || music.durationMs < 30000) {
-
+      if (music.startMs > 0) {
         _segmentStartMs = music.startMs;
         _segmentEndMs = music.startMs + music.durationMs;
 
         await _player.seek(
           Duration(milliseconds: _segmentStartMs!),
         );
-
       } else {
-
         _segmentStartMs = null;
         _segmentEndMs = null;
       }
+
+      await _player.play();
+
+      isPlaying.value = true;
+
+      Future.delayed(const Duration(milliseconds: 80), _startFadeIn);
 
       if (kDebugMode) {
         debugPrint(
@@ -280,6 +284,7 @@ class GlobalAudioController {
   void _startFadeIn() {
 
     _fadeTimer?.cancel();
+    _isFadeInProgress = true;
 
     final stepDuration = Duration(
       milliseconds:
@@ -288,18 +293,24 @@ class GlobalAudioController {
 
     final volumeStep = _targetVolume / _fadeSteps;
 
-    double currentVolume = 0.0;
-    int step = 0;
+    double currentVolume = _isMuted ? 0.0 : 0.05;
+    int step = 1;
+
+    _player.setVolume(currentVolume);
 
     _fadeTimer = Timer.periodic(stepDuration, (timer) {
 
       if (_isDisposed || !_player.playing) {
         timer.cancel();
+        _isFadeInProgress = false;
         return;
       }
 
       if (step >= _fadeSteps) {
         timer.cancel();
+        _isFadeInProgress = false;
+        // Set final volume when fade-in completes (respects mute state)
+        _player.setVolume(_isMuted ? 0.0 : _targetVolume);
         return;
       }
 
@@ -323,6 +334,7 @@ class GlobalAudioController {
     if (_isDisposed) return;
 
     _fadeTimer?.cancel();
+    _isFadeInProgress = false;
 
     try {
       await _player.stop();
@@ -347,6 +359,7 @@ class GlobalAudioController {
   Future<void> _stopInternal() async {
 
     _fadeTimer?.cancel();
+    _isFadeInProgress = false;
     _visibilityDebounce?.cancel();
 
     try {
@@ -372,10 +385,31 @@ class GlobalAudioController {
     _isMuted = !_isMuted;
     isMuted.value = _isMuted;
 
-    if (_isPlaying) {
-      _player.setVolume(
-        _isMuted ? 0.0 : _targetVolume,
-      );
+    // ── If muting, always set volume to 0 immediately ────────────────────────────
+    if (_isMuted) {
+      _player.setVolume(0.0);
+      return;
+    }
+
+    // ── If unmuting ─────────────────────────────────────────────────────────────
+    // If fade-in is in progress, let it continue naturally (it respects mute state).
+    // Otherwise, set volume to target immediately.
+    if (!_isFadeInProgress) {
+      // Fade-in complete or never started - set volume immediately
+      _player.setVolume(_targetVolume);
+    }
+    // If fade-in is in progress, the fade-in timer will handle volume updates
+    // on the next step (it checks _isMuted on each step)
+
+    // ── If unmuting and player has a source but is not playing, resume ──────────
+    if (_currentProfileId != null && _currentMusic != null) {
+      // Check if player has a source and is ready but not playing
+      final state = _player.playerState;
+      if (state.processingState == ProcessingState.ready && !state.playing) {
+        _player.play();
+        _isPlaying = true;
+        isPlaying.value = true;
+      }
     }
   }
 
@@ -386,10 +420,31 @@ class GlobalAudioController {
     _isMuted = muted;
     isMuted.value = muted;
 
-    if (_isPlaying) {
-      _player.setVolume(
-        muted ? 0.0 : _targetVolume,
-      );
+    // ── If muting, always set volume to 0 immediately ────────────────────────────
+    if (muted) {
+      _player.setVolume(0.0);
+      return;
+    }
+
+    // ── If unmuting ─────────────────────────────────────────────────────────────
+    // If fade-in is in progress, let it continue naturally (it respects mute state).
+    // Otherwise, set volume to target immediately.
+    if (!_isFadeInProgress) {
+      // Fade-in complete or never started - set volume immediately
+      _player.setVolume(_targetVolume);
+    }
+    // If fade-in is in progress, the fade-in timer will handle volume updates
+    // on the next step (it checks _isMuted on each step)
+
+    // ── If unmuting and player has a source but is not playing, resume ──────────
+    if (_currentProfileId != null && _currentMusic != null) {
+      // Check if player has a source and is ready but not playing
+      final state = _player.playerState;
+      if (state.processingState == ProcessingState.ready && !state.playing) {
+        _player.play();
+        _isPlaying = true;
+        isPlaying.value = true;
+      }
     }
   }
 

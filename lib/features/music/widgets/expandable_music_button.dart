@@ -29,7 +29,11 @@ import 'music_equalizer.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 
 class ExpandableMusicButton extends StatefulWidget {
-  const ExpandableMusicButton({super.key});
+  const ExpandableMusicButton({super.key, this.inline = false});
+
+  /// When true, the button is not wrapped in [Positioned] and can be placed
+  /// inside a Row (e.g. on the Discover profile card subtitle line).
+  final bool inline;
 
   @override
   State<ExpandableMusicButton> createState() => ExpandableMusicButtonState();
@@ -59,6 +63,7 @@ class ExpandableMusicButtonState extends State<ExpandableMusicButton>
   ProfileMusic? _currentMusic;
   Timer?             _collapseTimer;
   bool               _isMuted = false;
+  bool               _previousMuted = false;
 
   // ── Lifecycle ──────────────────────────────────────────────────────────────
 
@@ -90,6 +95,7 @@ class ExpandableMusicButtonState extends State<ExpandableMusicButton>
 
     // Sync the current mute state and subscribe to future changes
     _isMuted = GlobalAudioController().isMuted.value;
+    _previousMuted = _isMuted;
     GlobalAudioController().isMuted.addListener(_onMuteChanged);
   }
 
@@ -104,9 +110,31 @@ class ExpandableMusicButtonState extends State<ExpandableMusicButton>
   // ── Listeners ──────────────────────────────────────────────────────────────
 
   /// Rebuilds only the icon — no layout recalculation required.
+  /// Triggers music animation when unmuting if music is currently playing.
   void _onMuteChanged() {
     if (!mounted) return;
-    setState(() => _isMuted = GlobalAudioController().isMuted.value);
+    
+    final newMutedState = GlobalAudioController().isMuted.value;
+    final wasMuted = _previousMuted;
+    final isNowUnmuted = wasMuted && !newMutedState;
+    
+    setState(() {
+      _isMuted = newMutedState;
+      _previousMuted = newMutedState;
+    });
+    
+    // Trigger animation when unmuting if there's current music
+    // Guard: prevent duplicate triggers from rebuilds by using post-frame callback
+    // (showMusic is safe to call even if already expanded - it will restart animation)
+    if (isNowUnmuted && _currentMusic != null) {
+      // Use post-frame callback to avoid triggering during build and prevent spam
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _currentMusic != null && !_isMuted) {
+          // Double-check mute state in callback to ensure we're still unmuted
+          showMusic(_currentMusic!);
+        }
+      });
+    }
   }
 
   // ── Public API ─────────────────────────────────────────────────────────────
@@ -137,6 +165,9 @@ class ExpandableMusicButtonState extends State<ExpandableMusicButton>
 
   @override
   Widget build(BuildContext context) {
+    if (widget.inline) {
+      return _buildPill();
+    }
     return Positioned(
       bottom: 56,
       right:  16,

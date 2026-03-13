@@ -385,7 +385,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
                 musicButtonKey: _musicButtonKey,
               ),
-            
+
+            // Floating mute/unmute button - fixed on Discover screen
+            Positioned(
+              right: 14,
+              bottom: 10,
+              child: ExpandableMusicButton(
+                key: _musicButtonKey,
+                inline: true,
+              ),
+            ),
+
             // Refined top bar with verified strip and profile icon
             // Hide when PremiumProfileCard is visible (has animated _DiscoverHeader)
             // Show during loading/error/blocked states
@@ -714,59 +724,59 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
         ? Stack(
             children: [
               // Swipeable profile card - content-driven, scrollable
-                  Dismissible(
-                  key: ValueKey(activeProfile.id),
-                  direction: DismissDirection.horizontal,
-                  movementDuration: const Duration(milliseconds: 300),
-                  resizeDuration: const Duration(milliseconds: 300),
-                  background: Container(
-                    color: _AmorColors.primaryMutedPink.withValues(alpha: 0.08),
-                    alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.only(left: 40),
-                    child: Icon(
-                      Icons.favorite_rounded,
-                      color: _AmorColors.primaryMutedPink,
-                      size: 48,
-                    ),
-                  ),
-                  secondaryBackground: Container(
-                    color: _AmorColors.textSecondary.withValues(alpha: 0.06),
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: 40),
-                    child: Icon(
-                      Icons.close_rounded,
-                      color: _AmorColors.textSecondary,
-                      size: 48,
-                    ),
-                  ),
-                  onDismissed: (direction) {
-                    try {
-                      final liked = direction != DismissDirection.endToStart;
-                      _handleAction(liked, activeProfile);
-                    } catch (_) {
-                      if (mounted) {
-                        if (_currentIndex < widget.profiles.length - 1) {
-                          setState(() {
-                            _currentIndex++;
-                          });
-                        } else {
-                          setState(() {
-                            _currentIndex = widget.profiles.length;
-                          });
-                        }
-                      }
-                    }
-                  },
-                  child: Container(
-                    color: _AmorColors.backgroundBase,
-                    child: PremiumProfileCard(
-                      profile: activeProfile,
-                      onScrollProgress: (progress) {
-                        _scrollProgress.value = progress;
-                      },
-                    ),
+              Dismissible(
+                key: ValueKey(activeProfile.id),
+                direction: DismissDirection.horizontal,
+                movementDuration: const Duration(milliseconds: 300),
+                resizeDuration: const Duration(milliseconds: 300),
+                background: Container(
+                  color: _AmorColors.primaryMutedPink.withValues(alpha: 0.08),
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.only(left: 40),
+                  child: Icon(
+                    Icons.favorite_rounded,
+                    color: _AmorColors.primaryMutedPink,
+                    size: 48,
                   ),
                 ),
+                secondaryBackground: Container(
+                  color: _AmorColors.textSecondary.withValues(alpha: 0.06),
+                  alignment: Alignment.centerRight,
+                  padding: const EdgeInsets.only(right: 40),
+                  child: Icon(
+                    Icons.close_rounded,
+                    color: _AmorColors.textSecondary,
+                    size: 48,
+                  ),
+                ),
+                onDismissed: (direction) {
+                  try {
+                    final liked = direction != DismissDirection.endToStart;
+                    _handleAction(liked, activeProfile);
+                  } catch (_) {
+                    if (mounted) {
+                      if (_currentIndex < widget.profiles.length - 1) {
+                        setState(() {
+                          _currentIndex++;
+                        });
+                      } else {
+                        setState(() {
+                          _currentIndex = widget.profiles.length;
+                        });
+                      }
+                    }
+                  }
+                },
+                child: Container(
+                  color: _AmorColors.backgroundBase,
+                  child: PremiumProfileCard(
+                    profile: activeProfile,
+                    onScrollProgress: (progress) {
+                      _scrollProgress.value = progress;
+                    },
+                  ),
+                ),
+              ),
 
               // Action buttons - floating buttons only, no background panel
               // Appear after scrolling through content
@@ -811,9 +821,6 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
                   );
                 },
               ),
-
-              // ExpandableMusicButton - floating music indicator
-              ExpandableMusicButton(key: widget.musicButtonKey),
             ],
           )
         : Center(
