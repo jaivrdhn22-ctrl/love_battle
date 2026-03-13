@@ -45,12 +45,7 @@ class GlobalAudioController {
   /// Fade-in
   /// ─────────────────────────────────────────────────────────
 
-  Timer? _fadeTimer;
-  bool _isFadeInProgress = false;
-
   static const double _targetVolume = 1.0;
-  static const Duration _fadeDuration = Duration(milliseconds: 1500);
-  static const int _fadeSteps = 25;
 
   /// ─────────────────────────────────────────────────────────
   /// Segment looping
@@ -231,9 +226,7 @@ class GlobalAudioController {
       await _player.setLoopMode(LoopMode.off);
       
       // ── Set initial volume based on mute state ────────────────────────────────
-      // If muted, start at 0.0; otherwise start at 0.05 to prevent silent-start race condition.
-      // Fade-in will respect mute state and keep volume at 0 if muted.
-      await _player.setVolume(_isMuted ? 0.0 : 0.05);
+      await _player.setVolume(_isMuted ? 0.0 : 1.0);
 
       await _player.setAudioSource(
         AudioSource.uri(Uri.parse(streamUrl)),
@@ -257,8 +250,6 @@ class GlobalAudioController {
 
       isPlaying.value = true;
 
-      Future.delayed(const Duration(milliseconds: 80), _startFadeIn);
-
       if (kDebugMode) {
         debugPrint(
             "[Music] Playing profile=$profileId");
@@ -281,50 +272,6 @@ class GlobalAudioController {
   /// Fade-in
   /// ─────────────────────────────────────────────────────────
 
-  void _startFadeIn() {
-
-    _fadeTimer?.cancel();
-    _isFadeInProgress = true;
-
-    final stepDuration = Duration(
-      milliseconds:
-          _fadeDuration.inMilliseconds ~/ _fadeSteps,
-    );
-
-    final volumeStep = _targetVolume / _fadeSteps;
-
-    double currentVolume = _isMuted ? 0.0 : 0.05;
-    int step = 1;
-
-    _player.setVolume(currentVolume);
-
-    _fadeTimer = Timer.periodic(stepDuration, (timer) {
-
-      if (_isDisposed || !_player.playing) {
-        timer.cancel();
-        _isFadeInProgress = false;
-        return;
-      }
-
-      if (step >= _fadeSteps) {
-        timer.cancel();
-        _isFadeInProgress = false;
-        // Set final volume when fade-in completes (respects mute state)
-        _player.setVolume(_isMuted ? 0.0 : _targetVolume);
-        return;
-      }
-
-      step++;
-
-      currentVolume =
-          (step * volumeStep).clamp(0.0, _targetVolume);
-
-      _player.setVolume(
-        _isMuted ? 0.0 : currentVolume,
-      );
-    });
-  }
-
   /// ─────────────────────────────────────────────────────────
   /// Stop for swipe
   /// ─────────────────────────────────────────────────────────
@@ -332,9 +279,6 @@ class GlobalAudioController {
   Future<void> stopForSwipe() async {
 
     if (_isDisposed) return;
-
-    _fadeTimer?.cancel();
-    _isFadeInProgress = false;
 
     try {
       await _player.stop();
@@ -357,9 +301,6 @@ class GlobalAudioController {
   Future<void> stop() => _stopInternal();
 
   Future<void> _stopInternal() async {
-
-    _fadeTimer?.cancel();
-    _isFadeInProgress = false;
     _visibilityDebounce?.cancel();
 
     try {
@@ -392,14 +333,7 @@ class GlobalAudioController {
     }
 
     // ── If unmuting ─────────────────────────────────────────────────────────────
-    // If fade-in is in progress, let it continue naturally (it respects mute state).
-    // Otherwise, set volume to target immediately.
-    if (!_isFadeInProgress) {
-      // Fade-in complete or never started - set volume immediately
-      _player.setVolume(_targetVolume);
-    }
-    // If fade-in is in progress, the fade-in timer will handle volume updates
-    // on the next step (it checks _isMuted on each step)
+    _player.setVolume(_targetVolume);
 
     // ── If unmuting and player has a source but is not playing, resume ──────────
     if (_currentProfileId != null && _currentMusic != null) {
@@ -427,14 +361,7 @@ class GlobalAudioController {
     }
 
     // ── If unmuting ─────────────────────────────────────────────────────────────
-    // If fade-in is in progress, let it continue naturally (it respects mute state).
-    // Otherwise, set volume to target immediately.
-    if (!_isFadeInProgress) {
-      // Fade-in complete or never started - set volume immediately
-      _player.setVolume(_targetVolume);
-    }
-    // If fade-in is in progress, the fade-in timer will handle volume updates
-    // on the next step (it checks _isMuted on each step)
+    _player.setVolume(_targetVolume);
 
     // ── If unmuting and player has a source but is not playing, resume ──────────
     if (_currentProfileId != null && _currentMusic != null) {
@@ -458,7 +385,6 @@ class GlobalAudioController {
 
     _isDisposed = true;
 
-    _fadeTimer?.cancel();
     _visibilityDebounce?.cancel();
 
     await _positionSubscription?.cancel();
