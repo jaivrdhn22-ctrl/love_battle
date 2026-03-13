@@ -321,7 +321,7 @@ class GlobalAudioController {
   /// Mute
   /// ─────────────────────────────────────────────────────────
 
-  void toggleMute() {
+  Future<void> toggleMute() async {
 
     _isMuted = !_isMuted;
     isMuted.value = _isMuted;
@@ -335,14 +335,17 @@ class GlobalAudioController {
     // ── If unmuting ─────────────────────────────────────────────────────────────
     _player.setVolume(_targetVolume);
 
-    // ── If unmuting and player has a source but is not playing, resume ──────────
+    // ── When unmuting: if player is idle or not playing, restart profile music ──
     if (_currentProfileId != null && _currentMusic != null) {
-      // Check if player has a source and is ready but not playing
       final state = _player.playerState;
-      if (state.processingState == ProcessingState.ready && !state.playing) {
-        _player.play();
-        _isPlaying = true;
-        isPlaying.value = true;
+      if (state.processingState == ProcessingState.idle || !state.playing) {
+        try {
+          await playProfileMusic(_currentProfileId!, _currentMusic!);
+        } catch (e) {
+          if (kDebugMode) {
+            debugPrint("Failed to resume profile music: $e");
+          }
+        }
       }
     }
   }
