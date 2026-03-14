@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../music/controllers/global_audio_controller.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/state/user_state.dart';
@@ -215,6 +216,11 @@ class _SettingsScreenState extends State<SettingsScreen>
 
                   // Privacy & Visibility Section
                   _buildPrivacyVisibilitySection(theme),
+                  const SizedBox(height: 22),
+
+                  // Profile Music
+                  _buildProfileMusicRow(theme),
+
                   const SizedBox(height: 32),
 
                   // Logout Button
@@ -449,6 +455,57 @@ class _SettingsScreenState extends State<SettingsScreen>
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildProfileMusicRow(ThemeData theme) {
+    final audioController = GlobalAudioController();
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.06),
+            blurRadius: 25,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: ValueListenableBuilder<bool>(
+        valueListenable: audioController.isMuted,
+        builder: (context, isMuted, _) {
+          return ListTile(
+            leading: Icon(
+              Icons.music_note_rounded,
+              size: 20,
+              color: Colors.grey.shade600,
+            ),
+            title: Text(
+              'Profile Music',
+              style: theme.textTheme.bodyLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+                fontSize: 15,
+                color: Colors.black87,
+              ),
+            ),
+            subtitle: Text(
+              'Play music when viewing profiles',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 13,
+                color: Colors.grey.shade600,
+              ),
+            ),
+            trailing: Switch(
+              value: !isMuted,
+              onChanged: (_) {
+                audioController.toggleMute();
+              },
+            ),
+          );
+        },
       ),
     );
   }
