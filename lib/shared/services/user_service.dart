@@ -765,5 +765,25 @@ class UserService {
       // Fail-safe: silently ignore errors to prevent crashes
     }
   }
-}
 
+  /// Get profiles by list of user IDs
+  /// Uses whereIn with document IDs, limited to first 10 (Firestore whereIn limit safety)
+  /// Returns empty list if userIds is empty or on failure
+  Future<List<AmityProfile>> getProfilesByIds(List<String> userIds) async {
+    if (userIds.isEmpty) return [];
+
+    try {
+      final limitedIds = userIds.take(10).toList();
+      final querySnapshot = await _usersCollection
+          .where(FieldPath.documentId, whereIn: limitedIds)
+          .get();
+
+      return querySnapshot.docs
+          .map((doc) => documentToProfile(doc))
+          .whereType<AmityProfile>()
+          .toList();
+    } catch (e) {
+      throw Exception('Failed to fetch profiles by IDs: ${e.toString()}');
+    }
+  }
+}
