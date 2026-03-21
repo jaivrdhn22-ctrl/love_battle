@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../music/data/models/profile_music_model.dart' as music_model;
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -501,7 +502,8 @@ class _FullScreenSwipeView extends StatefulWidget {
   State<_FullScreenSwipeView> createState() => _FullScreenSwipeViewState();
 }
 
-class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
+class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
+    with SingleTickerProviderStateMixin {
   int _currentIndex = 0;
   final LikeService _likeService = LikeService();
   final MatchService _matchService = MatchService();
@@ -511,6 +513,31 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
   final Set<String> _processedProfiles = {};
   final ValueNotifier<double> _scrollProgress = ValueNotifier(0.0);
   String? _lastMusicProfileId;
+  double _dragX = 0;
+  late final AnimationController _controller;
+  late Animation<double> _animation;
+  bool _showLike = false;
+  bool _showPass = false;
+  bool _isAnimatingSwipe = false;
+
+  static const double _swipeThreshold = 110;
+  static const double _flyOutDistance = 520;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 320),
+    );
+    _animation = AlwaysStoppedAnimation<double>(_dragX);
+    _controller.addListener(() {
+      if (!mounted) return;
+      setState(() {
+        _dragX = _animation.value;
+      });
+    });
+  }
 
   Future<void> _handleAction(bool liked, AmityProfile profile) async {
     if (!mounted || _isProcessingLike || _processedProfiles.contains(profile.id)) {
@@ -659,8 +686,85 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
 
   @override
   void dispose() {
+    _controller.dispose();
     _scrollProgress.dispose();
     super.dispose();
+  }
+
+  void _showOverlay(bool liked) {
+    setState(() {
+      _showLike = liked;
+      _showPass = !liked;
+    });
+    Future.delayed(const Duration(milliseconds: 500), () {
+      if (!mounted) return;
+      setState(() {
+        _showLike = false;
+        _showPass = false;
+      });
+    });
+  }
+
+  Future<void> _animateTo(double targetX, {VoidCallback? onComplete}) async {
+    _animation = Tween<double>(
+      begin: _dragX,
+      end: targetX,
+    ).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: Curves.easeOutExpo,
+      ),
+    );
+    _controller.reset();
+    await _controller.forward(from: 0);
+    if (!mounted) return;
+    onComplete?.call();
+  }
+
+  Future<void> _onPanEnd(
+      AmityProfile activeProfile, DragEndDetails details) async {
+    if (_isAnimatingSwipe) return;
+    final velocity = details.velocity.pixelsPerSecond.dx;
+    final shouldSwipe = _dragX.abs() > _swipeThreshold || velocity.abs() > 800;
+    HapticFeedback.mediumImpact();
+    if (!shouldSwipe) {
+      _isAnimatingSwipe = true;
+      await _animateTo(0);
+      _isAnimatingSwipe = false;
+      return;
+    }
+
+    final liked = _dragX > 0;
+    _isAnimatingSwipe = true;
+    _showOverlay(liked);
+    final dynamicDistance = (_flyOutDistance + (velocity.abs() * 0.15))
+        .clamp(_flyOutDistance, 900)
+        .toDouble();
+    final targetX = liked ? dynamicDistance : -dynamicDistance;
+    _dragX += velocity * 0.08;
+    await _animateTo(targetX);
+    if (!mounted) return;
+    _handleAction(liked, activeProfile);
+    setState(() {
+      _dragX = 0;
+    });
+    _animation = AlwaysStoppedAnimation<double>(_dragX);
+    _isAnimatingSwipe = false;
+  }
+
+  Future<void> _triggerButtonSwipe(bool liked, AmityProfile activeProfile) async {
+    if (_isAnimatingSwipe) return;
+    _isAnimatingSwipe = true;
+    _showOverlay(liked);
+    final targetX = liked ? _flyOutDistance : -_flyOutDistance;
+    await _animateTo(targetX);
+    if (!mounted) return;
+    _handleAction(liked, activeProfile);
+    setState(() {
+      _dragX = 0;
+    });
+    _animation = AlwaysStoppedAnimation<double>(_dragX);
+    _isAnimatingSwipe = false;
   }
 
   @override
@@ -720,60 +824,125 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
       });
     }
 
+    final tilt = (_dragX / 260).clamp(-0.4, 0.4);
+    final scale = (1 - (_dragX.abs() / 1000)).clamp(0.96, 1.0);
+
     return hasMore && activeProfile != null
         ? Stack(
             children: [
               // Swipeable profile card - content-driven, scrollable
-              Dismissible(
-                key: ValueKey(activeProfile.id),
-                direction: DismissDirection.horizontal,
-                movementDuration: const Duration(milliseconds: 300),
-                resizeDuration: const Duration(milliseconds: 300),
-                background: Container(
-                  color: _AmorColors.primaryMutedPink.withValues(alpha: 0.08),
-                  alignment: Alignment.centerLeft,
-                  padding: const EdgeInsets.only(left: 40),
-                  child: Icon(
-                    Icons.favorite_rounded,
-                    color: _AmorColors.primaryMutedPink,
-                    size: 48,
-                  ),
-                ),
-                secondaryBackground: Container(
-                  color: _AmorColors.textSecondary.withValues(alpha: 0.06),
-                  alignment: Alignment.centerRight,
-                  padding: const EdgeInsets.only(right: 40),
-                  child: Icon(
-                    Icons.close_rounded,
-                    color: _AmorColors.textSecondary,
-                    size: 48,
-                  ),
-                ),
-                onDismissed: (direction) {
-                  try {
-                    final liked = direction != DismissDirection.endToStart;
-                    _handleAction(liked, activeProfile);
-                  } catch (_) {
-                    if (mounted) {
-                      if (_currentIndex < widget.profiles.length - 1) {
-                        setState(() {
-                          _currentIndex++;
-                        });
-                      } else {
-                        setState(() {
-                          _currentIndex = widget.profiles.length;
-                        });
-                      }
-                    }
-                  }
+              GestureDetector(
+                onPanUpdate: (details) {
+                  if (_isAnimatingSwipe) return;
+                  setState(() {
+                    _dragX += details.delta.dx * 0.85;
+                  });
                 },
-                child: Container(
-                  color: _AmorColors.backgroundBase,
-                  child: PremiumProfileCard(
-                    profile: activeProfile,
-                    onScrollProgress: (progress) {
-                      _scrollProgress.value = progress;
-                    },
+                onPanEnd: (details) => _onPanEnd(activeProfile, details),
+                child: Transform(
+                  alignment: Alignment.center,
+                  transform: Matrix4.identity()
+                    ..translate(_dragX)
+                    ..rotateZ(tilt)
+                    ..scale(scale),
+                  child: Container(
+                    key: ValueKey(activeProfile.id),
+                    color: _AmorColors.backgroundBase,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 120),
+                      curve: Curves.easeOut,
+                      decoration: BoxDecoration(
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(
+                              (0.08 + (_dragX.abs() / 2000)).clamp(0.08, 0.18),
+                            ),
+                            blurRadius: 20 + (_dragX.abs() / 20),
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: PremiumProfileCard(
+                        profile: activeProfile,
+                        onScrollProgress: (progress) {
+                          _scrollProgress.value = progress;
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: Center(
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 450),
+                      curve: Curves.easeOutCubic,
+                      opacity: (_showLike || _showPass) ? 1 : 0,
+                      child: Center(
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            // Glow layer
+                            if (_showLike)
+                              TweenAnimationBuilder<double>(
+                                duration: const Duration(milliseconds: 500),
+                                tween: Tween(begin: 0.0, end: 1.0),
+                                builder: (context, value, child) {
+                                  return Container(
+                                    width: 140 * value,
+                                    height: 140 * value,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Colors.pink
+                                          .withOpacity(0.18 * (1 - value)),
+                                    ),
+                                  );
+                                },
+                              ),
+
+                            // Heart pulse
+                            if (_showLike)
+                              TweenAnimationBuilder<double>(
+                                duration: const Duration(milliseconds: 450),
+                                curve: Curves.easeOutBack,
+                                tween: Tween(begin: 0.6, end: 1.2),
+                                builder: (context, scale, child) {
+                                  return Transform.scale(
+                                    scale: scale,
+                                    child: child,
+                                  );
+                                },
+                                child: const Icon(
+                                  Icons.favorite,
+                                  color: Color(0xFFE91E63),
+                                  size: 72,
+                                ),
+                              ),
+
+                            // Pass (keep simple but clean)
+                            if (_showPass)
+                              TweenAnimationBuilder<double>(
+                                duration: const Duration(milliseconds: 400),
+                                curve: Curves.easeOutCubic,
+                                tween: Tween(begin: 0.8, end: 1.0),
+                                builder: (context, scale, child) {
+                                  return Transform.scale(
+                                    scale: scale,
+                                    child: child,
+                                  );
+                                },
+                                child: const Icon(
+                                  Icons.close,
+                                  color: Colors.grey,
+                                  size: 64,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -805,13 +974,15 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView> {
                               _ActionButton(
                                 icon: Icons.close_rounded,
                                 color: _AmorColors.textSecondary,
-                                onTap: () => _handleAction(false, activeProfile),
+                                onTap: () =>
+                                    _triggerButtonSwipe(false, activeProfile),
                               ),
                               const SizedBox(width: 24),
                               _ActionButton(
                                 icon: Icons.favorite_rounded,
                                 color: _AmorColors.primaryMutedPink,
-                                onTap: () => _handleAction(true, activeProfile),
+                                onTap: () =>
+                                    _triggerButtonSwipe(true, activeProfile),
                               ),
                             ],
                           ),
