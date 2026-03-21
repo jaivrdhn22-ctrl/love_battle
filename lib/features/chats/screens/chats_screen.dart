@@ -183,7 +183,6 @@ class _ChatsScreenState extends State<ChatsScreen> {
                 final lastMessage = chat['lastMessage'] as String? ?? '';
                 final unreadCount = chat['unreadCount'] as int? ?? 0;
                 final lastMessageAt = (chat['lastMessageAt'] as Timestamp?)?.toDate();
-                final isMatched = chat['isMatched'] == true;
 
                 return _ChatListItem(
                   otherUserId: otherUserId,
@@ -191,7 +190,6 @@ class _ChatsScreenState extends State<ChatsScreen> {
                   currentUserId: currentUserId,
                   unreadCount: unreadCount,
                   lastMessageAt: lastMessageAt,
-                  isMatched: isMatched,
                   userService: userService,
                   matchService: matchService,
                   formatTimestamp: _formatTimestamp,
@@ -217,7 +215,6 @@ class _ChatListItem extends StatelessWidget {
     required this.currentUserId,
     required this.unreadCount,
     required this.lastMessageAt,
-    required this.isMatched,
     required this.userService,
     required this.matchService,
     required this.formatTimestamp,
@@ -230,7 +227,6 @@ class _ChatListItem extends StatelessWidget {
   final String currentUserId;
   final int unreadCount;
   final DateTime? lastMessageAt;
-  final bool isMatched;
   final UserService userService;
   final MatchService matchService;
   final String Function(DateTime) formatTimestamp;
@@ -288,6 +284,7 @@ class _ChatListItem extends StatelessWidget {
                     ],
                   ),
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Stack(
                         clipBehavior: Clip.none,
@@ -333,113 +330,76 @@ class _ChatListItem extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    profile.name,
-                                    style: AppThemeKit.bodyMedium.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 15,
-                                      color: const Color(0xFF2F2A2A),
-                                      letterSpacing: -0.3,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                if (lastMessageAt != null) ...[
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    formatTimestamp(lastMessageAt!),
-                                    style: AppThemeKit.caption.copyWith(
-                                      fontSize: 11,
-                                      color: AppThemeKit.textSecondary.withOpacity(0.6),
-                                      fontWeight: FontWeight.w400,
-                                    ),
-                                  ),
-                                ],
-                              ],
+                            Text(
+                              profile.name,
+                              style: AppThemeKit.bodyMedium.copyWith(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 15,
+                                color: const Color(0xFF2F2A2A),
+                                letterSpacing: -0.3,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    lastMessage.isNotEmpty
-                                        ? lastMessage
-                                        : 'Tap to start chatting',
-                                    style: AppThemeKit.bodySmall.copyWith(
-                                      fontSize: 13,
-                                      color: const Color(0xFF8E8E93),
-                                      fontWeight: FontWeight.w400,
-                                      height: 1.3,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                if (unreadCount > 0) ...[
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 7,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppThemeKit.rosePink.withOpacity(0.9),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    constraints: const BoxConstraints(
-                                      minWidth: 20,
-                                      minHeight: 20,
-                                    ),
-                                    child: Center(
-                                      child: Text(
-                                        unreadCount > 99 ? '99+' : '$unreadCount',
-                                        style: AppThemeKit.caption.copyWith(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w600,
-                                          color: Colors.white,
-                                          letterSpacing: 0.2,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ],
+                            const SizedBox(height: 4),
+                            Text(
+                              lastMessage.isNotEmpty
+                                  ? lastMessage
+                                  : 'Tap to start chatting',
+                              style: AppThemeKit.bodySmall.copyWith(
+                                fontSize: 13,
+                                color: const Color(0xFF8E8E93),
+                                fontWeight: FontWeight.w400,
+                                height: 1.3,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ],
                         ),
                       ),
-                      if (isMatched) ...[
-                        const SizedBox(width: 10),
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: AppThemeKit.rosePink.withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              onTap: () {
-                                // Video call placeholder
-                              },
-                              borderRadius: BorderRadius.circular(14),
+                      const SizedBox(width: 12),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (lastMessageAt != null)
+                            Text(
+                              formatTimestamp(lastMessageAt!),
+                              style: AppThemeKit.caption.copyWith(
+                                fontSize: 11,
+                                color: AppThemeKit.textSecondary.withOpacity(0.6),
+                              ),
+                            ),
+                          if (unreadCount > 0) ...[
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppThemeKit.rosePink.withOpacity(0.9),
+                                shape: BoxShape.circle,
+                              ),
+                              constraints: const BoxConstraints(
+                                minWidth: 20,
+                                minHeight: 20,
+                              ),
                               child: Center(
-                                child: Icon(
-                                  Icons.videocam_rounded,
-                                  color: AppThemeKit.rosePink,
-                                  size: 20,
+                                child: Text(
+                                  unreadCount > 99 ? '99+' : '$unreadCount',
+                                  style: AppThemeKit.caption.copyWith(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
-                      ],
+                          ],
+                        ],
+                      ),
                     ],
                   ),
                 ),
