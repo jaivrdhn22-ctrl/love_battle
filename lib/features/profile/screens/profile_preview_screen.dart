@@ -225,11 +225,8 @@ class _ProfilePreviewScreenState extends State<ProfilePreviewScreen>
 
   Widget _buildProfileView(ThemeData theme) {
     // Use PremiumProfileCard - exact same UI as discover/swipe profile
-    // Hide profile button and amor branding in preview mode
     return PremiumProfileCard(
       profile: _profile,
-      hideProfileButton: true,
-      hideAmorText: true,
     );
   }
 

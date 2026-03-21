@@ -23,7 +23,6 @@ import '../../../shared/services/user_service.dart';
 import '../../../shared/services/algorithm_score_service.dart';
 import '../../../shared/widgets/match_popup.dart';
 import '../../../shared/widgets/card.dart';
-import '../../../shared/widgets/banners.dart';
 import '../../../shared/widgets/amor_loader.dart';
 import '../../../features/music/widgets/expandable_music_button.dart';
 
@@ -339,43 +338,43 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _AmorColors.backgroundBase,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            // Full screen swipe card view
-            if (_isLoading)
-              const Center(
-                child: AmorLoader(fullScreen: true),
-              )
-            else if (_canSwipe == false)
-              // Profile is hidden or paused - show blocked message
-              _VisibilityBlockedView(
-                onEnableDiscover: () => _openPrivacyVisibility(context),
-              )
-            else if (_errorMessage != null)
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(40),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'Error loading profiles',
-                        style: AppThemeKit.bodyMedium.copyWith(
-                          color: _AmorColors.textPrimary,
-                        ),
+      body: Stack(
+        children: [
+          // Main content layer (cards/status views)
+          if (_isLoading)
+            const Center(
+              child: AmorLoader(fullScreen: true),
+            )
+          else if (_canSwipe == false)
+            // Profile is hidden or paused - show blocked message
+            _VisibilityBlockedView(
+              onEnableDiscover: () => _openPrivacyVisibility(context),
+            )
+          else if (_errorMessage != null)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(40),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      'Error loading profiles',
+                      style: AppThemeKit.bodyMedium.copyWith(
+                        color: _AmorColors.textPrimary,
                       ),
-                      const SizedBox(height: 24),
-                      _AmorButton(
-                        onPressed: _checkVisibilityAndLoad,
-                        child: const Text('Retry'),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 24),
+                    _AmorButton(
+                      onPressed: _checkVisibilityAndLoad,
+                      child: const Text('Retry'),
+                    ),
+                  ],
                 ),
-              )
-            else
-              _FullScreenSwipeView(
+              ),
+            )
+          else
+            Positioned.fill(
+              child: _FullScreenSwipeView(
                 profiles: _isFemale
                     ? [..._recommendedProfiles, ..._profiles]
                     : _profiles,
@@ -386,66 +385,59 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
                 musicButtonKey: _musicButtonKey,
               ),
-
-            // Floating mute/unmute button - fixed on Discover screen
-            Positioned(
-              right: 14,
-              bottom: 10,
-              child: ExpandableMusicButton(
-                key: _musicButtonKey,
-                inline: true,
-              ),
             ),
 
-            // Refined top bar with verified strip and profile icon
-            // Hide when PremiumProfileCard is visible (has animated _DiscoverHeader)
-            // Show during loading/error/blocked states
-            if (_isLoading || _errorMessage != null || _canSwipe == false)
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        _AmorColors.textPrimary.withValues(alpha: 0.08),
-                        _AmorColors.textPrimary.withValues(alpha: 0),
-                      ],
-                    ),
-                  ),
-                  child: SafeArea(
-                    child: Column(
-                      children: [
-                        // Verified Amity strip at top
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
-                          child: VerifiedAmityBanner(),
+          // Always-fixed header layer.
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withOpacity(0.25),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+              child: SafeArea(
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'amor',
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFE88FA3),
                         ),
-                        // Profile icon only (Amor logo is now only in _DiscoverHeader)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              // Empty space to balance layout
-                              const SizedBox.shrink(),
-                              // Profile menu icon (circle minimal)
-                              _buildPremiumMyProfileAvatar(
-                                onTap: () => _openMyProfile(context),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                      _buildPremiumMyProfileAvatar(
+                        onTap: () => _openMyProfile(context),
+                      ),
+                    ],
                   ),
                 ),
               ),
-          ],
-        ),
+            ),
+          ),
+
+          // Floating mute/unmute button - fixed on Discover screen
+          Positioned(
+            right: 14,
+            bottom: 10,
+            child: ExpandableMusicButton(
+              key: _musicButtonKey,
+              inline: true,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -505,6 +497,8 @@ class _FullScreenSwipeView extends StatefulWidget {
 class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
     with SingleTickerProviderStateMixin {
   int _currentIndex = 0;
+  AmityProfile? _currentProfile;
+  AmityProfile? _nextProfile;
   final LikeService _likeService = LikeService();
   final MatchService _matchService = MatchService();
   final UserService _userService = UserService();
@@ -523,9 +517,26 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
   static const double _swipeThreshold = 110;
   static const double _flyOutDistance = 520;
 
+  AmityProfile? _profileAt(int index) {
+    if (index < 0 || index >= widget.profiles.length) return null;
+    return widget.profiles[index];
+  }
+
+  void _syncProfileWindow() {
+    if (widget.profiles.isEmpty || _currentIndex >= widget.profiles.length) {
+      _currentProfile = null;
+      _nextProfile = null;
+      return;
+    }
+
+    _currentProfile = _profileAt(_currentIndex);
+    _nextProfile = _profileAt(_currentIndex + 1);
+  }
+
   @override
   void initState() {
     super.initState();
+    _syncProfileWindow();
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 320),
@@ -539,6 +550,17 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
     });
   }
 
+  @override
+  void didUpdateWidget(covariant _FullScreenSwipeView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.profiles != widget.profiles) {
+      if (_currentIndex > widget.profiles.length) {
+        _currentIndex = widget.profiles.length;
+      }
+      _syncProfileWindow();
+    }
+  }
+
   Future<void> _handleAction(bool liked, AmityProfile profile) async {
     if (!mounted || _isProcessingLike || _processedProfiles.contains(profile.id)) {
       return;
@@ -549,17 +571,18 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
       setState(() => _isProcessingLike = true);
     }
 
-    if (_currentIndex < widget.profiles.length - 1) {
-      setState(() {
+    setState(() {
+      if (_nextProfile != null) {
         _currentIndex++;
-      });
-      _scrollProgress.value = 0.0; // Reset scroll progress for new profile
-    } else {
-      setState(() {
+        _currentProfile = _nextProfile;
+        _nextProfile = _profileAt(_currentIndex + 1);
+      } else {
         _currentIndex = widget.profiles.length;
-      });
-      _scrollProgress.value = 0.0;
-    }
+        _currentProfile = null;
+        _nextProfile = null;
+      }
+    });
+    _scrollProgress.value = 0.0; // Reset scroll progress for new profile
 
     widget.onSwipe();
 
@@ -797,9 +820,8 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
       );
     }
 
-    final hasMore = _currentIndex < widget.profiles.length;
-    final AmityProfile? activeProfile =
-        hasMore ? widget.profiles[_currentIndex] : null;
+    final AmityProfile? activeProfile = _currentProfile;
+    final hasMore = activeProfile != null;
 
     // Trigger ExpandableMusicButton only when the visible profile changes and
     // the profile actually has music. Post-frame avoids build conflicts.
@@ -826,10 +848,30 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
 
     final tilt = (_dragX / 380).clamp(-0.25, 0.25);
     final scale = (1 - (_dragX.abs() / 1000)).clamp(0.96, 1.0);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final dragPercent = (_dragX.abs() / screenWidth).clamp(0.0, 1.0);
+    final nextCardScale = 0.95 + (0.05 * dragPercent);
+    final nextCardOpacity = 0.85 + (0.15 * dragPercent);
 
-    return hasMore && activeProfile != null
+    return hasMore
         ? Stack(
             children: [
+              IgnorePointer(
+                child: Transform.scale(
+                  scale: nextCardScale,
+                  child: Opacity(
+                    opacity: nextCardOpacity,
+                    child: Container(
+                      key: ValueKey('stacked-${_nextProfile?.id ?? activeProfile.id}'),
+                      child: PremiumProfileCard(
+                        profile: _nextProfile ?? activeProfile,
+                        onScrollProgress: (_) {},
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
               // Swipeable profile card - content-driven, scrollable
               GestureDetector(
                 onPanUpdate: (details) {
@@ -847,7 +889,6 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
                     ..scale(scale),
                   child: Container(
                     key: ValueKey(activeProfile.id),
-                    color: _AmorColors.backgroundBase,
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 120),
                       curve: Curves.easeOut,

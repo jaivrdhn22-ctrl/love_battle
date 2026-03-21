@@ -5,7 +5,6 @@ import '../../core/constants/app_ui.dart';
 import '../../core/theme/theme.dart';
 import '../../features/profile/models/profile_model.dart';
 import '../../features/profile/screens/photo_viewer_screen.dart';
-import '../services/user_service.dart';
 import '../../features/music/controllers/global_audio_controller.dart';
 import '../../features/music/data/models/profile_music_model.dart' as audio_model;
 
@@ -24,14 +23,10 @@ class PremiumProfileCard extends StatefulWidget {
     super.key,
     required this.profile,
     this.onScrollProgress,
-    this.hideProfileButton = false,
-    this.hideAmorText = false,
   });
 
   final AmityProfile profile;
   final ValueChanged<double>? onScrollProgress;
-  final bool hideProfileButton;
-  final bool hideAmorText;
 
   @override
   State<PremiumProfileCard> createState() => _PremiumProfileCardState();
@@ -138,22 +133,6 @@ class _PremiumProfileCardState extends State<PremiumProfileCard>
                 ),
               ],
             ),
-
-            /// 🔒 FIXED PREMIUM AMOR (ALWAYS TOP-LEFT)
-            if (!widget.hideAmorText)
-              Positioned(
-                top: MediaQuery.of(context).padding.top + 16,
-                left: 18,
-                child: _FloatingAmor(scrollProgress: _scrollProgress),
-              ),
-
-            /// Premium Profile Icon Button (TOP-RIGHT) - Hidden in preview mode
-            if (!widget.hideProfileButton)
-              Positioned(
-                top: MediaQuery.of(context).padding.top + 16,
-                right: 18,
-                child: _PremiumProfileButton(),
-              ),
           ],
         ),
     );
@@ -645,17 +624,6 @@ class _HeroPhotoBlock extends StatelessWidget {
                 ),
               ),
               // Discover header with scroll-based animations
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: SafeArea(
-                  bottom: false,
-                  child: _DiscoverHeader(
-                    scrollProgress: scrollProgress,
-                  ),
-                ),
-              ),
               // 🎬 Ultra-soft cinematic overlays (performance-safe: gradients only)
               Positioned.fill(
                 child: Align(
@@ -972,116 +940,6 @@ class _InfoRow extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Discover header with scroll-based animations
-class _DiscoverHeader extends StatelessWidget {
-  const _DiscoverHeader({
-    required this.scrollProgress,
-  });
-
-  final double scrollProgress;
-
-  @override
-  Widget build(BuildContext context) {
-    return const SizedBox.shrink();
-  }
-}
-
-class _FloatingAmor extends StatelessWidget {
-  const _FloatingAmor({
-    required this.scrollProgress,
-  });
-
-  final double scrollProgress;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = scrollProgress.clamp(0.0, 1.0);
-
-    // ✅ Start BIG → shrink to CURRENT size → lock
-    final double scale = p < 0.25
-        ? 1.28 - (p / 0.25) * 0.28 // 1.28 → 1.0
-        : 1.0;                    // 🔒 lock at current size
-
-    return Transform.scale(
-      scale: scale,
-      alignment: Alignment.centerLeft,
-      child: Text(
-        'amor',
-        style: AppThemeKit.headlineLarge.copyWith(
-          color: AppThemeKit.rosePink.withOpacity(0.85),
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.5,
-        ),
-      ),
-    );
-  }
-}
-
-/// Premium circular Profile icon button (TOP-RIGHT)
-class _PremiumProfileButton extends StatefulWidget {
-  const _PremiumProfileButton();
-
-  @override
-  State<_PremiumProfileButton> createState() => _PremiumProfileButtonState();
-}
-
-class _PremiumProfileButtonState extends State<_PremiumProfileButton> {
-  bool _pressed = false;
-  final UserService _userService = UserService();
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<Map<String, dynamic>?>(
-      future: _userService.getCurrentUserData(),
-      builder: (context, snapshot) {
-        final data = snapshot.data;
-        final photosDynamic = data?['photos'];
-        final photos = photosDynamic is List
-            ? photosDynamic.map((e) => e?.toString() ?? '').where((s) => s.trim().isNotEmpty).toList()
-            : const <String>[];
-        final photoUrl = photos.isNotEmpty ? photos.first.trim() : null;
-
-        return GestureDetector(
-          onTap: () => Navigator.pushNamed(context, AppRoutes.myProfile),
-          onTapDown: (_) => setState(() => _pressed = true),
-          onTapCancel: () => setState(() => _pressed = false),
-          onTapUp: (_) => setState(() => _pressed = false),
-            child: AnimatedScale(
-            scale: _pressed ? 0.92 : 1.0,
-            duration: const Duration(milliseconds: 120),
-            curve: Curves.easeOutCubic,
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 2),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.15),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-                image: photoUrl != null
-                    ? DecorationImage(
-                        image: NetworkImage(photoUrl),
-                        fit: BoxFit.cover,
-                      )
-                    : null,
-                color: Colors.white,
-              ),
-              child: photoUrl == null
-                  ? const Icon(Icons.person, color: Colors.pink, size: 20)
-                  : null,
-            ),
-          ),
-        );
-      },
     );
   }
 }
