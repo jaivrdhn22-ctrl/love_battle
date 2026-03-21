@@ -824,7 +824,7 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
       });
     }
 
-    final tilt = (_dragX / 260).clamp(-0.4, 0.4);
+    final tilt = (_dragX / 380).clamp(-0.25, 0.25);
     final scale = (1 - (_dragX.abs() / 1000)).clamp(0.96, 1.0);
 
     return hasMore && activeProfile != null
@@ -895,8 +895,9 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
                                     height: 140 * value,
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: Colors.pink
-                                          .withOpacity(0.18 * (1 - value)),
+                                      color: const Color(
+                                        0xFFDCC6FF,
+                                      ).withOpacity(0.20 * (1 - value)),
                                     ),
                                   );
                                 },
@@ -914,10 +915,21 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
                                     child: child,
                                   );
                                 },
-                                child: const Icon(
-                                  Icons.favorite,
-                                  color: Color(0xFFE91E63),
-                                  size: 72,
+                                child: ShaderMask(
+                                  shaderCallback: (bounds) =>
+                                      const LinearGradient(
+                                        colors: [
+                                          Color(0xFFE8AFCF),
+                                          Color(0xFFDCC6FF),
+                                        ],
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                      ).createShader(bounds),
+                                  child: const Icon(
+                                    Icons.favorite,
+                                    color: Colors.white,
+                                    size: 72,
+                                  ),
                                 ),
                               ),
 
