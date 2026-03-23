@@ -570,8 +570,11 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
                               const SizedBox(height: 32),
                               _buildCircularLayout(),
                               if (_hasGuessed && !_isCorrectGuess) ...[
-                                const SizedBox(height: 24),
-                                WrongSelectionBanner(onComplete: _navigateToHome),
+                                const SizedBox(height: 12),
+                                PremiumWrongBanner(
+                                  onKeepSwiping: _navigateToHome,
+                                  missedProfile: _soulmateCandidate,
+                                ),
                               ],
                               if (_hasGuessed && _isCorrectGuess && _soulmateCandidate != null) ...[
                                 const SizedBox(height: 24),

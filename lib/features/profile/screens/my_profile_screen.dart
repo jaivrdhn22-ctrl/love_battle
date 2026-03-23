@@ -12,6 +12,7 @@ import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/amor_loader.dart';
 import '../../../shared/widgets/profile_music_card.dart';
 import '../../../features/music/screens/music_picker_screen.dart';
+import 'my_profile_preview_screen.dart';
 import '../models/profile_model.dart';
 
 // ─────────────────────────────────────────────
@@ -637,8 +638,12 @@ class _MyProfileScreenState extends State<MyProfileScreen>
             bottom: 80,
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
-              onTap: () => Navigator.of(context)
-                  .pushNamed(AppRoutes.profilePreview),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const MyProfilePreviewScreen(),
+                ),
+              ),
             ),
           ),
         ],
