@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../features/profile/models/profile_model.dart';
-import '../../../core/constants/app_routes.dart';
-import '../../../features/profile/screens/full_profile_screen.dart';
+import '../../../features/profile/screens/profile_preview_screen.dart';
 
 /// Success Selection Banner
 /// Shows when user picks the REAL soulmate profile
@@ -113,10 +112,11 @@ class _SuccessSelectionBannerState extends State<SuccessSelectionBanner>
   }
 
   void _handleViewProfile(BuildContext context) {
-    Navigator.pushNamed(
+    Navigator.push(
       context,
-      AppRoutes.profile,
-      arguments: FullProfileArgs(profile: widget.profile),
+      MaterialPageRoute(
+        builder: (_) => ProfilePreviewScreen(profile: widget.profile),
+      ),
     );
   }
 
@@ -313,7 +313,7 @@ class _SuccessSelectionBannerState extends State<SuccessSelectionBanner>
                                               const SizedBox(width: 8),
                                               Flexible(
                                                 child: Text(
-                                                  'View Profile',
+                                                  'View',
                                                   style: TextStyle(
                                                     color: AppThemeKit.lavender,
                                                     fontWeight: FontWeight.w700,
