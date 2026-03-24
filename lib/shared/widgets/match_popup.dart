@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../features/soulmate/services/soulmate_service.dart';
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -80,7 +81,7 @@ class _MatchPopupState extends State<MatchPopup> with TickerProviderStateMixin {
   static const _lavender = Color(0xFFB48EF7);
 
   static const _heartGradient = LinearGradient(
-    colors: [_roseDeep, _lavender],
+    colors: [Color(0xFFFF5FA2), Color(0xFFFF8AC8), Color(0xFFC7A6FF)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -90,7 +91,8 @@ class _MatchPopupState extends State<MatchPopup> with TickerProviderStateMixin {
     end: Alignment.centerRight,
   );
   static const _cardGradient = LinearGradient(
-    colors: [Color(0xFF1E1128), Color(0xFF160F1D)],
+    colors: [Color(0xFF3A2751), Color(0xFF2A1A3D), Color(0xFF1E162B)],
+    stops: [0.0, 0.58, 1.0],
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
   );
@@ -129,12 +131,12 @@ class _MatchPopupState extends State<MatchPopup> with TickerProviderStateMixin {
     );
     _heartScale = Tween<double>(
       begin: 1.0,
-      end: 1.20,
-    ).animate(CurvedAnimation(parent: _heartCtrl, curve: Curves.easeInOut));
+      end: 1.31,
+    ).animate(CurvedAnimation(parent: _heartCtrl, curve: Curves.easeInOutCubic));
     _heartGlow = Tween<double>(
-      begin: 7.0,
-      end: 18.0,
-    ).animate(CurvedAnimation(parent: _heartCtrl, curve: Curves.easeInOut));
+      begin: 11.0,
+      end: 27.0,
+    ).animate(CurvedAnimation(parent: _heartCtrl, curve: Curves.easeInOutCubic));
 
     // Staggered content — overlapping intervals for continuous flow
     _contentCtrl = AnimationController(
@@ -233,16 +235,16 @@ class _MatchPopupState extends State<MatchPopup> with TickerProviderStateMixin {
         borderRadius: BorderRadius.circular(32),
         boxShadow: [
           BoxShadow(
-            color: _roseDeep.withValues(alpha: 40),
-            blurRadius: 46,
+            color: _roseDeep.withValues(alpha: 34),
+            blurRadius: 42,
             spreadRadius: -4,
             offset: const Offset(0, 18),
           ),
           BoxShadow(
-            color: Colors.black.withValues(alpha: 70),
-            blurRadius: 24,
+            color: Colors.black.withValues(alpha: 52),
+            blurRadius: 20,
             spreadRadius: -2,
-            offset: const Offset(0, 8),
+            offset: const Offset(0, 7),
           ),
         ],
       ),
@@ -278,6 +280,29 @@ class _MatchPopupState extends State<MatchPopup> with TickerProviderStateMixin {
   Widget _buildBackground() {
     return Stack(
       children: [
+        // Ambient romantic glow behind title area.
+        Positioned(
+          top: -96,
+          left: 0,
+          right: 0,
+          child: Center(
+            child: Container(
+              width: 360,
+              height: 220,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(999),
+                gradient: RadialGradient(
+                  colors: [
+                    const Color(0xFFF47CC8).withValues(alpha: 30),
+                    const Color(0xFFC7A6FF).withValues(alpha: 14),
+                    Colors.transparent,
+                  ],
+                  stops: const [0.0, 0.46, 1.0],
+                ),
+              ),
+            ),
+          ),
+        ),
         // Top radial glow — flashes on burst then settles back
         AnimatedBuilder(
           animation: _burstCtrl,
@@ -316,6 +341,27 @@ class _MatchPopupState extends State<MatchPopup> with TickerProviderStateMixin {
             size: Size.infinite,
           ),
         ),
+        // Lift the lower section to avoid a heavy dark block.
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: IgnorePointer(
+            child: Container(
+              height: 190,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    const Color(0xFFF4D7FF).withValues(alpha: 10),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -331,12 +377,12 @@ class _MatchPopupState extends State<MatchPopup> with TickerProviderStateMixin {
             ShaderMask(
               shaderCallback: (b) => _titleGradient.createShader(b),
               blendMode: BlendMode.srcIn,
-              child: const Text(
+              child: Text(
                 "It's a Match",
-                style: TextStyle(
+                style: GoogleFonts.sora(
                   fontSize: 34,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -1.4,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -1.2,
                   height: 1.0,
                 ),
                 textAlign: TextAlign.center,
@@ -345,11 +391,11 @@ class _MatchPopupState extends State<MatchPopup> with TickerProviderStateMixin {
             const SizedBox(height: 7),
             Text(
               'This one feels different  ✦',
-              style: TextStyle(
+              style: GoogleFonts.inter(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
                 color: Colors.white.withValues(alpha: 110),
-                letterSpacing: 0.4,
+                letterSpacing: 0.25,
               ),
             ),
           ],
@@ -371,16 +417,19 @@ class _MatchPopupState extends State<MatchPopup> with TickerProviderStateMixin {
             clipBehavior: Clip.none,
             children: [
               // Keep the heart burst in the visual center.
-              _AnimatedHeart(
-                burstAnim: _burstAnim,
-                pulseScale: _heartScale,
-                pulseGlow: _heartGlow,
-                gradient: _heartGradient,
-                glowColor: _roseMid,
+              Transform.translate(
+                offset: const Offset(0, -8),
+                child: _AnimatedHeart(
+                  burstAnim: _burstAnim,
+                  pulseScale: _heartScale,
+                  pulseGlow: _heartGlow,
+                  gradient: _heartGradient,
+                  glowColor: _roseMid,
+                ),
               ),
               // Photos are layered above burst/glow so they stay fully visible.
               Transform.translate(
-                offset: const Offset(-50, 0),
+                offset: const Offset(-46, 0),
                 child: Transform.rotate(
                   angle: -6 * math.pi / 180,
                   child: _ProfilePhotoCircle(
@@ -392,7 +441,7 @@ class _MatchPopupState extends State<MatchPopup> with TickerProviderStateMixin {
                 ),
               ),
               Transform.translate(
-                offset: const Offset(50, 0),
+                offset: const Offset(46, 0),
                 child: Transform.rotate(
                   angle: 6 * math.pi / 180,
                   child: _ProfilePhotoCircle(
@@ -442,7 +491,7 @@ class _MatchPopupState extends State<MatchPopup> with TickerProviderStateMixin {
         position: _bottomSlide,
         child: Text(
           '${widget.matchedUserName} felt it too. Say hello.',
-          style: TextStyle(
+          style: GoogleFonts.inter(
             fontSize: 15,
             fontWeight: FontWeight.w500,
             color: Colors.white.withValues(alpha: 150),
@@ -513,42 +562,42 @@ class _AnimatedHeart extends StatelessWidget {
         // During burst: heart pops with sin arc then settles to 1.0.
         // After burst completes (value == 1.0), idle pulse takes over.
         final heartScale = burst < 1.0
-            ? 1.0 + math.sin(burst * math.pi) * 0.30
+            ? 1.0 + math.sin(burst * math.pi) * 0.34
             : pulseScale.value;
         final glowRadius = burst < 1.0
-            ? math.sin(burst * math.pi) * 20.0
+            ? math.sin(burst * math.pi) * 24.0
             : pulseGlow.value;
 
         return SizedBox(
-          width: 88,
-          height: 88,
+          width: 106,
+          height: 106,
           child: Stack(
             alignment: Alignment.center,
             children: [
               // Burst ring — visible only during one-shot phase
               if (burst > 0.0 && burst < 1.0)
                 CustomPaint(
-                  size: const Size(88, 88),
+                  size: const Size(106, 106),
                   painter: _BurstRingPainter(t: burst, color: glowColor),
                 ),
               // Heart
               Transform.scale(
                 scale: heartScale,
                 child: Container(
-                  width: 52,
-                  height: 52,
+                  width: 63,
+                  height: 63,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: const Color(0xFF1E1128),
                     boxShadow: [
                       BoxShadow(
-                        color: glowColor.withValues(alpha: 170),
+                        color: glowColor.withValues(alpha: 214),
                         blurRadius: glowRadius,
-                        spreadRadius: 1,
+                        spreadRadius: 2.2,
                       ),
                       BoxShadow(
-                        color: Colors.white.withValues(alpha: 50),
-                        blurRadius: 8,
+                        color: Colors.white.withValues(alpha: 64),
+                        blurRadius: 10,
                         spreadRadius: -2,
                       ),
                     ],
@@ -559,7 +608,7 @@ class _AnimatedHeart extends StatelessWidget {
                     blendMode: BlendMode.srcIn,
                     child: const Icon(
                       Icons.favorite_rounded,
-                      size: 30,
+                      size: 37,
                       color: Colors.white,
                     ),
                   ),
@@ -693,10 +742,10 @@ class _CompatibilityWidgetState extends State<_CompatibilityWidget>
                       blendMode: BlendMode.srcIn,
                       child: Text(
                         '${_countAnim.value}%',
-                        style: const TextStyle(
+                        style: GoogleFonts.sora(
                           fontSize: 38,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -1.8,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1.4,
                           height: 1.0,
                         ),
                       ),
@@ -724,7 +773,7 @@ class _CompatibilityWidgetState extends State<_CompatibilityWidget>
               ),
               child: Text(
                 _label,
-                style: const TextStyle(
+                style: GoogleFonts.inter(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   color: Colors.white,
@@ -735,7 +784,7 @@ class _CompatibilityWidgetState extends State<_CompatibilityWidget>
             const SizedBox(height: 5),
             Text(
               'COMPATIBILITY',
-              style: TextStyle(
+              style: GoogleFonts.inter(
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
                 color: Colors.white.withValues(alpha: 65),
@@ -961,16 +1010,16 @@ class _GradientButtonState extends State<_GradientButton>
                 ? []
                 : [
                     BoxShadow(
-                      color: widget.glowColor.withValues(alpha: 42),
-                      blurRadius: 22,
+                      color: widget.glowColor.withValues(alpha: 30),
+                      blurRadius: 18,
                       spreadRadius: -2,
-                      offset: const Offset(0, 7),
+                      offset: const Offset(0, 6),
                     ),
                     BoxShadow(
-                      color: widget.glowColor.withValues(alpha: 72),
-                      blurRadius: 8,
+                      color: widget.glowColor.withValues(alpha: 50),
+                      blurRadius: 6,
                       spreadRadius: -4,
-                      offset: const Offset(0, 3),
+                      offset: const Offset(0, 2),
                     ),
                   ],
           ),
@@ -997,7 +1046,7 @@ class _GradientButtonState extends State<_GradientButton>
                 // Label — on top
                 Text(
                   widget.label,
-                  style: const TextStyle(
+                  style: GoogleFonts.inter(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
@@ -1117,7 +1166,7 @@ class _GhostButtonState extends State<_GhostButton> {
             alignment: Alignment.center,
             child: Text(
               widget.label,
-              style: TextStyle(
+              style: GoogleFonts.inter(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: Colors.white.withValues(alpha: 175),
