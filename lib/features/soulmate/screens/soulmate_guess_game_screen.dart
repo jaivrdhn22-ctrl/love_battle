@@ -232,7 +232,11 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
         if (matched) {
           try {
             final currentUserData = await _userService.getCurrentUserData();
-            final currentUserPhoto = currentUserData?['photoUrl']?.toString() ?? '';
+            final currentUserPhotos = currentUserData?['photos'];
+            final currentUserPhoto = currentUserPhotos is List &&
+                    currentUserPhotos.isNotEmpty
+                ? (currentUserPhotos.first?.toString() ?? '')
+                : '';
             final matchedUserPhoto = profile.primaryPhotoUrl;
 
             int? compatibility;
@@ -312,7 +316,11 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
           } catch (e) {
             try {
               final currentUserData = await _userService.getCurrentUserData();
-              final currentUserPhoto = currentUserData?['photoUrl']?.toString() ?? '';
+              final currentUserPhotos = currentUserData?['photos'];
+              final currentUserPhoto = currentUserPhotos is List &&
+                      currentUserPhotos.isNotEmpty
+                  ? (currentUserPhotos.first?.toString() ?? '')
+                  : '';
               final matchedUserPhoto = profile.primaryPhotoUrl;
 
               await showDialog(

@@ -612,7 +612,11 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
         if (matched) {
           try {
             final currentUserData = await _userService.getCurrentUserData();
-            final currentUserPhoto = currentUserData?['photoUrl']?.toString() ?? '';
+            final currentUserPhotos = currentUserData?['photos'];
+            final currentUserPhoto = currentUserPhotos is List &&
+                    currentUserPhotos.isNotEmpty
+                ? (currentUserPhotos.first?.toString() ?? '')
+                : '';
             final matchedUserPhoto = profile.primaryPhotoUrl;
 
             int? compatibility;
