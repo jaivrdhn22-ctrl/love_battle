@@ -160,8 +160,8 @@ class _StorytellingFeedSliver extends StatelessWidget {
 
     final heroPhoto = photos.first;
 
-    // FIX 1: Hero is 90% of screen, not 100%
-    final heroHeight = screenHeight * 0.9;
+    // Hero occupies most of the screen for stronger immersion.
+    final heroHeight = screenHeight * 0.94;
 
     // Single source for bio: Firestore 'about' field (mapped to profile.bio via service)
     // Use profile.bio as final source of truth
@@ -192,8 +192,8 @@ class _StorytellingFeedSliver extends StatelessWidget {
       ),
     );
 
-    // Gap after hero
-    contentBlocks.add(const SizedBox(height: 60));
+    // Tighter transition into profile details.
+    contentBlocks.add(const SizedBox(height: 32));
 
     // 2. ABOUT ME - Always second
     contentBlocks.add(
@@ -629,7 +629,7 @@ class _HeroPhotoBlock extends StatelessWidget {
                 child: Align(
                   alignment: Alignment.bottomCenter,
                   child: FractionallySizedBox(
-                    heightFactor: 0.50, // bottom 50% for better readability
+                    heightFactor: 0.60, // increase coverage for richer legibility
                     widthFactor: 1,
                     child: const DecoratedBox(
                       decoration: BoxDecoration(
@@ -674,9 +674,8 @@ class _HeroPhotoBlock extends StatelessWidget {
               ),
               // Name, Year, and Course text overlay - dynamic positioning based on screen height
               Positioned(
-                // Move slightly upward: use dynamic positioning (8-10% from bottom)
-                // Ensures balanced positioning on all screen sizes
-                bottom: height * (screenHeight < 700 ? 0.08 : screenHeight < 900 ? 0.09 : 0.10),
+                // Fixed premium placement for consistent cross-device alignment.
+                bottom: 68 + MediaQuery.of(context).padding.bottom * 0.3,
                 left: 22,
                 right: 22,
                 child: Transform.translate(
