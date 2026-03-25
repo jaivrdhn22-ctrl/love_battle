@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -100,51 +101,95 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(32),
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
               child: Container(
-                height: 78,
+                height: 56,
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.95),
+                  color: Colors.white.withOpacity(0.75),
                   borderRadius: BorderRadius.circular(32),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.20),
-                      blurRadius: 30,
-                      offset: const Offset(0, 12),
+                      color: Colors.white.withOpacity(0.26),
+                      blurRadius: 8,
+                      spreadRadius: -4,
+                      offset: const Offset(0, -2),
                     ),
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.10),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
+                      color: Colors.black.withOpacity(0.18),
+                      blurRadius: 18,
+                      spreadRadius: -2,
+                      offset: const Offset(0, 10),
                     ),
                   ],
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _PremiumNavItem(
-                      icon: Icons.auto_awesome_rounded,
-                      label: 'Discover',
-                      isSelected: _currentIndex == 0,
-                      onTap: () => _handleNavTap(0),
-                    ),
-                    _PremiumNavItem(
-                      icon: Icons.favorite_border_rounded,
-                      label: 'Interest',
-                      isSelected: _currentIndex == 1,
-                      onTap: () => _handleNavTap(1),
-                    ),
-                    _PremiumNavItem(
-                      icon: Icons.chat_bubble_rounded,
-                      label: 'Chat',
-                      isSelected: _currentIndex == 2,
-                      onTap: () => _handleNavTap(2),
-                    ),
-                  ],
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final indicatorX = -1.0 + _currentIndex.toDouble();
+
+                    return Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        AnimatedAlign(
+                          duration: const Duration(milliseconds: 320),
+                          curve: Curves.easeOutCubic,
+                          alignment: Alignment(indicatorX, 0),
+                          child: Container(
+                            width: 64,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.25),
+                              borderRadius: BorderRadius.circular(22),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 0,
+                          left: 10,
+                          right: 10,
+                          child: IgnorePointer(
+                            child: Container(
+                              height: 14,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(24),
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Colors.white.withOpacity(0.20),
+                                    Colors.white.withOpacity(0.0),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          children: [
+                            _PremiumNavItem(
+                              icon: CupertinoIcons.sparkles,
+                              isSelected: _currentIndex == 0,
+                              onTap: () => _handleNavTap(0),
+                            ),
+                            _PremiumNavItem(
+                              icon: CupertinoIcons.heart,
+                              isSelected: _currentIndex == 1,
+                              onTap: () => _handleNavTap(1),
+                            ),
+                            _PremiumNavItem(
+                              icon: CupertinoIcons.chat_bubble,
+                              isSelected: _currentIndex == 2,
+                              onTap: () => _handleNavTap(2),
+                            ),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
@@ -159,13 +204,11 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
 class _PremiumNavItem extends StatefulWidget {
   const _PremiumNavItem({
     required this.icon,
-    required this.label,
     required this.isSelected,
     required this.onTap,
   });
 
   final IconData icon;
-  final String label;
   final bool isSelected;
   final VoidCallback onTap;
 
@@ -210,6 +253,7 @@ class _PremiumNavItemState extends State<_PremiumNavItem>
   Widget build(BuildContext context) {
     final pinkColor = const Color(0xFFE88FA3);
     final unselectedColor = const Color(0xFF9B8F8F);
+    final targetOpacity = widget.isSelected ? 1.0 : 0.6;
 
     return Expanded(
       child: GestureDetector(
@@ -223,66 +267,63 @@ class _PremiumNavItemState extends State<_PremiumNavItem>
               child: child,
             );
           },
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Glow effect behind icon (only when selected)
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOut,
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: widget.isSelected
-                            ? [
-                                pinkColor.withOpacity(0.20),
-                                pinkColor.withOpacity(0.0),
-                              ]
-                            : [
-                                Colors.transparent,
-                                Colors.transparent,
-                              ],
-                      ),
-                      boxShadow: widget.isSelected
-                          ? [
-                              BoxShadow(
-                                color: pinkColor.withOpacity(0.30),
-                                blurRadius: 12,
-                                spreadRadius: 3,
-                              ),
-                            ]
-                          : [],
-                    ),
-                  ),
-                  // Icon
-                  Icon(
-                    widget.icon,
-                    size: 24,
-                    color: widget.isSelected ? pinkColor : unselectedColor,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              // Label
-              AnimatedDefaultTextStyle(
+          child: AnimatedOpacity(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
+            opacity: targetOpacity,
+            child: Center(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: widget.isSelected ? -1.5 : 0),
                 duration: const Duration(milliseconds: 220),
                 curve: Curves.easeOut,
-                style: TextStyle(
-                  fontSize: 12,
-                  letterSpacing: 0.3,
-                  fontWeight: widget.isSelected
-                      ? FontWeight.w600
-                      : FontWeight.w500,
-                  color: widget.isSelected ? pinkColor : unselectedColor,
+                builder: (context, value, child) {
+                  return Transform.translate(
+                    offset: Offset(0, value),
+                    child: child,
+                  );
+                },
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // Soft ambient aura behind icon (only when selected)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOut,
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: widget.isSelected
+                              ? [
+                                  pinkColor.withOpacity(0.14),
+                                  pinkColor.withOpacity(0.0),
+                                ]
+                              : [
+                                  Colors.transparent,
+                                  Colors.transparent,
+                                ],
+                        ),
+                        boxShadow: widget.isSelected
+                            ? [
+                                BoxShadow(
+                                  color: pinkColor.withOpacity(0.18),
+                                  blurRadius: 18,
+                                  spreadRadius: -2,
+                                ),
+                              ]
+                            : const [],
+                      ),
+                    ),
+                    Icon(
+                      widget.icon,
+                      size: 24,
+                      color: widget.isSelected ? pinkColor : unselectedColor,
+                    ),
+                  ],
                 ),
-                child: Text(widget.label),
               ),
-            ],
+            ),
           ),
         ),
       ),
