@@ -101,13 +101,13 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(32),
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
               child: Container(
-                height: 56,
+                height: 52,
                 decoration: BoxDecoration(
                   color: Colors.white.withOpacity(0.75),
                   borderRadius: BorderRadius.circular(32),
@@ -138,8 +138,8 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
                           curve: Curves.easeOutCubic,
                           alignment: Alignment(indicatorX, 0),
                           child: Container(
-                            width: 64,
-                            height: 40,
+                            width: 58,
+                            height: 36,
                             decoration: BoxDecoration(
                               color: Colors.white.withOpacity(0.25),
                               borderRadius: BorderRadius.circular(22),
@@ -289,8 +289,8 @@ class _PremiumNavItemState extends State<_PremiumNavItem>
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 220),
                       curve: Curves.easeOut,
-                      width: 38,
-                      height: 38,
+                      width: 34,
+                      height: 34,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         gradient: RadialGradient(
