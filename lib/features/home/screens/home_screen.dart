@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/state/social_state.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../../../core/enums/compatibility_tier.dart';
 import '../../../features/chats/screens/chat_detail_screen.dart';
 import '../../../features/destiny/destiny_queue_service.dart';
@@ -25,15 +26,6 @@ import '../../../shared/widgets/match_popup.dart';
 import '../../../shared/widgets/card.dart';
 import '../../../shared/widgets/amor_loader.dart';
 import '../../../features/music/widgets/expandable_music_button.dart';
-
-// AMOR Design System v1 Colors
-class _AmorColors {
-  static const Color primaryBrandPink = Color(0xFFE88FA3); // Logo, emotional highlights only
-  static const Color primaryMutedPink = Color(0xFFE39AA9); // Buttons and CTAs
-  static const Color backgroundBase = Color(0xFFFFF9F9); // Luxury White
-  static const Color textPrimary = Color(0xFF2F2A2A); // Warm dark
-  static const Color textSecondary = Color(0xFF9B8F8F); // Warm gray
-}
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.gender});
@@ -312,7 +304,7 @@ class _HomeScreenState extends State<HomeScreen> {
               border: Border.all(color: Colors.white, width: 2),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.18),
+                  color: context.colors.textPrimary.withOpacity(0.18),
                   blurRadius: 12,
                   offset: const Offset(0, 4),
                 ),
@@ -323,7 +315,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       fit: BoxFit.cover,
                     )
                   : null,
-              color: Colors.white,
+              color: context.colors.surface,
             ),
             child: photoUrl == null
                 ? const Icon(Icons.person, color: Colors.pink, size: 20)
@@ -337,7 +329,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _AmorColors.backgroundBase,
+      backgroundColor: context.colors.background,
       body: Stack(
         children: [
           // Main content layer (cards/status views)
@@ -359,8 +351,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     Text(
                       'Error loading profiles',
-                      style: AppThemeKit.bodyMedium.copyWith(
-                        color: _AmorColors.textPrimary,
+                      style: AppThemeKit.bodyMedium(context).copyWith(
+                        color: context.colors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 24),
@@ -806,14 +798,14 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
               Icon(
                 Icons.people_outline_rounded,
                 size: 64,
-                color: _AmorColors.textSecondary,
+                color: context.colors.textSecondary,
               ),
               const SizedBox(height: 24),
               Text(
                 'Profiles will appear here once verified.',
                 textAlign: TextAlign.center,
-                style: AppThemeKit.bodyMedium.copyWith(
-                  color: _AmorColors.textSecondary,
+                style: AppThemeKit.bodyMedium(context).copyWith(
+                  color: context.colors.textSecondary,
                   fontSize: 16,
                   fontWeight: FontWeight.w400,
                 ),
@@ -899,7 +891,7 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
                       decoration: BoxDecoration(
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(
+                            color: context.colors.textPrimary.withOpacity(
                               (0.08 + (_dragX.abs() / 2000)).clamp(0.08, 0.18),
                             ),
                             blurRadius: 20 + (_dragX.abs() / 20),
@@ -1030,14 +1022,14 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
                             children: [
                               _ActionButton(
                                 icon: Icons.close_rounded,
-                                color: _AmorColors.textSecondary,
+                                color: context.colors.textSecondary,
                                 onTap: () =>
                                     _triggerButtonSwipe(false, activeProfile),
                               ),
                               const SizedBox(width: 24),
                               _ActionButton(
                                 icon: Icons.favorite_rounded,
-                                color: _AmorColors.primaryMutedPink,
+                                color: context.colors.primary,
                                 onTap: () =>
                                     _triggerButtonSwipe(true, activeProfile),
                               ),
@@ -1060,14 +1052,14 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
                   Icon(
                     Icons.favorite_border_rounded,
                     size: 64,
-                    color: _AmorColors.textSecondary,
+                    color: context.colors.textSecondary,
                   ),
                   const SizedBox(height: 24),
                   Text(
                     "You've seen all profiles for now.\nNew drops arrive soon.",
                     textAlign: TextAlign.center,
-                    style: AppThemeKit.bodyMedium.copyWith(
-                      color: _AmorColors.textSecondary,
+                    style: AppThemeKit.bodyMedium(context).copyWith(
+                      color: context.colors.textSecondary,
                       fontSize: 16,
                       fontWeight: FontWeight.w400,
                     ),
@@ -1142,17 +1134,17 @@ class _ActionButtonState extends State<_ActionButton>
         width: 64,
         height: 64,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colors.surface,
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
-              color: _AmorColors.primaryBrandPink.withValues(alpha: 0.12),
+              color: context.colors.primary.withValues(alpha: 0.12),
               blurRadius: 16,
               offset: const Offset(0, 4),
               spreadRadius: -1,
             ),
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
+              color: context.colors.textPrimary.withValues(alpha: 0.06),
               blurRadius: 12,
               offset: const Offset(0, 2),
             ),
@@ -1197,13 +1189,13 @@ class _VisibilityBlockedView extends StatelessWidget {
               width: 96,
               height: 96,
               decoration: BoxDecoration(
-                color: _AmorColors.primaryMutedPink.withValues(alpha: 0.08),
+                color: context.colors.primary.withValues(alpha: 0.08),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 Icons.visibility_off_rounded,
                 size: 48,
-                color: _AmorColors.primaryMutedPink,
+                color: context.colors.primary,
               ),
             ),
             const SizedBox(height: 32),
@@ -1211,8 +1203,8 @@ class _VisibilityBlockedView extends StatelessWidget {
             Text(
               'Your profile is hidden.\nTurn on visibility to start matching.',
               textAlign: TextAlign.center,
-              style: AppThemeKit.bodyMedium.copyWith(
-                color: _AmorColors.textPrimary,
+              style: AppThemeKit.bodyMedium(context).copyWith(
+                color: context.colors.textPrimary,
                 fontSize: 18,
                 fontWeight: FontWeight.w500,
                 height: 1.4,
@@ -1292,17 +1284,17 @@ class _AmorButtonState extends State<_AmorButton>
         height: 54,
         padding: const EdgeInsets.symmetric(horizontal: 42),
         decoration: BoxDecoration(
-          color: _AmorColors.primaryMutedPink,
+          color: context.colors.primary,
           borderRadius: BorderRadius.circular(999),
           boxShadow: [
             BoxShadow(
-              color: _AmorColors.primaryBrandPink.withValues(alpha: 0.20),
+              color: context.colors.primary.withValues(alpha: 0.20),
               blurRadius: 28,
               offset: const Offset(0, 8),
               spreadRadius: -2,
             ),
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
+              color: context.colors.textPrimary.withValues(alpha: 0.08),
               blurRadius: 16,
               offset: const Offset(0, 4),
             ),
@@ -1316,7 +1308,7 @@ class _AmorButtonState extends State<_AmorButton>
             onTapCancel: _handleTapCancel,
             child: Center(
               child: DefaultTextStyle(
-                style: AppThemeKit.bodyMedium.copyWith(
+                style: AppThemeKit.bodyMedium(context).copyWith(
                   color: Colors.white,
                   fontSize: 16,
                   fontWeight: FontWeight.w500,

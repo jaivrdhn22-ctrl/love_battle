@@ -4,6 +4,7 @@ import 'package:flutter/services.dart'; // For haptic feedback
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../../../shared/services/match_service.dart';
 import '../../../shared/services/auth_service.dart';
 import '../models/profile_model.dart';
@@ -45,11 +46,11 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
         margin: const EdgeInsets.only(left: 16, right: 16, bottom: 20),
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colors.surface,
           borderRadius: BorderRadius.circular(28),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(.08),
+              color: context.colors.textPrimary.withOpacity(.08),
               blurRadius: 30,
               offset: const Offset(0, 10),
             ),
@@ -93,7 +94,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                           "You won't see each other again",
                           style: TextStyle(
                             fontSize: 13,
-                            color: Colors.grey,
+                            color: context.colors.textSecondary,
                           ),
                         ),
                       ],
@@ -109,11 +110,11 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
             Center(
               child: TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text(
+                child: Text(
                   "Cancel",
                   style: TextStyle(
                     fontSize: 15,
-                    color: Colors.black87,
+                    color: context.colors.textPrimary,
                   ),
                 ),
               ),
@@ -136,11 +137,11 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
           margin: EdgeInsets.only(left: 16, right: 16, bottom: 20),
           padding: EdgeInsets.all(22),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.colors.surface,
             borderRadius: BorderRadius.circular(28),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(.08),
+                color: context.colors.textPrimary.withOpacity(.08),
                 blurRadius: 30,
                 offset: Offset(0, 10),
               ),
@@ -155,7 +156,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                 height: 4,
                 margin: EdgeInsets.only(bottom: 18),
                 decoration: BoxDecoration(
-                  color: Colors.black12,
+                  color: context.colors.border,
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
@@ -186,7 +187,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                         "You won't see each other again",
                         style: TextStyle(
                           fontSize: 14,
-                          color: Colors.grey,
+                          color: context.colors.textSecondary,
                         ),
                       ),
                     ],
@@ -445,7 +446,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                           children: [
                             Text(
                               profile.name,
-                              style: AppThemeKit.headlineMedium.copyWith(
+                              style: AppThemeKit.headlineMedium(context).copyWith(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w600,
                                 letterSpacing: -0.3,
@@ -456,7 +457,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                             const SizedBox(height: 6),
                             Text(
                               '${profile.branch} • ${profile.year}',
-                              style: AppThemeKit.bodyLarge.copyWith(
+                              style: AppThemeKit.bodyLarge(context).copyWith(
                                 color: Colors.white.withOpacity(0.95),
                                 fontWeight: FontWeight.w400,
                               ),
@@ -501,14 +502,14 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
               },
               child: Container(
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: context.colors.surface,
                   borderRadius: const BorderRadius.only(
                     topLeft: Radius.circular(30),
                     topRight: Radius.circular(30),
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.06),
+                      color: context.colors.textPrimary.withOpacity(0.08),
                       blurRadius: 18,
                       offset: const Offset(0, -6),
                     ),
@@ -541,7 +542,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                           // About section
                           Text(
                             'About',
-                            style: AppThemeKit.headlineSmall.copyWith(
+                            style: AppThemeKit.headlineSmall(context).copyWith(
                               fontWeight: FontWeight.w600,
                               letterSpacing: -0.35,
                             ),
@@ -549,8 +550,8 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                           const SizedBox(height: 12),
                           Text(
                             profile.bio,
-                            style: AppThemeKit.bodyMedium.copyWith(
-                              color: AppColors.textPrimary.withOpacity(0.85),
+                            style: AppThemeKit.bodyMedium(context).copyWith(
+                              color: context.colors.textPrimary.withOpacity(0.85),
                               height: 1.65,
                             ),
                           ),
@@ -558,7 +559,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                             const SizedBox(height: 28),
                             Text(
                               'Interests',
-                              style: AppThemeKit.headlineSmall.copyWith(
+                              style: AppThemeKit.headlineSmall(context).copyWith(
                                 fontWeight: FontWeight.w600,
                                 letterSpacing: -0.35,
                               ),
@@ -577,20 +578,19 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                                             vertical: 6,
                                           ),
                                           decoration: BoxDecoration(
-                                            color: AppColors.surfaceVariant
-                                                .withOpacity(0.75),
+                                            color: context.colors.surface
+                                                .withOpacity(0.78),
                                             borderRadius:
                                                 BorderRadius.circular(20),
                                             border: Border.all(
-                                              color: Colors.black
-                                                  .withOpacity(0.04),
+                                              color: context.colors.border,
                                             ),
                                           ),
                                           child: Text(
                                             interest,
-                                            style: AppThemeKit.bodySmall
+                                            style: AppThemeKit.bodySmall(context)
                                                 .copyWith(
-                                              color: AppColors.textPrimary
+                                              color: context.colors.textPrimary
                                                   .withOpacity(0.85),
                                             ),
                                           ),

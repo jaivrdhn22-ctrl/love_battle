@@ -41,7 +41,7 @@ class GameAvailableLavenderBanner extends StatelessWidget {
                 children: [
                   Text(
                     'Start Soulmate Game',
-                    style: AppThemeKit.headlineSmall.copyWith(
+                    style: AppThemeKit.headlineSmall(context).copyWith(
                       color: AppThemeKit.onSecondary,
                       fontWeight: FontWeight.w600,
                     ),
@@ -49,7 +49,7 @@ class GameAvailableLavenderBanner extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     'Tap to play now',
-                    style: AppThemeKit.bodySmall.copyWith(
+                    style: AppThemeKit.bodySmall(context).copyWith(
                       color: AppThemeKit.onSecondary.withOpacity(0.9),
                     ),
                   ),

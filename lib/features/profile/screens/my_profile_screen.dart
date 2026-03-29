@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/constants/app_routes.dart';
 import '../../../core/data/dummy_data.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../../../core/state/user_state.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
@@ -23,12 +24,9 @@ const _kPinkLight = Color(0xFFF6C1CC);
 const _kPinkSoft = Color(0xFFFFF0F3);
 const _kLavender = Color(0xFFEFEAFF);
 const _kLavenderAccent = Color(0xFFB39DDB);
-const _kSurface = Color(0xFFFFFAFB);
-const _kCardBg = Colors.white;
 const _kTextPrimary = Color(0xFF1A1A2E);
 const _kTextSecondary = Color(0xFF6B6B80);
 const _kTextMuted = Color(0xFFAAAAAB);
-const _kDivider = Color(0xFFF0EEF5);
 
 const _kCardRadius = 28.0;
 const _kFieldRadius = 18.0;
@@ -244,7 +242,7 @@ class _MyProfileScreenState extends State<MyProfileScreen>
       context: context,
       builder: (context) {
         return AlertDialog(
-          backgroundColor: _kCardBg,
+          backgroundColor: context.colors.surface,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           title: const Text(
@@ -262,7 +260,7 @@ class _MyProfileScreenState extends State<MyProfileScreen>
               labelText: 'Interest',
               hintText: 'e.g. Badminton',
               filled: true,
-              fillColor: _kPinkSoft,
+              fillColor: context.colors.surface,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(_kFieldRadius),
                 borderSide: BorderSide.none,
@@ -456,7 +454,7 @@ class _MyProfileScreenState extends State<MyProfileScreen>
     final keyboardHeight = mediaQuery.viewInsets.bottom;
 
     return Scaffold(
-      backgroundColor: _kSurface,
+      backgroundColor: context.colors.background,
       extendBodyBehindAppBar: true,
       appBar: _buildAppBar(context),
       body: FadeTransition(
@@ -930,7 +928,7 @@ class _MyProfileScreenState extends State<MyProfileScreen>
             labelStyle: const TextStyle(
                 color: _kTextSecondary, fontSize: 13),
             filled: true,
-            fillColor: _kPinkSoft,
+            fillColor: context.colors.surface,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(_kFieldRadius),
               borderSide: BorderSide.none,
@@ -956,7 +954,7 @@ class _MyProfileScreenState extends State<MyProfileScreen>
       duration: const Duration(milliseconds: 300),
       margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
       decoration: BoxDecoration(
-        color: _kCardBg,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(_kCardRadius),
         boxShadow: [
           if (hasMusic)
@@ -968,7 +966,7 @@ class _MyProfileScreenState extends State<MyProfileScreen>
             )
           else
             BoxShadow(
-              color: Colors.black.withOpacity(0.06),
+              color: context.colors.textPrimary.withOpacity(0.06),
               blurRadius: 22,
               offset: const Offset(0, 8),
             ),
@@ -1273,11 +1271,11 @@ class _SectionCard extends StatelessWidget {
     return Container(
       margin: margin ?? EdgeInsets.zero,
       decoration: BoxDecoration(
-        color: _kCardBg,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(_kCardRadius),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.055),
+            color: context.colors.textPrimary.withOpacity(0.055),
             blurRadius: 24,
             offset: const Offset(0, 8),
           ),
@@ -1389,8 +1387,12 @@ class _InfoRow extends StatelessWidget {
 class _InfoDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return const Divider(
-        height: 1, thickness: 1, color: _kDivider, indent: 52);
+    return Divider(
+      height: 1,
+      thickness: 1,
+      color: context.colors.border,
+      indent: 52,
+    );
   }
 }
 
@@ -1435,7 +1437,7 @@ class _PremiumTextField extends StatelessWidget {
         hintStyle:
             const TextStyle(color: _kTextMuted, fontSize: 14),
         filled: true,
-        fillColor: _kPinkSoft,
+        fillColor: context.colors.surface,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(_kFieldRadius),
           borderSide: BorderSide.none,
@@ -1513,12 +1515,12 @@ class _InterestChipState extends State<_InterestChip>
                     colors: [_kPinkLight, _kPink],
                   )
                 : null,
-            color: widget.isSelected ? null : Colors.white,
+            color: widget.isSelected ? null : context.colors.surface,
             borderRadius: BorderRadius.circular(_kChipRadius),
             border: Border.all(
               color: widget.isSelected
                   ? Colors.transparent
-                  : _kDivider,
+                  : context.colors.border,
               width: 1.2,
             ),
             boxShadow: widget.isSelected
@@ -1643,8 +1645,8 @@ class _SaveButtonState extends State<_SaveButton>
                       )
                     : LinearGradient(
                         colors: [
-                          Colors.grey.shade200,
-                          Colors.grey.shade300,
+                          context.colors.surface,
+                          context.colors.border,
                         ],
                       ),
                 borderRadius: BorderRadius.circular(30),
@@ -1690,7 +1692,7 @@ class _SaveButtonState extends State<_SaveButton>
                             child: Container(
                               width: double.infinity,
                               height: 60,
-                              color: Colors.white,
+                              color: context.colors.surface,
                             ),
                           ),
                         );
@@ -1699,10 +1701,13 @@ class _SaveButtonState extends State<_SaveButton>
 
                   // Button content
                   widget.isSaving
-                      ? const SizedBox(
+                      ? SizedBox(
                           height: 24,
                           width: 24,
-                          child: AmorLoader(size: 20, color: Colors.white),
+                          child: AmorLoader(
+                            size: 20,
+                            color: context.colors.surface,
+                          ),
                         )
                       : Text(
                           isActive ? 'Save Changes' : 'No Changes',
@@ -1712,7 +1717,7 @@ class _SaveButtonState extends State<_SaveButton>
                             letterSpacing: 0.3,
                             color: isActive
                                 ? Colors.white
-                                : Colors.grey.shade400,
+                                : context.colors.textSecondary.withOpacity(0.7),
                           ),
                         ),
                 ],

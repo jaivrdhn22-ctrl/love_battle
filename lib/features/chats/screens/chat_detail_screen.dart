@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/constants/app_ui.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../../../shared/services/chat_service.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/presence_service.dart';
@@ -23,10 +26,7 @@ class ChatDetailArgs {
 // TYPING INDICATOR — Premium glass dots
 // ─────────────────────────────────────────────
 class _TypingIndicator extends StatefulWidget {
-  const _TypingIndicator({
-    required this.name,
-    required this.topMargin,
-  });
+  const _TypingIndicator({required this.name, required this.topMargin});
 
   final String name;
   final double topMargin;
@@ -56,8 +56,9 @@ class _TypingIndicatorState extends State<_TypingIndicator>
 
   @override
   Widget build(BuildContext context) {
-    final maxBubbleWidth =
-        (MediaQuery.sizeOf(context).width * 0.75).clamp(200, 340).toDouble();
+    final maxBubbleWidth = (MediaQuery.sizeOf(context).width * 0.75)
+        .clamp(200, 340)
+        .toDouble();
 
     return AnimatedBuilder(
       animation: _controller,
@@ -71,22 +72,24 @@ class _TypingIndicatorState extends State<_TypingIndicator>
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(20),
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 9,
+                  ),
                   decoration: BoxDecoration(
                     // Match incoming bubble feel while staying lightweight.
-                    color: AppThemeKit.surface.withOpacity(0.9),
+                    color: context.colors.surface.withOpacity(0.9),
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.035),
+                        color: context.colors.textPrimary.withOpacity(0.035),
                         blurRadius: 8,
                         offset: const Offset(0, 2),
                         spreadRadius: 0,
                       ),
                     ],
                     border: Border.all(
-                      color: Colors.white.withOpacity(0.5),
+                      color: context.colors.border.withOpacity(0.5),
                       width: 0.8,
                     ),
                   ),
@@ -96,10 +99,11 @@ class _TypingIndicatorState extends State<_TypingIndicator>
                       if (widget.name.trim().isNotEmpty) ...[
                         Text(
                           '${widget.name} is typing…',
-                          style: AppThemeKit.caption.copyWith(
+                          style: AppThemeKit.caption(context).copyWith(
                             fontSize: 12,
-                            color:
-                                AppThemeKit.textSecondary.withOpacity(0.42),
+                            color: context.colors.textSecondary.withOpacity(
+                              0.42,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -138,8 +142,7 @@ class _TypingIndicatorState extends State<_TypingIndicator>
           width: 7,
           height: 7,
           decoration: BoxDecoration(
-            color:
-                AppThemeKit.lavender.withOpacity(opacity.clamp(0.35, 0.85)),
+            color: AppThemeKit.lavender.withOpacity(opacity.clamp(0.35, 0.85)),
             shape: BoxShape.circle,
           ),
         ),
@@ -171,15 +174,12 @@ class _StableAppBar extends StatelessWidget implements PreferredSizeWidget {
       centerTitle: false,
       automaticallyImplyLeading: false,
       elevation: 0,
-      backgroundColor: AppThemeKit.surface,
+      backgroundColor: context.colors.surface,
       surfaceTintColor: Colors.transparent,
       shadowColor: Colors.transparent,
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(0.5),
-        child: Container(
-          height: 0.5,
-          color: Colors.black.withOpacity(0.06),
-        ),
+        child: Container(height: 0.5, color: context.colors.border),
       ),
       title: Stack(
         alignment: Alignment.center,
@@ -190,9 +190,9 @@ class _StableAppBar extends StatelessWidget implements PreferredSizeWidget {
             children: [
               Text(
                 profile.name,
-                style: AppThemeKit.bodyLarge.copyWith(
+                style: AppThemeKit.bodyLarge(context).copyWith(
                   fontWeight: FontWeight.w600,
-                  color: AppThemeKit.textPrimary,
+                  color: context.colors.textPrimary,
                   fontSize: 17,
                   letterSpacing: -0.2,
                 ),
@@ -230,14 +230,19 @@ class _AppBarSubtitle extends StatelessWidget {
   final bool showOnlineStatus;
   final bool isLoadingPrefs;
 
-  Widget _baseSubtitle({String? status, bool isOnline = false, bool isRecent = false}) {
+  Widget _baseSubtitle(
+    BuildContext context, {
+    String? status,
+    bool isOnline = false,
+    bool isRecent = false,
+  }) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           '${profile.branch} · ${profile.year}',
-          style: AppThemeKit.caption.copyWith(
-            color: AppThemeKit.textSecondary.withOpacity(0.55),
+          style: AppThemeKit.caption(context).copyWith(
+            color: context.colors.textSecondary.withOpacity(0.55),
             fontSize: 11.5,
             letterSpacing: 0.1,
           ),
@@ -254,12 +259,12 @@ class _AppBarSubtitle extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: isOnline
-                  ? const Color(0xFF34C759) // iOS green
-                  : AppThemeKit.textSecondary.withOpacity(0.35),
+                  ? context.colors.primary
+                  : context.colors.textSecondary.withOpacity(0.35),
               boxShadow: isOnline
                   ? [
                       BoxShadow(
-                        color: const Color(0xFF34C759).withOpacity(0.5),
+                        color: context.colors.primary.withOpacity(0.5),
                         blurRadius: 4,
                         spreadRadius: 1,
                       ),
@@ -270,18 +275,14 @@ class _AppBarSubtitle extends StatelessWidget {
           const SizedBox(width: 4),
           AnimatedDefaultTextStyle(
             duration: const Duration(milliseconds: 300),
-            style: AppThemeKit.caption.copyWith(
+            style: AppThemeKit.caption(context).copyWith(
               color: isOnline
-                  ? const Color(0xFF34C759)
-                  : AppThemeKit.rosePink.withOpacity(0.65),
+                  ? context.colors.primary
+                  : context.colors.textSecondary.withOpacity(0.65),
               fontSize: 11,
               fontWeight: FontWeight.w400,
             ),
-            child: Text(
-              status,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+            child: Text(status, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
         ],
       ],
@@ -293,7 +294,7 @@ class _AppBarSubtitle extends StatelessWidget {
     if (isLoadingPrefs || !showOnlineStatus) {
       return Padding(
         padding: const EdgeInsets.only(top: 3),
-        child: _baseSubtitle(),
+        child: _baseSubtitle(context),
       );
     }
 
@@ -306,20 +307,20 @@ class _AppBarSubtitle extends StatelessWidget {
             .snapshots(),
         builder: (context, presenceSnapshot) {
           if (!presenceSnapshot.hasData || !presenceSnapshot.data!.exists) {
-            return _baseSubtitle();
+            return _baseSubtitle(context);
           }
 
-          final data =
-              presenceSnapshot.data!.data() as Map<String, dynamic>?;
-          if (data == null) return _baseSubtitle();
+          final data = presenceSnapshot.data!.data() as Map<String, dynamic>?;
+          if (data == null) return _baseSubtitle(context);
 
           final isOnline = data['isOnline'] as bool? ?? false;
           final otherUserShowOnlineStatus =
               data['showOnlineStatus'] as bool? ?? true;
-          final lastActiveAt = data['lastActiveAt'] as Timestamp? ??
+          final lastActiveAt =
+              data['lastActiveAt'] as Timestamp? ??
               data['lastActive'] as Timestamp?;
 
-          if (!otherUserShowOnlineStatus) return _baseSubtitle();
+          if (!otherUserShowOnlineStatus) return _baseSubtitle(context);
 
           final presenceService = PresenceService();
           final presenceLabel = presenceService.getPresenceLabel(
@@ -329,12 +330,13 @@ class _AppBarSubtitle extends StatelessWidget {
             lastActiveAt: lastActiveAt,
           );
 
-          if (presenceLabel == null) return _baseSubtitle();
+          if (presenceLabel == null) return _baseSubtitle(context);
 
           if (presenceLabel == 'online') {
             return AnimatedSwitcher(
               duration: const Duration(milliseconds: 350),
               child: _baseSubtitle(
+                context,
                 status: 'Online now',
                 isOnline: true,
               ),
@@ -343,12 +345,13 @@ class _AppBarSubtitle extends StatelessWidget {
             return AnimatedSwitcher(
               duration: const Duration(milliseconds: 350),
               child: _baseSubtitle(
+                context,
                 status: 'Recently active',
                 isRecent: true,
               ),
             );
           }
-          return _baseSubtitle();
+          return _baseSubtitle(context);
         },
       ),
     );
@@ -419,16 +422,16 @@ class _StableInputBarState extends State<_StableInputBar>
     return Container(
       // Slight floating shadow from below
       decoration: BoxDecoration(
-        color: AppThemeKit.surface,
+        color: context.colors.surface,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.07),
+            color: context.colors.textPrimary.withOpacity(0.07),
             blurRadius: 20,
             offset: const Offset(0, -4),
             spreadRadius: 0,
           ),
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
+            color: context.colors.textPrimary.withOpacity(0.02),
             blurRadius: 4,
             offset: const Offset(0, -1),
             spreadRadius: 0,
@@ -447,13 +450,13 @@ class _StableInputBarState extends State<_StableInputBar>
                   duration: const Duration(milliseconds: 200),
                   curve: Curves.easeOut,
                   decoration: BoxDecoration(
-                    color: AppThemeKit.surfaceVariant,
+                    color: context.colors.surface,
                     borderRadius: BorderRadius.circular(26),
                     // Focus glow
                     boxShadow: _isFocused
                         ? [
                             BoxShadow(
-                              color: const Color(0xFFA78BFA).withOpacity(0.12),
+                              color: context.colors.primary.withOpacity(0.12),
                               blurRadius: 12,
                               spreadRadius: 1,
                               offset: Offset.zero,
@@ -462,7 +465,7 @@ class _StableInputBarState extends State<_StableInputBar>
                         : [],
                     border: Border.all(
                       color: _isFocused
-                          ? const Color(0xFFA78BFA).withOpacity(0.35)
+                          ? context.colors.primary.withOpacity(0.35)
                           : Colors.transparent,
                       width: 1,
                     ),
@@ -482,16 +485,19 @@ class _StableInputBarState extends State<_StableInputBar>
                     },
                     minLines: 1,
                     maxLines: 4,
-                    style: AppThemeKit.bodyMedium.copyWith(
+                    style: AppThemeKit.bodyMedium(context).copyWith(
                       fontSize: 15,
                       height: 1.45,
+                      color: context.colors.textPrimary,
                     ),
                     decoration: InputDecoration(
                       hintText: 'Message…',
-                      hintStyle: AppThemeKit.placeholderText.copyWith(
+                      hintStyle: AppThemeKit.placeholderText(context).copyWith(
                         fontSize: 15,
-                        color: AppThemeKit.textSecondary.withOpacity(0.45),
+                        color: context.colors.textSecondary.withOpacity(0.45),
                       ),
+                      filled: true,
+                      fillColor: context.colors.surface,
                       border: InputBorder.none,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 18,
@@ -522,28 +528,19 @@ class _StableInputBarState extends State<_StableInputBar>
                       height: 46,
                       decoration: BoxDecoration(
                         gradient: canSend
-                            ? const LinearGradient(
-                                colors: [
-                                  Color(0xFFBFA6F6),
-                                  Color(0xFFA78BFA),
-                                ],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              )
+                            ? AppColors.primaryActionGradient
                             : null,
-                        color: canSend
-                            ? null
-                            : const Color(0xFFE6E1EF),
-                        borderRadius: BorderRadius.circular(23),
+                        color: canSend ? null : context.colors.border,
+                        shape: BoxShape.circle,
                         boxShadow: canSend
                             ? [
                                 BoxShadow(
                                   color: const Color(
-                                    0xFFA78BFA,
-                                  ).withOpacity(0.25),
-                                  blurRadius: 10,
+                                    0xFFFF4D6D,
+                                  ).withOpacity(0.35),
+                                  blurRadius: 16,
                                   offset: const Offset(0, 3),
-                                  spreadRadius: 0,
+                                  spreadRadius: 1,
                                 ),
                               ]
                             : null,
@@ -553,13 +550,13 @@ class _StableInputBarState extends State<_StableInputBar>
                         shape: const CircleBorder(),
                         clipBehavior: Clip.antiAlias,
                         child: widget.isSending
-                            ? const Center(
+                            ? Center(
                                 child: SizedBox(
                                   width: 20,
                                   height: 20,
                                   child: AmorLoader(
                                     size: 16,
-                                    color: AppThemeKit.onPrimary,
+                                    color: context.colors.surface,
                                   ),
                                 ),
                               )
@@ -577,16 +574,17 @@ class _StableInputBarState extends State<_StableInputBar>
                                 containedInkWell: true,
                                 highlightShape: BoxShape.circle,
                                 radius: 16,
-                                splashColor:
-                                    AppThemeKit.onPrimary.withOpacity(0.14),
-                                highlightColor:
-                                    AppThemeKit.onPrimary.withOpacity(0.08),
+                                splashColor: context.colors.surface.withOpacity(
+                                  0.14,
+                                ),
+                                highlightColor: context.colors.surface
+                                    .withOpacity(0.08),
                                 child: Center(
                                   child: Icon(
                                     Icons.arrow_upward_rounded,
                                     color: canSend
-                                        ? AppThemeKit.onPrimary
-                                        : AppThemeKit.onPrimary.withOpacity(
+                                        ? context.colors.surface
+                                        : context.colors.surface.withOpacity(
                                             0.45,
                                           ),
                                     size: 21,
@@ -614,8 +612,6 @@ class _AnimatedMessageBubble extends StatefulWidget {
     required this.key,
     required this.message,
     required this.fromMe,
-    required this.isFirst,
-    required this.isSameSender,
     required this.shouldAnimate,
   }) : super(key: key);
 
@@ -623,13 +619,10 @@ class _AnimatedMessageBubble extends StatefulWidget {
   final Key key;
   final ChatMessage message;
   final bool fromMe;
-  final bool isFirst;
-  final bool isSameSender;
   final bool shouldAnimate;
 
   @override
-  State<_AnimatedMessageBubble> createState() =>
-      _AnimatedMessageBubbleState();
+  State<_AnimatedMessageBubble> createState() => _AnimatedMessageBubbleState();
 }
 
 class _AnimatedMessageBubbleState extends State<_AnimatedMessageBubble>
@@ -646,17 +639,17 @@ class _AnimatedMessageBubbleState extends State<_AnimatedMessageBubble>
       vsync: this,
       duration: const Duration(milliseconds: 220),
     );
-    _opacity = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut)
-        .drive(Tween(begin: 0.0, end: 1.0));
+    _opacity = CurvedAnimation(
+      parent: _ctrl,
+      curve: Curves.easeOut,
+    ).drive(Tween(begin: 0.0, end: 1.0));
     _slide = CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic).drive(
-      Tween(
-        begin: Offset(0, widget.fromMe ? 0.15 : 0.12),
-        end: Offset.zero,
-      ),
+      Tween(begin: Offset(0, widget.fromMe ? 0.15 : 0.12), end: Offset.zero),
     );
-    _scale = CurvedAnimation(parent: _ctrl, curve: Curves.easeOutBack).drive(
-      Tween(begin: widget.fromMe ? 0.92 : 0.96, end: 1.0),
-    );
+    _scale = CurvedAnimation(
+      parent: _ctrl,
+      curve: Curves.easeOutBack,
+    ).drive(Tween(begin: widget.fromMe ? 0.92 : 0.96, end: 1.0));
 
     if (widget.shouldAnimate) {
       // Tiny stagger so rapid messages don't all pop at once
@@ -676,28 +669,50 @@ class _AnimatedMessageBubbleState extends State<_AnimatedMessageBubble>
 
   @override
   Widget build(BuildContext context) {
-    final maxBubbleWidth =
-        (MediaQuery.sizeOf(context).width * 0.75).clamp(200, 340).toDouble();
-    final outgoingStart = Color.lerp(
-      const Color(0xFFE9D8FD),
-      Colors.white,
-      0.12,
-    )!;
-    final outgoingEnd = Color.lerp(
-      const Color(0xFFDCCBFF),
-      Colors.white,
-      0.12,
-    )!;
-    const outgoingTextColor = Color(0xFF3A2E4F);
+    final maxBubbleWidth = (MediaQuery.sizeOf(context).width * 0.75)
+        .clamp(200, 340)
+        .toDouble();
     final bubbleRadius = BorderRadius.only(
-      topLeft: const Radius.circular(22),
-      topRight: const Radius.circular(22),
+      topLeft: const Radius.circular(16),
+      topRight: const Radius.circular(16),
       bottomLeft: widget.fromMe
-          ? const Radius.circular(22)
-          : const Radius.circular(6),
+          ? const Radius.circular(16)
+          : const Radius.circular(4),
       bottomRight: widget.fromMe
-          ? const Radius.circular(6)
-          : const Radius.circular(22),
+          ? const Radius.circular(4)
+          : const Radius.circular(16),
+    );
+    final bubbleContent = Stack(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Text(
+            widget.message.text,
+            style: AppThemeKit.bodyMedium(context).copyWith(
+              color: widget.fromMe ? Colors.white : Colors.white70,
+              fontSize: 15,
+              height: 1.45,
+              fontWeight: widget.fromMe ? FontWeight.w500 : FontWeight.w400,
+              letterSpacing: 0.1,
+            ),
+            softWrap: true,
+          ),
+        ),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: bubbleRadius,
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.center,
+                  colors: [Colors.white.withOpacity(0.06), Colors.transparent],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
 
     return FadeTransition(
@@ -716,82 +731,36 @@ class _AnimatedMessageBubbleState extends State<_AnimatedMessageBubble>
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: maxBubbleWidth),
               child: Container(
-                margin: EdgeInsets.only(
-                  bottom: 6,
-                  top: widget.isFirst
-                      ? 0
-                      : (widget.isSameSender ? 4 : 10),
-                ),
+                margin: const EdgeInsets.symmetric(vertical: 4),
                 decoration: BoxDecoration(
                   gradient: widget.fromMe
-                      ? LinearGradient(
-                          colors: [
-                            outgoingStart,
-                            outgoingEnd,
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        )
-                      : LinearGradient(
-                          colors: [
-                            AppThemeKit.surface,
-                            Color.lerp(AppThemeKit.surface,
-                                AppThemeKit.surfaceVariant, 0.35)!,
-                          ],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                        ),
+                      ? AppColors.primaryActionGradient
+                      : null,
+                  color: widget.fromMe ? null : Colors.white.withOpacity(0.06),
                   borderRadius: bubbleRadius,
+                  border: widget.fromMe
+                      ? null
+                      : Border.all(color: Colors.white.withOpacity(0.08)),
                   boxShadow: [
                     BoxShadow(
                       color: widget.fromMe
-                          ? Colors.black.withOpacity(0.08)
-                          : Colors.black.withOpacity(0.05),
-                      blurRadius: widget.fromMe ? 14 : 8,
+                          ? const Color(0xFFFF4D6D).withOpacity(0.25)
+                          : context.colors.textPrimary.withOpacity(0.05),
+                      blurRadius: widget.fromMe ? 12 : 8,
                       offset: const Offset(0, 3),
                       spreadRadius: 0,
                     ),
                   ],
                 ),
-                child: Stack(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 11,
-                      ),
-                      child: Text(
-                        widget.message.text,
-                        style: AppThemeKit.bodyMedium.copyWith(
-                          color: widget.fromMe
-                              ? outgoingTextColor
-                              : AppThemeKit.textPrimary,
-                          fontSize: 15,
-                          height: 1.45,
-                          letterSpacing: 0.1,
+                child: widget.fromMe
+                    ? ClipRRect(
+                        borderRadius: bubbleRadius,
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+                          child: bubbleContent,
                         ),
-                        softWrap: true,
-                      ),
-                    ),
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: bubbleRadius,
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.center,
-                              colors: [
-                                Colors.white.withOpacity(0.05),
-                                Colors.transparent,
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                      )
+                    : bubbleContent,
               ),
             ),
           ),
@@ -1024,7 +993,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
 
     return Scaffold(
       // Premium-neutral background with no visible tint shift.
-      backgroundColor: const Color(0xFFF9F7F8),
+      backgroundColor: context.colors.background,
       extendBodyBehindAppBar: false,
       appBar: _StableAppBar(
         profile: profile,
@@ -1032,7 +1001,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
         isLoadingPrefs: _isLoadingPrefs,
       ),
       body: ColoredBox(
-        color: const Color(0xFFF9F7F8),
+        color: context.colors.background,
         child: SafeArea(
           child: Column(
             children: [
@@ -1042,9 +1011,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting &&
                         snapshot.data == null) {
-                      return const Center(
-                        child: AmorLoader(fullScreen: true),
-                      );
+                      return const Center(child: AmorLoader(fullScreen: true));
                     }
 
                     if (snapshot.hasError) {
@@ -1060,16 +1027,16 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                             const SizedBox(height: 16),
                             Text(
                               'Unable to load messages',
-                              style: AppThemeKit.bodyMedium.copyWith(
-                                color: AppThemeKit.error,
-                              ),
+                              style: AppThemeKit.bodyMedium(
+                                context,
+                              ).copyWith(color: AppThemeKit.error),
                             ),
                             const SizedBox(height: 8),
                             Text(
                               'Check your connection and try again',
-                              style: AppThemeKit.bodySmall.copyWith(
-                                color: AppThemeKit.textSecondary,
-                              ),
+                              style: AppThemeKit.bodySmall(
+                                context,
+                              ).copyWith(color: context.colors.textSecondary),
                             ),
                             const SizedBox(height: 16),
                             FilledButton(
@@ -1086,15 +1053,15 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                     final messages = snapshot.data ?? [];
 
                     if (messages.isEmpty) {
-                      return _EmptyConversationState(
-                        name: profile.name,
-                      );
+                      return _EmptyConversationState(name: profile.name);
                     }
 
-                    final lastMessage =
-                        messages.isNotEmpty ? messages.last : null;
+                    final lastMessage = messages.isNotEmpty
+                        ? messages.last
+                        : null;
                     final lastMessageId = lastMessage?.id;
-                    final hasNewMessage = lastMessageId != null &&
+                    final hasNewMessage =
+                        lastMessageId != null &&
                         lastMessageId != _lastMessageId;
 
                     if (hasNewMessage) {
@@ -1115,13 +1082,16 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                         WidgetsBinding.instance.addPostFrameCallback((_) {
                           if (mounted && _scroll.hasClients) {
                             _scrollToBottom(
-                                animate: !isFromMe, force: isFromMe);
+                              animate: !isFromMe,
+                              force: isFromMe,
+                            );
                           }
                         });
                       }
                     }
 
-                    if (!_hasInitializedMessageBaseline && messages.isNotEmpty) {
+                    if (!_hasInitializedMessageBaseline &&
+                        messages.isNotEmpty) {
                       _hasInitializedMessageBaseline = true;
 
                       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1141,8 +1111,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                     // Mark all as rendered after this frame
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       if (mounted) {
-                        _renderedMessageIds
-                            .addAll(messages.map((m) => m.id));
+                        _renderedMessageIds.addAll(messages.map((m) => m.id));
                       }
                     });
 
@@ -1155,14 +1124,14 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                           physics: const BouncingScrollPhysics(
                             parent: AlwaysScrollableScrollPhysics(),
                           ),
-                          padding:
-                              const EdgeInsets.fromLTRB(16, 20, 16, 12),
+                          padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
                           itemCount: messages.length + (isTyping ? 1 : 0),
                           reverse: false,
                           cacheExtent: 600,
                           itemBuilder: (context, index) {
                             if (index == messages.length && isTyping) {
-                              final isSameSenderAsPrevious = messages.isNotEmpty &&
+                              final isSameSenderAsPrevious =
+                                  messages.isNotEmpty &&
                                   messages.last.from == profile.id;
                               final topMargin = messages.isEmpty
                                   ? 0.0
@@ -1175,16 +1144,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
 
                             final m = messages[index];
                             final fromMe = m.from == currentUid;
-                            final isSameSender = index > 0 &&
-                                messages[index - 1].from == m.from;
                             final shouldAnimate = newIds.contains(m.id);
 
                             return _AnimatedMessageBubble(
                               key: Key(m.id),
                               message: m,
                               fromMe: fromMe,
-                              isFirst: index == 0,
-                              isSameSender: isSameSender,
                               shouldAnimate: shouldAnimate,
                             );
                           },
@@ -1253,7 +1218,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
 class _NoGlowScrollBehavior extends ScrollBehavior {
   @override
   Widget buildOverscrollIndicator(
-      BuildContext context, Widget child, ScrollableDetails details) {
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
     return child;
   }
 }
@@ -1284,12 +1252,14 @@ class _EmptyConversationStateState extends State<_EmptyConversationState>
       vsync: this,
       duration: const Duration(milliseconds: 600),
     );
-    _opacity =
-        CurvedAnimation(parent: _ctrl, curve: Curves.easeOut)
-            .drive(Tween(begin: 0.0, end: 1.0));
-    _slide =
-        CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic)
-            .drive(Tween(begin: const Offset(0, 0.08), end: Offset.zero));
+    _opacity = CurvedAnimation(
+      parent: _ctrl,
+      curve: Curves.easeOut,
+    ).drive(Tween(begin: 0.0, end: 1.0));
+    _slide = CurvedAnimation(
+      parent: _ctrl,
+      curve: Curves.easeOutCubic,
+    ).drive(Tween(begin: const Offset(0, 0.08), end: Offset.zero));
     Future.delayed(const Duration(milliseconds: 120), () {
       if (mounted) _ctrl.forward();
     });
@@ -1338,8 +1308,8 @@ class _EmptyConversationStateState extends State<_EmptyConversationState>
                 Text(
                   'Your story starts here',
                   textAlign: TextAlign.center,
-                  style: AppThemeKit.bodyLarge.copyWith(
-                    color: AppThemeKit.textPrimary.withOpacity(0.82),
+                  style: AppThemeKit.bodyLarge(context).copyWith(
+                    color: context.colors.textPrimary.withOpacity(0.82),
                     fontWeight: FontWeight.w600,
                     fontSize: 18,
                     letterSpacing: -0.3,
@@ -1349,8 +1319,8 @@ class _EmptyConversationStateState extends State<_EmptyConversationState>
                 Text(
                   'One message can change everything.\nSay something to ${widget.name}.',
                   textAlign: TextAlign.center,
-                  style: AppThemeKit.bodySmall.copyWith(
-                    color: AppThemeKit.textSecondary.withOpacity(0.6),
+                  style: AppThemeKit.bodySmall(context).copyWith(
+                    color: context.colors.textSecondary.withOpacity(0.6),
                     fontSize: 14,
                     height: 1.55,
                   ),

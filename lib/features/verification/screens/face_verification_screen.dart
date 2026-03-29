@@ -11,6 +11,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../../../shared/widgets/buttons.dart';
 import '../../../shared/services/user_service.dart';
 import '../services/face_matching_service.dart';
@@ -1236,7 +1237,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
         );
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFFFF9F9), // Discover theme base
+        backgroundColor: context.colors.background,
         body: Container(
         decoration: BoxDecoration(
           // Discover theme: Soft romantic pink gradient
@@ -1244,8 +1245,10 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              const Color(0xFFFFF9F9), // Luxury white
-              const Color(0xFFFDEFF3), // Very soft pink
+              context.colors.background,
+              Theme.of(context).brightness == Brightness.dark
+                  ? context.colors.background.withOpacity(0.96)
+                  : const Color(0xFFFDEFF3),
             ],
           ),
         ),

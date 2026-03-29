@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
@@ -199,6 +200,7 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: context.colors.background,
       body: Container(
         decoration: BoxDecoration(
           // Discover theme: Soft romantic pink gradient
@@ -206,8 +208,10 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              const Color(0xFFFFF9F9), // Luxury white
-              const Color(0xFFFDEFF3), // Very soft pink
+              context.colors.background,
+              Theme.of(context).brightness == Brightness.dark
+                  ? context.colors.background.withOpacity(0.96)
+                  : const Color(0xFFFDEFF3),
             ],
           ),
         ),

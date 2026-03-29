@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../core/constants/app_routes.dart';
 import '../core/theme/theme.dart';
+import '../core/theme/theme_extensions.dart';
 import '../shared/widgets/buttons.dart';
 
 /// Welcome / Front Page
@@ -137,6 +138,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: context.colors.background,
       body: AnimatedBuilder(
         animation: _backgroundWarmthAnimation,
         builder: (context, child) {
@@ -148,10 +150,12 @@ class _WelcomeScreenState extends State<WelcomeScreen>
           // Background reads as pure white at first glance, with subtle atmospheric warmth
           // No directional movement, no waves, no gradients sliding - just gentle color drift
           final ambientBlush = Color.lerp(
-            Color.lerp(Colors.white, AppThemeKit.rosePink, 0.008) ?? Colors.white, // Base subtle blush (0.8% rosePink)
-            Color.lerp(Colors.white, AppThemeKit.rosePink, 0.011) ?? Colors.white, // Slightly warmer (1.1% rosePink)
-            _backgroundWarmthAnimation.value,
-          ) ?? Colors.white;
+            context.colors.background,
+            AppThemeKit.rosePink.withOpacity(
+              Theme.of(context).brightness == Brightness.dark ? 0.18 : 0.06,
+            ),
+            0.04 + (_backgroundWarmthAnimation.value * 0.03),
+          ) ?? context.colors.background;
           
           return Container(
             // Flat background color that drifts gently - no gradients, no directional movement
@@ -181,7 +185,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                           opacity: _logoFadeAnimation.value,
                           child: Text(
                             'amor',
-                            style: AppThemeKit.headlineLarge.copyWith(
+                            style: AppThemeKit.headlineLarge(context).copyWith(
                               fontSize: 60,
                               fontWeight: FontWeight.w900,
                               color: AppThemeKit.rosePink,

@@ -72,7 +72,7 @@ class _GameGatewayBannerState extends State<GameGatewayBanner>
                   children: [
                     Text(
                       'Curiosity & Guess Games',
-                      style: AppThemeKit.headlineSmall.copyWith(
+                      style: AppThemeKit.headlineSmall(context).copyWith(
                         color: AppThemeKit.rosePink,
                         fontWeight: FontWeight.w600,
                       ),
@@ -82,7 +82,7 @@ class _GameGatewayBannerState extends State<GameGatewayBanner>
                     const SizedBox(height: 4),
                     Text(
                       'Discover your soulmate through games',
-                      style: AppThemeKit.bodySmall.copyWith(
+                      style: AppThemeKit.bodySmall(context).copyWith(
                         color: AppThemeKit.textSecondary,
                       ),
                       maxLines: 1,
@@ -189,7 +189,7 @@ class _GameAvailableBannerState extends State<GameAvailableBanner>
                   children: [
                     Text(
                       'Soulmate Game Available.',
-                      style: AppThemeKit.headlineSmall.copyWith(
+                      style: AppThemeKit.headlineSmall(context).copyWith(
                         color: AppThemeKit.onSecondary,
                         fontWeight: FontWeight.w600,
                       ),
@@ -199,7 +199,7 @@ class _GameAvailableBannerState extends State<GameAvailableBanner>
                     const SizedBox(height: 4),
                     Text(
                       'Tap to play now',
-                      style: AppThemeKit.bodySmall.copyWith(
+                      style: AppThemeKit.bodySmall(context).copyWith(
                         color: AppThemeKit.onSecondary.withOpacity(0.9),
                       ),
                       maxLines: 1,
@@ -285,7 +285,7 @@ class _VerifiedAmityBannerState extends State<VerifiedAmityBanner>
             Expanded(
               child: Text(
                 'Amity Verified • Real Names • Respectful Community.',
-                style: AppThemeKit.bodySmall.copyWith(
+                style: AppThemeKit.bodySmall(context).copyWith(
                   color: AppThemeKit.rosePink,
                   fontWeight: FontWeight.w600,
                   fontSize: 11,
@@ -370,7 +370,7 @@ class _ProfileMenuBannerState extends State<ProfileMenuBanner>
               const SizedBox(width: AppThemeKit.spacingSM),
               Text(
                 'Profile',
-                style: AppThemeKit.bodyMedium.copyWith(
+                style: AppThemeKit.bodyMedium(context).copyWith(
                   color: AppThemeKit.textPrimary,
                 ),
               ),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../controllers/global_audio_controller.dart';
 import '../data/services/music_api_service.dart';
 import '../data/models/profile_music_model.dart' as audio_model;
@@ -210,11 +211,11 @@ class _MusicPickerScreenState extends State<MusicPickerScreen> {
   Widget build(BuildContext context) {
     
     return Scaffold(
-      backgroundColor: AppThemeKit.background,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
         title: Text(
           'Choose Your Music',
-          style: AppThemeKit.headlineSmall.copyWith(
+          style: AppThemeKit.headlineSmall(context).copyWith(
             color: AppThemeKit.textPrimary,
           ),
         ),
@@ -233,7 +234,7 @@ class _MusicPickerScreenState extends State<MusicPickerScreen> {
               autofocus: true,
               decoration: InputDecoration(
                 hintText: 'Search for a song...',
-                hintStyle: AppThemeKit.bodyMedium.copyWith(
+                hintStyle: AppThemeKit.bodyMedium(context).copyWith(
                   color: AppThemeKit.textSecondary,
                 ),
                 prefixIcon: const Icon(
@@ -263,7 +264,7 @@ class _MusicPickerScreenState extends State<MusicPickerScreen> {
                   vertical: AppUI.sm,
                 ),
               ),
-              style: AppThemeKit.bodyMedium,
+              style: AppThemeKit.bodyMedium(context),
             ),
           ),
 
@@ -290,7 +291,7 @@ class _MusicPickerScreenState extends State<MusicPickerScreen> {
                               _searchController.text.isEmpty
                                   ? 'Search for your favorite song'
                                   : 'No results found',
-                              style: AppThemeKit.bodyMedium.copyWith(
+                              style: AppThemeKit.bodyMedium(context).copyWith(
                                 color: AppThemeKit.textSecondary,
                               ),
                             ),
@@ -400,7 +401,7 @@ class _TrackListItem extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: AppThemeKit.bodyLarge.copyWith(
+                    style: AppThemeKit.bodyLarge(context).copyWith(
                       fontWeight: FontWeight.w600,
                       color: AppThemeKit.textPrimary,
                     ),
@@ -410,7 +411,7 @@ class _TrackListItem extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     artist,
-                    style: AppThemeKit.bodySmall.copyWith(
+                    style: AppThemeKit.bodySmall(context).copyWith(
                       color: AppThemeKit.textSecondary,
                     ),
                     maxLines: 1,

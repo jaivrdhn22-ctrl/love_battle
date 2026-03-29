@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/state/user_state.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../../../shared/services/user_service.dart';
 import '../../chats/screens/chats_screen.dart';
 import '../../interests/screens/interests_screen.dart';
@@ -74,25 +75,23 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
       return const SizedBox.shrink();
     }
 
-    final theme = Theme.of(context);
-
     _tabs = <Widget>[
       Container(
-        color: theme.colorScheme.background,
+        color: context.colors.background,
         child: HomeScreen(gender: widget.gender),
       ),
       Container(
-        color: theme.colorScheme.background,
+        color: context.colors.background,
         child: const InterestsScreen(),
       ),
       Container(
-        color: theme.colorScheme.background,
+        color: context.colors.background,
         child: const ChatsScreen(),
       ),
     ];
 
     return Scaffold(
-      backgroundColor: theme.colorScheme.background,
+      backgroundColor: context.colors.background,
       body: PageView(
         controller: _controller,
         physics: const NeverScrollableScrollPhysics(),
@@ -109,17 +108,17 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
               child: Container(
                 height: 52,
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.75),
+                  color: context.colors.surface.withOpacity(0.75),
                   borderRadius: BorderRadius.circular(32),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.white.withOpacity(0.26),
+                      color: context.colors.surface.withOpacity(0.26),
                       blurRadius: 8,
                       spreadRadius: -4,
                       offset: const Offset(0, -2),
                     ),
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.18),
+                      color: context.colors.textPrimary.withOpacity(0.18),
                       blurRadius: 18,
                       spreadRadius: -2,
                       offset: const Offset(0, 10),
@@ -141,7 +140,7 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
                             width: 58,
                             height: 36,
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.25),
+                              color: context.colors.surface.withOpacity(0.25),
                               borderRadius: BorderRadius.circular(22),
                             ),
                           ),
@@ -159,8 +158,8 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
                                   begin: Alignment.topCenter,
                                   end: Alignment.bottomCenter,
                                   colors: [
-                                    Colors.white.withOpacity(0.20),
-                                    Colors.white.withOpacity(0.0),
+                                    context.colors.surface.withOpacity(0.20),
+                                    context.colors.surface.withOpacity(0.0),
                                   ],
                                 ),
                               ),
@@ -251,8 +250,8 @@ class _PremiumNavItemState extends State<_PremiumNavItem>
 
   @override
   Widget build(BuildContext context) {
-    final pinkColor = const Color(0xFFE88FA3);
-    final unselectedColor = const Color(0xFF9B8F8F);
+    final pinkColor = context.colors.primary;
+    final unselectedColor = context.colors.textSecondary;
     final targetOpacity = widget.isSelected ? 1.0 : 0.6;
 
     return Expanded(

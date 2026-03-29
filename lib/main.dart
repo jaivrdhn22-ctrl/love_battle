@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -8,6 +9,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'core/constants/app_routes.dart';
 import 'core/config/dev_flags.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_controller.dart';
 import 'screens/boot_shell_screen.dart';
 import 'shared/services/auth_service.dart';
 import 'shared/services/presence_service.dart';
@@ -30,7 +32,14 @@ Future<void> main() async {
     anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx4aGFndmR1b2hnY21ndGRveW9oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY3Mzg0NTgsImV4cCI6MjA4MjMxNDQ1OH0.oz0CushLv_gsGq_rWHADGl49j1k9mErYlCMQoF0N3z4',
   );
 
-  runApp(const AmorApp());
+  final themeController = ThemeController();
+
+  runApp(
+    ChangeNotifierProvider<ThemeController>.value(
+      value: themeController,
+      child: const AmorApp(),
+    ),
+  );
 }
 
 class AmorApp extends StatefulWidget {
@@ -168,12 +177,16 @@ class _AmorAppState extends State<AmorApp> {
 
   @override
   Widget build(BuildContext context) {
+    final controller = context.watch<ThemeController>();
+
     // ✅ SINGLE MaterialApp - NO FLICKER
     return MaterialApp(
       navigatorKey: _navigatorKey,
       title: 'Amor',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: controller.themeMode,
       home: const BootShellScreen(),
       onGenerateRoute: AppRoutes.onGenerateRoute,
       builder: (context, child) {

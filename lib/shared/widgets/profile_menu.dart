@@ -83,7 +83,7 @@ class ProfileMenuIcon extends StatelessWidget {
                   const SizedBox(width: AppThemeKit.spacingSM),
                   Text(
                     'Edit Profile',
-                    style: AppThemeKit.bodyMedium,
+                    style: AppThemeKit.bodyMedium(context),
                   ),
                 ],
               ),
@@ -100,7 +100,7 @@ class ProfileMenuIcon extends StatelessWidget {
                   const SizedBox(width: AppThemeKit.spacingSM),
                   Text(
                     'Logout',
-                    style: AppThemeKit.bodyMedium.copyWith(
+                    style: AppThemeKit.bodyMedium(context).copyWith(
                       color: AppThemeKit.error,
                     ),
                   ),

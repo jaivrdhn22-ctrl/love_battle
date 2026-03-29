@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_ui.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../../../shared/services/presence_service.dart';
 import '../../../shared/services/user_service.dart';
 
@@ -183,10 +184,10 @@ class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen>
     final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: theme.colorScheme.background,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: theme.colorScheme.background,
+        backgroundColor: context.colors.background,
         title: Text(
           'Privacy & Visibility',
           style: theme.textTheme.titleLarge?.copyWith(
@@ -228,11 +229,11 @@ class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen>
   Widget _buildProfileVisibilitySection(ThemeData theme) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(26),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: context.colors.textPrimary.withOpacity(0.05),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),
@@ -256,7 +257,7 @@ class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen>
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF1A1A1A),
+                    color: context.colors.textPrimary,
                   ),
                 ),
               ],
@@ -266,7 +267,7 @@ class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen>
               'Manage how your profile appears to others',
               style: theme.textTheme.bodySmall?.copyWith(
                 fontSize: 13,
-                color: Colors.grey.shade600,
+                color: context.colors.textSecondary,
               ),
             ),
             const SizedBox(height: 16),
@@ -370,11 +371,11 @@ class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen>
   Widget _buildPrivacyMessagingSection(ThemeData theme) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(26),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: context.colors.textPrimary.withOpacity(0.05),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),
@@ -398,7 +399,7 @@ class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen>
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF1A1A1A),
+                    color: context.colors.textPrimary,
                   ),
                 ),
               ],
@@ -408,7 +409,7 @@ class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen>
               'Control your activity visibility',
               style: theme.textTheme.bodySmall?.copyWith(
                 fontSize: 13,
-                color: Colors.grey.shade600,
+                color: context.colors.textSecondary,
               ),
             ),
             const SizedBox(height: 16),
@@ -498,13 +499,13 @@ class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen>
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: AppColors.primaryLight,
+              color: context.colors.primary.withOpacity(0.15),
               shape: BoxShape.circle,
             ),
             child: Icon(
               icon,
               size: 20,
-              color: AppColors.primary,
+              color: context.colors.primary,
             ),
           ),
           const SizedBox(width: 14),
@@ -525,7 +526,7 @@ class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen>
                   subtitle,
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontSize: 12,
-                    color: Colors.grey.shade600,
+                    color: context.colors.textSecondary,
                   ),
                 ),
               ],
@@ -536,8 +537,8 @@ class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen>
             child: Switch(
               value: value,
               onChanged: onChanged,
-              activeColor: AppColors.primary,
-              inactiveTrackColor: Colors.grey.shade300,
+              activeColor: context.colors.primary,
+              inactiveTrackColor: context.colors.border,
             ),
           ),
         ],

@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/widgets/buttons.dart';
@@ -212,18 +213,18 @@ class _VerificationScreenState extends State<VerificationScreen> with SingleTick
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppThemeKit.background,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
         elevation: 0,
         centerTitle: true,
         title: Text(
           AppText.verification,
-          style: AppThemeKit.bodyMedium.copyWith(
+          style: AppThemeKit.bodyMedium(context).copyWith(
             color: AppThemeKit.textSecondary,
             fontWeight: FontWeight.w400,
           ),
         ),
-        backgroundColor: AppThemeKit.background,
+        backgroundColor: context.colors.background,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios, size: 20),
           color: AppThemeKit.textPrimary,
@@ -248,7 +249,7 @@ class _VerificationScreenState extends State<VerificationScreen> with SingleTick
                         Text(
                           AppText.enterPhoneNumber,
                           textAlign: TextAlign.center,
-                          style: AppThemeKit.headlineSmall.copyWith(
+                          style: AppThemeKit.headlineSmall(context).copyWith(
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -256,7 +257,7 @@ class _VerificationScreenState extends State<VerificationScreen> with SingleTick
                         Text(
                           'We\'ll send you a verification code',
                           textAlign: TextAlign.center,
-                          style: AppThemeKit.bodyMedium.copyWith(
+                          style: AppThemeKit.bodyMedium(context).copyWith(
                             color: AppThemeKit.textSecondary,
                             fontWeight: FontWeight.w300,
                           ),
@@ -280,14 +281,14 @@ class _VerificationScreenState extends State<VerificationScreen> with SingleTick
                           padding: const EdgeInsets.only(top: 8),
                           child: Text(
                             _errorMessage!,
-                            style: AppThemeKit.errorText,
+                            style: AppThemeKit.errorText(context),
                           ),
                         ),
                     ] else ...[
                       Text(
                         AppText.enterOTP,
                         textAlign: TextAlign.center,
-                        style: AppThemeKit.headlineSmall.copyWith(
+                        style: AppThemeKit.headlineSmall(context).copyWith(
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -295,7 +296,7 @@ class _VerificationScreenState extends State<VerificationScreen> with SingleTick
                       Text(
                         'Enter the 6-digit code sent to\n+91 ${_phoneController.text}',
                         textAlign: TextAlign.center,
-                        style: AppThemeKit.bodyMedium.copyWith(
+                        style: AppThemeKit.bodyMedium(context).copyWith(
                           color: AppThemeKit.textSecondary,
                         ),
                       ),
@@ -376,7 +377,7 @@ class _VerificationScreenState extends State<VerificationScreen> with SingleTick
                           child: Text(
                             _errorMessage!,
                             textAlign: TextAlign.center,
-                            style: AppThemeKit.errorText,
+                            style: AppThemeKit.errorText(context),
                           ),
                         ),
                       // Resend link - de-emphasized, optional feel
@@ -392,7 +393,7 @@ class _VerificationScreenState extends State<VerificationScreen> with SingleTick
                         ),
                         child: Text(
                           _isResending ? 'Sending...' : AppText.resendOTP,
-                          style: AppThemeKit.bodySmall.copyWith(
+                          style: AppThemeKit.bodySmall(context).copyWith(
                             color: AppThemeKit.textSecondary.withOpacity(0.5),
                             fontWeight: FontWeight.w300,
                             fontSize: 12,
@@ -446,7 +447,7 @@ class _VerificationScreenState extends State<VerificationScreen> with SingleTick
                         ),
                         child: Text(
                           AppText.cancel,
-                          style: AppThemeKit.bodyMedium.copyWith(
+                          style: AppThemeKit.bodyMedium(context).copyWith(
                             fontSize: 13,
                             fontWeight: FontWeight.w300,
                             color: AppThemeKit.textSecondary.withOpacity(0.6),
@@ -497,7 +498,7 @@ class _SoftenedTextField extends StatelessWidget {
         if (labelText != null) ...[
           Text(
             labelText!,
-            style: AppThemeKit.labelMedium.copyWith(
+            style: AppThemeKit.labelMedium(context).copyWith(
               color: AppThemeKit.textSecondary,
             ),
           ),
@@ -511,10 +512,10 @@ class _SoftenedTextField extends StatelessWidget {
           inputFormatters: maxLength != null
               ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(maxLength)]
               : null,
-          style: AppThemeKit.bodyMedium,
+          style: AppThemeKit.bodyMedium(context),
           decoration: InputDecoration(
             hintText: hintText,
-            hintStyle: AppThemeKit.placeholderText,
+            hintStyle: AppThemeKit.placeholderText(context),
             prefixText: prefixText,
             prefixIcon: prefixIcon,
             counterText: maxLength != null ? '' : null,
@@ -559,7 +560,7 @@ class _SoftenedTextField extends StatelessWidget {
               horizontal: AppThemeKit.spacingMD,
               vertical: AppThemeKit.spacingMD,
             ),
-            errorStyle: AppThemeKit.errorText,
+            errorStyle: AppThemeKit.errorText(context),
           ),
         ),
       ],

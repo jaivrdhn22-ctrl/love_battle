@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../../../shared/services/like_service.dart';
 import '../../../shared/services/match_service.dart';
 import '../../../shared/services/user_service.dart';
@@ -33,8 +34,9 @@ class _InterestsScreenState extends State<InterestsScreen> {
     final currentUid = _authService.currentUser?.uid;
     if (currentUid == null) {
       return Scaffold(
+        backgroundColor: context.colors.background,
         appBar: AppBar(
-          backgroundColor: const Color(0xFFFFF9F9),
+          backgroundColor: context.colors.background,
           elevation: 0,
         ),
         body: const Center(
@@ -46,9 +48,9 @@ class _InterestsScreenState extends State<InterestsScreen> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        backgroundColor: const Color(0xFFFFF9F9),
+        backgroundColor: context.colors.background,
         appBar: AppBar(
-          backgroundColor: const Color(0xFFFFF9F9),
+          backgroundColor: context.colors.background,
           elevation: 0,
           bottom: TabBar(
             labelColor: AppThemeKit.rosePink,
@@ -114,7 +116,7 @@ class _InterestsListViewState extends State<_InterestsListView> {
                 children: [
                   Text(
                     'Error loading interests',
-                    style: AppThemeKit.bodyMedium.copyWith(
+                    style: AppThemeKit.bodyMedium(context).copyWith(
                       color: AppColors.error,
                     ),
                   ),
@@ -247,13 +249,18 @@ class _InterestsListViewState extends State<_InterestsListView> {
 
             return Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.colors.surface,
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.06),
+                    color: context.colors.textPrimary.withOpacity(0.06),
                     blurRadius: 20,
                     offset: const Offset(0, 10),
+                  ),
+                  BoxShadow(
+                    color: AppThemeKit.rosePink.withOpacity(0.06),
+                    blurRadius: 14,
+                    offset: const Offset(0, 4),
                   ),
                 ],
               ),
@@ -318,17 +325,17 @@ class _InterestsListViewState extends State<_InterestsListView> {
                             children: [
                               Text(
                                 profile.name,
-                                style: AppThemeKit.bodyLarge.copyWith(
+                                style: AppThemeKit.bodyLarge(context).copyWith(
                                   fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF2F2A2A),
+                                  color: context.colors.textPrimary,
                                   letterSpacing: -0.3,
                                 ),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 statusText,
-                                style: AppThemeKit.bodySmall.copyWith(
-                                  color: const Color(0xFF8E8E93),
+                                style: AppThemeKit.bodySmall(context).copyWith(
+                                  color: context.colors.textSecondary,
                                   fontWeight: FontWeight.w400,
                                 ),
                               ),
@@ -361,7 +368,7 @@ class _InterestsListViewState extends State<_InterestsListView> {
                                   const SizedBox(width: 12),
                                   Text(
                                     'Remove interest',
-                                    style: AppThemeKit.bodyMedium.copyWith(
+                                    style: AppThemeKit.bodyMedium(context).copyWith(
                                       color: AppColors.error,
                                     ),
                                   ),
@@ -403,18 +410,18 @@ class _InterestsListViewState extends State<_InterestsListView> {
         ),
         title: Text(
           'Remove interest?',
-          style: AppThemeKit.headlineSmall,
+          style: AppThemeKit.headlineSmall(context),
         ),
         content: Text(
           'This will remove your interest quietly.',
-          style: AppThemeKit.bodyMedium,
+          style: AppThemeKit.bodyMedium(context),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(
               'Cancel',
-              style: AppThemeKit.bodyMedium.copyWith(
+              style: AppThemeKit.bodyMedium(context).copyWith(
                 color: AppThemeKit.textSecondary,
               ),
             ),
@@ -426,7 +433,7 @@ class _InterestsListViewState extends State<_InterestsListView> {
             },
             child: Text(
               'Remove',
-              style: AppThemeKit.bodyMedium.copyWith(
+              style: AppThemeKit.bodyMedium(context).copyWith(
                 color: AppColors.error,
                 fontWeight: FontWeight.w600,
               ),
@@ -452,7 +459,7 @@ class _InterestsListViewState extends State<_InterestsListView> {
           SnackBar(
             content: Text(
               'Interest removed',
-              style: AppThemeKit.bodyMedium.copyWith(
+              style: AppThemeKit.bodyMedium(context).copyWith(
                 color: AppColors.onPrimary,
               ),
             ),
@@ -471,7 +478,7 @@ class _InterestsListViewState extends State<_InterestsListView> {
           SnackBar(
             content: Text(
               'Error removing interest',
-              style: AppThemeKit.bodyMedium.copyWith(
+              style: AppThemeKit.bodyMedium(context).copyWith(
                 color: AppColors.onError,
               ),
             ),

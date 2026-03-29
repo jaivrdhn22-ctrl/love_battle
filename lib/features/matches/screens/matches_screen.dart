@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/theme/theme.dart' show AppThemeKit;
+import '../../../core/theme/theme_extensions.dart';
 import '../../../shared/services/match_service.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/amor_loader.dart';
@@ -30,22 +30,24 @@ class _MatchesScreenState extends State<MatchesScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Container(
-        color: const Color(0xFFFDF6F8),
+        color: context.colors.background,
         child: Scaffold(
-          backgroundColor: const Color(0xFFFDF6F8),
+          backgroundColor: context.colors.background,
           appBar: null,
           extendBodyBehindAppBar: false,
           body: Stack(
             children: [
               Positioned.fill(
                 child: Container(
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        Color(0xFFFFF9F9),
-                        Color(0xFFFDEFF3),
+                        context.colors.background,
+                        Theme.of(context).brightness == Brightness.dark
+                            ? context.colors.background.withOpacity(0.96)
+                            : const Color(0xFFFDEFF3),
                       ],
                     ),
                   ),
@@ -136,11 +138,11 @@ class _MatchesScreenState extends State<MatchesScreen> {
                           return Container(
                             padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: context.colors.surface,
                               borderRadius: BorderRadius.circular(22),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withOpacity(0.06),
+                                  color: context.colors.textPrimary.withOpacity(0.06),
                                   blurRadius: 20,
                                   offset: const Offset(0, 10),
                                 ),
@@ -172,7 +174,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                                   textAlign: TextAlign.center,
                                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                         fontWeight: FontWeight.w600,
-                                        color: AppThemeKit.textPrimary,
+                                        color: context.colors.textPrimary,
                                       ),
                                 ),
                                 const SizedBox(height: 8),
@@ -180,7 +182,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                                   'Your story is just beginning ✨',
                                   textAlign: TextAlign.center,
                                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                        color: AppColors.textSecondary,
+                                        color: context.colors.textSecondary,
                                         height: 1.5,
                                       ),
                                 ),
@@ -233,11 +235,11 @@ class _MatchesScreenState extends State<MatchesScreen> {
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 18, vertical: 20),
                                         decoration: BoxDecoration(
-                                          color: Colors.white,
+                                          color: context.colors.surface,
                                           borderRadius: BorderRadius.circular(22),
                                           boxShadow: [
                                             BoxShadow(
-                                              color: Colors.black.withOpacity(0.06),
+                                              color: context.colors.textPrimary.withOpacity(0.06),
                                               blurRadius: 20,
                                               offset: const Offset(0, 10),
                                             ),
@@ -272,7 +274,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                                                       : null,
                                                   boxShadow: [
                                                     BoxShadow(
-                                                      color: Colors.black.withOpacity(0.08),
+                                                      color: context.colors.textPrimary.withOpacity(0.08),
                                                       blurRadius: 12,
                                                       offset: const Offset(0, 3),
                                                     ),
@@ -311,7 +313,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                                                         .textTheme
                                                         .bodySmall
                                                         ?.copyWith(
-                                                          color: AppColors.textSecondary
+                                                          color: context.colors.textSecondary
                                                               .withOpacity(0.75),
                                                         ),
                                                     maxLines: 1,

@@ -79,7 +79,7 @@ class SoulmateGameCardInterest extends StatelessWidget {
                       children: [
                         Text(
                           'Start Soulmate Game',
-                          style: AppThemeKit.headlineSmall.copyWith(
+                          style: AppThemeKit.headlineSmall(context).copyWith(
                             color: Colors.white,
                             fontWeight: FontWeight.w600,
                             height: 1.2,
@@ -91,7 +91,7 @@ class SoulmateGameCardInterest extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           'Someone special is waiting',
-                          style: AppThemeKit.bodySmall.copyWith(
+                          style: AppThemeKit.bodySmall(context).copyWith(
                             color: Colors.white.withOpacity(0.9),
                             fontWeight: FontWeight.w400,
                             height: 1.3,
@@ -196,7 +196,7 @@ class SoulmateGameCardInterest extends StatelessWidget {
                       children: [
                         Text(
                           'Soulmate Feature',
-                          style: AppThemeKit.headlineSmall.copyWith(
+                          style: AppThemeKit.headlineSmall(context).copyWith(
                             color: AppThemeKit.textPrimary,
                             fontWeight: FontWeight.w600,
                             height: 1.2,

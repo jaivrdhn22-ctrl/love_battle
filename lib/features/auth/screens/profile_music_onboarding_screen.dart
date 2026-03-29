@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/profile_music_card.dart';
@@ -208,14 +209,17 @@ class _ProfileMusicOnboardingScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: context.colors.background,
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              const Color(0xFFFFF9F9),
-              const Color(0xFFFDEFF3),
+              context.colors.background,
+              Theme.of(context).brightness == Brightness.dark
+                  ? context.colors.background.withOpacity(0.96)
+                  : const Color(0xFFFDEFF3),
             ],
           ),
         ),
@@ -239,7 +243,7 @@ class _ProfileMusicOnboardingScreenState
                           // Premium heading
                           Text(
                             'Choose your profile song',
-                            style: AppThemeKit.headlineLarge.copyWith(
+                            style: AppThemeKit.headlineLarge(context).copyWith(
                               fontSize: 32,
                               fontWeight: FontWeight.w700,
                               color: AppThemeKit.textPrimary,
@@ -251,7 +255,7 @@ class _ProfileMusicOnboardingScreenState
                           // Subtitle
                           Text(
                             'This plays when your profile appears',
-                            style: AppThemeKit.bodyLarge.copyWith(
+                            style: AppThemeKit.bodyLarge(context).copyWith(
                               fontSize: 16,
                               color: AppThemeKit.textSecondary,
                               letterSpacing: 0.2,
@@ -273,7 +277,7 @@ class _ProfileMusicOnboardingScreenState
                           Text(
                             'Optional • You can change this anytime',
                             textAlign: TextAlign.center,
-                            style: AppThemeKit.bodySmall.copyWith(
+                            style: AppThemeKit.bodySmall(context).copyWith(
                               color: AppThemeKit.textSecondary,
                               fontSize: 13,
                             ),
@@ -421,7 +425,7 @@ class _PremiumButtonState extends State<_PremiumButton>
                   )
                 : Text(
                     widget.label,
-                    style: AppThemeKit.bodyLarge.copyWith(
+                    style: AppThemeKit.bodyLarge(context).copyWith(
                       color: widget.isPrimary
                           ? Colors.white
                           : AppThemeKit.textSecondary,

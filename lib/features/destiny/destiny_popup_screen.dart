@@ -4,6 +4,7 @@ import 'dart:ui';
 import '../../core/constants/app_routes.dart';
 import '../../core/enums/compatibility_tier.dart';
 import '../../core/theme/theme.dart';
+import '../../core/theme/theme_extensions.dart';
 import 'destiny_queue_service.dart';
 
 /// Destiny Popup Screen — Final Polish (1% pass)
@@ -306,22 +307,35 @@ class _DestinyPopupScreenState extends State<DestinyPopupScreen>
   // ── Background ─────────────────────────────────────────────────────────────
 
   Widget _buildBackground() {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color background = context.colors.background;
     return Positioned.fill(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
         child: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFFFFF5F7),
-                Color(0xFFFCECF4),
-                Color(0xFFF0E6FA),
-                Color(0xFFFCECF0),
-              ],
-              stops: [0.0, 0.35, 0.70, 1.0],
-            ),
+          decoration: BoxDecoration(
+            gradient: isDark
+                ? LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      background,
+                      Color.lerp(background, Colors.black, 0.12) ?? background,
+                      Color.lerp(background, Colors.black, 0.18) ?? background,
+                    ],
+                    stops: const [0.0, 0.55, 1.0],
+                  )
+                : const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFFFFF5F7),
+                      Color(0xFFFCECF4),
+                      Color(0xFFF0E6FA),
+                      Color(0xFFFCECF0),
+                    ],
+                    stops: [0.0, 0.35, 0.70, 1.0],
+                  ),
           ),
         ),
       ),
@@ -499,8 +513,8 @@ class _DestinyPopupScreenState extends State<DestinyPopupScreen>
               fontWeight: FontWeight.w300,
               height: 1.32,
               letterSpacing: -0.2,
-              color: AppThemeKit.textPrimary,
-              fontFamily: AppThemeKit.headlineMedium.fontFamily,
+              color: context.colors.textPrimary,
+              fontFamily: AppThemeKit.headlineMedium(context).fontFamily,
             ),
           ),
         ),
@@ -525,8 +539,8 @@ class _DestinyPopupScreenState extends State<DestinyPopupScreen>
               fontWeight: FontWeight.w400,
               height: 1.72,
               letterSpacing: 0.15,
-              color: AppThemeKit.textSecondary.withOpacity(0.75),
-              fontFamily: AppThemeKit.bodyMedium.fontFamily,
+              color: context.colors.textSecondary.withOpacity(0.75),
+              fontFamily: AppThemeKit.bodyMedium(context).fontFamily,
             ),
           ),
         ),
@@ -562,7 +576,7 @@ class _DestinyPopupScreenState extends State<DestinyPopupScreen>
                       fontWeight: FontWeight.w400,
                       letterSpacing: 0.25,
                       color: AppThemeKit.textSecondary.withOpacity(0.45),
-                      fontFamily: AppThemeKit.bodyMedium.fontFamily,
+                      fontFamily: AppThemeKit.bodyMedium(context).fontFamily,
                     ),
                   ),
                 ),

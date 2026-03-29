@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'theme_extensions.dart';
 
 /// Premium UI Kit Theme
 /// Color distribution: Rose Pink 60%, Lavender 40%, Grey tones for body/metadata
@@ -49,98 +50,101 @@ class AppThemeKit {
   // Letter spacing +0.5 on headings, +0.2 on body
   
   // Headlines (Serif luxury font - Playfair Display, weight 600, letter spacing +0.5)
-  static TextStyle headlineLarge = GoogleFonts.playfairDisplay(
-    fontSize: 30,
-    fontWeight: FontWeight.w600,
-    height: 1.15,
-    letterSpacing: 0.5,
-    color: textPrimary,
-  );
+  static TextStyle headlineLarge(BuildContext context) =>
+      GoogleFonts.playfairDisplay(
+        fontSize: 30,
+        fontWeight: FontWeight.w600,
+        height: 1.15,
+        letterSpacing: 0.5,
+        color: context.colors.textPrimary,
+      );
   
-  static TextStyle headlineMedium = GoogleFonts.playfairDisplay(
-    fontSize: 26,
-    fontWeight: FontWeight.w600,
-    height: 1.18,
-    letterSpacing: 0.5,
-    color: textPrimary,
-  );
+  static TextStyle headlineMedium(BuildContext context) =>
+      GoogleFonts.playfairDisplay(
+        fontSize: 26,
+        fontWeight: FontWeight.w600,
+        height: 1.18,
+        letterSpacing: 0.5,
+        color: context.colors.textPrimary,
+      );
   
-  static TextStyle headlineSmall = GoogleFonts.playfairDisplay(
-    fontSize: 22,
-    fontWeight: FontWeight.w600,
-    height: 1.2,
-    letterSpacing: 0.5,
-    color: textPrimary,
-  );
+  static TextStyle headlineSmall(BuildContext context) =>
+      GoogleFonts.playfairDisplay(
+        fontSize: 22,
+        fontWeight: FontWeight.w600,
+        height: 1.2,
+        letterSpacing: 0.5,
+        color: context.colors.textPrimary,
+      );
   
   // Body text (Inter, weight 400, letter spacing +0.2)
-  static TextStyle bodyLarge = GoogleFonts.inter(
+  static TextStyle bodyLarge(BuildContext context) => GoogleFonts.inter(
     fontSize: 16,
     fontWeight: FontWeight.w400,
     height: 1.35,
     letterSpacing: 0.2,
-    color: textPrimary,
+    color: context.colors.textPrimary,
   );
   
-  static TextStyle bodyMedium = GoogleFonts.inter(
+  static TextStyle bodyMedium(BuildContext context) => GoogleFonts.inter(
     fontSize: 14,
     fontWeight: FontWeight.w400,
     height: 1.35,
     letterSpacing: 0.2,
-    color: textPrimary,
+    color: context.colors.textPrimary,
   );
   
-  static TextStyle bodySmall = GoogleFonts.inter(
+  static TextStyle bodySmall(BuildContext context) => GoogleFonts.inter(
     fontSize: 12,
     fontWeight: FontWeight.w400,
     height: 1.3,
     letterSpacing: 0.2,
-    color: textSecondary,
+    color: context.colors.textSecondary,
   );
   
   // Labels (for form fields, weight 400)
-  static TextStyle labelMedium = GoogleFonts.inter(
+  static TextStyle labelMedium(BuildContext context) => GoogleFonts.inter(
     fontSize: 14,
     fontWeight: FontWeight.w400,
     height: 1.25,
     letterSpacing: 0.2,
-    color: textPrimary,
+    color: context.colors.textPrimary,
   );
   
   // Error text (weight 300)
-  static TextStyle errorText = GoogleFonts.inter(
+  static TextStyle errorText(BuildContext context) => GoogleFonts.inter(
     fontSize: 12,
     fontWeight: FontWeight.w300,
     height: 1.3,
     letterSpacing: 0.2,
-    color: error,
+    color: Theme.of(context).colorScheme.error,
   );
   
   // Placeholder text (weight 300)
-  static TextStyle placeholderText = GoogleFonts.inter(
+  static TextStyle placeholderText(BuildContext context) => GoogleFonts.inter(
     fontSize: 14,
     fontWeight: FontWeight.w300,
     height: 1.35,
     letterSpacing: 0.2,
-    color: textSecondary,
+    color: context.colors.textSecondary,
   );
   
   // Subtitle / Year (weight 300, letter spacing +0.2)
-  static TextStyle subtitle = GoogleFonts.inter(
+  static TextStyle subtitle(BuildContext context) => GoogleFonts.inter(
     fontSize: 14,
     fontWeight: FontWeight.w300,
     height: 1.3,
     letterSpacing: 0.2,
-    color: textSecondary,
+    color: context.colors.textSecondary,
   );
   
   // Caption (weight 300, letter spacing +0.2)
-  static TextStyle caption = GoogleFonts.inter(
+  static TextStyle caption(BuildContext context) => GoogleFonts.inter(
     fontSize: 12,
     fontWeight: FontWeight.w300,
     height: 1.3,
     letterSpacing: 0.2,
-    color: textSecondary,
+    color: context.colors.textSecondary,
   );
 
   // ========== SPACING ==========

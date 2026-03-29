@@ -6,6 +6,7 @@ import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/data/dummy_data.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
@@ -273,7 +274,7 @@ class _InterestsScreenState extends State<InterestsScreen>
               // Title
               Text(
                 'Add your interest',
-                style: AppThemeKit.headlineSmall.copyWith(
+                style: AppThemeKit.headlineSmall(context).copyWith(
                   fontSize: 22,
                 ),
               ),
@@ -286,7 +287,7 @@ class _InterestsScreenState extends State<InterestsScreen>
                 maxLength: 24,
                 decoration: InputDecoration(
                   hintText: 'e.g. Street photography',
-                  hintStyle: AppThemeKit.placeholderText,
+                  hintStyle: AppThemeKit.placeholderText(context),
                   counterText: '',
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppUI.r16),
@@ -314,7 +315,7 @@ class _InterestsScreenState extends State<InterestsScreen>
                     vertical: AppUI.md,
                   ),
                 ),
-                style: AppThemeKit.bodyMedium,
+                style: AppThemeKit.bodyMedium(context),
               ),
               const SizedBox(height: AppUI.lg),
               // Add button
@@ -355,7 +356,7 @@ class _InterestsScreenState extends State<InterestsScreen>
                       child: Center(
                         child: Text(
                           'Add',
-                          style: AppThemeKit.bodyMedium.copyWith(
+                          style: AppThemeKit.bodyMedium(context).copyWith(
                             color: AppColors.onPrimary,
                             fontWeight: FontWeight.w600,
                           ),
@@ -385,10 +386,10 @@ class _InterestsScreenState extends State<InterestsScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: AppColors.background,
+        backgroundColor: context.colors.background,
         automaticallyImplyLeading: false,
       ),
       body: SafeArea(
@@ -413,7 +414,7 @@ class _InterestsScreenState extends State<InterestsScreen>
                         // Header Section
                         Text(
                           'What are you into?',
-                          style: AppThemeKit.headlineMedium.copyWith(
+                          style: AppThemeKit.headlineMedium(context).copyWith(
                             fontSize: 28,
                             fontWeight: FontWeight.w600,
                           ),
@@ -421,7 +422,7 @@ class _InterestsScreenState extends State<InterestsScreen>
                         const SizedBox(height: AppUI.xs),
                         Text(
                           'Choose at least 3 things you genuinely enjoy',
-                          style: AppThemeKit.subtitle.copyWith(
+                          style: AppThemeKit.subtitle(context).copyWith(
                             fontSize: 14,
                           ),
                         ),
@@ -429,7 +430,7 @@ class _InterestsScreenState extends State<InterestsScreen>
                         // Step indicator
                         Text(
                           'Step 2 of 2',
-                          style: AppThemeKit.caption.copyWith(
+                          style: AppThemeKit.caption(context).copyWith(
                             fontSize: 12,
                             color: AppColors.textSecondary,
                           ),
@@ -505,7 +506,7 @@ class _InterestsScreenState extends State<InterestsScreen>
                       padding: const EdgeInsets.only(bottom: AppUI.sm),
                       child: Text(
                         'Select at least 3 to continue',
-                        style: AppThemeKit.caption.copyWith(
+                        style: AppThemeKit.caption(context).copyWith(
                           fontSize: 12,
                           color: AppColors.textSecondary,
                         ),
@@ -587,7 +588,7 @@ class _InterestsScreenState extends State<InterestsScreen>
           ),
           child: Text(
             interest,
-            style: AppThemeKit.bodyMedium.copyWith(
+            style: AppThemeKit.bodyMedium(context).copyWith(
               fontSize: 14,
               fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
               color: isSelected
@@ -632,7 +633,7 @@ class _InterestsScreenState extends State<InterestsScreen>
               const SizedBox(width: AppUI.xs),
               Text(
                 'Add your own',
-                style: AppThemeKit.bodyMedium.copyWith(
+                style: AppThemeKit.bodyMedium(context).copyWith(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                   color: AppColors.textSecondary,

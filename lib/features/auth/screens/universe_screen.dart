@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../../../shared/services/user_service.dart';
 
 /// 2-second universe page after profile setup
@@ -61,7 +62,7 @@ class _UniverseScreenState extends State<UniverseScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppThemeKit.background,
+      backgroundColor: context.colors.background,
       body: FadeTransition(
         opacity: _fadeAnimation,
         child: Center(
@@ -70,7 +71,7 @@ class _UniverseScreenState extends State<UniverseScreen>
             child: Text(
               'Opening your campus universe…',
               textAlign: TextAlign.center,
-              style: AppThemeKit.headlineMedium.copyWith(
+              style: AppThemeKit.headlineMedium(context).copyWith(
                 fontWeight: FontWeight.w600,
                 color: AppThemeKit.lavender,
               ),

@@ -30,7 +30,7 @@ class GameReassuranceBanner extends StatelessWidget {
           Expanded(
             child: Text(
               'New campus universe game unlocked for you.',
-              style: AppThemeKit.bodyMedium.copyWith(
+              style: AppThemeKit.bodyMedium(context).copyWith(
                 color: AppThemeKit.rosePink,
               ),
             ),

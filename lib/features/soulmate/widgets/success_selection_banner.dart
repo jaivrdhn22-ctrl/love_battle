@@ -219,7 +219,7 @@ class _SuccessSelectionBannerState extends State<SuccessSelectionBanner>
                                 children: [
                                   Text(
                                     '✨ Someone from your universe',
-                                    style: AppThemeKit.headlineSmall.copyWith(
+                                    style: AppThemeKit.headlineSmall(context).copyWith(
                                       color: AppThemeKit.textPrimary
                                           .withOpacity(0.98),
                                       fontWeight: FontWeight.w800,
@@ -230,7 +230,7 @@ class _SuccessSelectionBannerState extends State<SuccessSelectionBanner>
                                   const SizedBox(height: 6),
                                   Text(
                                     'You found someone special',
-                                    style: AppThemeKit.bodyMedium.copyWith(
+                                    style: AppThemeKit.bodyMedium(context).copyWith(
                                       color: AppThemeKit.textSecondary
                                           .withOpacity(0.74),
                                       fontWeight: FontWeight.w500,

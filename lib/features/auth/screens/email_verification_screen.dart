@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/buttons.dart';
@@ -138,12 +139,12 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> with 
     final screenWidth = MediaQuery.of(context).size.width;
     
     return Scaffold(
-      backgroundColor: AppThemeKit.background,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
         elevation: 0,
         centerTitle: true,
         title: const Text('Verify Email'),
-        backgroundColor: AppThemeKit.background,
+        backgroundColor: context.colors.background,
       ),
       body: SafeArea(
         child: LayoutBuilder(
@@ -182,7 +183,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> with 
                     Text(
                       'Verify Your Amity Email',
                       textAlign: TextAlign.center,
-                      style: AppThemeKit.headlineSmall.copyWith(
+                      style: AppThemeKit.headlineSmall(context).copyWith(
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.7,
                       ),
@@ -192,7 +193,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> with 
                     Text(
                       'We need to verify that you\'re an Amity University student.',
                       textAlign: TextAlign.center,
-                      style: AppThemeKit.bodyMedium.copyWith(
+                      style: AppThemeKit.bodyMedium(context).copyWith(
                         color: AppThemeKit.textSecondary,
                       ),
                       maxLines: 2,
@@ -228,7 +229,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> with 
                             Expanded(
                               child: Text(
                                 _errorMessage!,
-                                style: AppThemeKit.errorText,
+                                style: AppThemeKit.errorText(context),
                               ),
                             ),
                           ],

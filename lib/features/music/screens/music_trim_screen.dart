@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../controllers/trim_audio_controller.dart';
 import '../widgets/segment_timeline_selector.dart';
 import '../data/services/music_api_service.dart';
@@ -167,11 +168,11 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
     // Show loading indicator if duration not loaded yet
     if (_totalDuration == null) {
       return Scaffold(
-        backgroundColor: AppThemeKit.background,
+        backgroundColor: context.colors.background,
         appBar: AppBar(
           title: Text(
             'Select Segment',
-            style: AppThemeKit.headlineSmall.copyWith(
+            style: AppThemeKit.headlineSmall(context).copyWith(
               color: AppThemeKit.textPrimary,
             ),
           ),
@@ -186,11 +187,11 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppThemeKit.background,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
         title: Text(
           'Select Segment',
-          style: AppThemeKit.headlineSmall.copyWith(
+          style: AppThemeKit.headlineSmall(context).copyWith(
             color: AppThemeKit.textPrimary,
           ),
         ),
@@ -252,7 +253,7 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
                           children: [
                             Text(
                               widget.title,
-                              style: AppThemeKit.headlineSmall.copyWith(
+                              style: AppThemeKit.headlineSmall(context).copyWith(
                                 fontSize: 20,
                               ),
                               maxLines: 2,
@@ -261,7 +262,7 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
                             const SizedBox(height: 4),
                             Text(
                               widget.artist,
-                              style: AppThemeKit.bodySmall.copyWith(
+                              style: AppThemeKit.bodySmall(context).copyWith(
                                 color: AppThemeKit.textSecondary,
                               ),
                               maxLines: 1,
@@ -294,7 +295,7 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
                         const SizedBox(width: AppUI.xs),
                         Text(
                           'Select 15-second segment',
-                          style: AppThemeKit.bodyMedium.copyWith(
+                          style: AppThemeKit.bodyMedium(context).copyWith(
                             color: AppThemeKit.rosePink,
                             fontWeight: FontWeight.w500,
                           ),
@@ -316,7 +317,7 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
                         // Start time
                         Text(
                           'Start: ${_formatDuration(_startMs)}',
-                          style: AppThemeKit.bodyLarge.copyWith(
+                          style: AppThemeKit.bodyLarge(context).copyWith(
                             fontWeight: FontWeight.w600,
                             color: AppThemeKit.textPrimary,
                           ),
@@ -337,7 +338,7 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
                         // Duration info
                         Text(
                           'Segment: ${_formatDuration(_startMs)} - ${_formatDuration(_startMs + _segmentDurationMs)}',
-                          style: AppThemeKit.bodySmall.copyWith(
+                          style: AppThemeKit.bodySmall(context).copyWith(
                             color: AppThemeKit.textSecondary,
                           ),
                         ),
@@ -414,7 +415,7 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
                               )
                             : Text(
                                 'Confirm Selection',
-                                style: AppThemeKit.bodyLarge.copyWith(
+                                style: AppThemeKit.bodyLarge(context).copyWith(
                                   fontWeight: FontWeight.w600,
                                   color: AppThemeKit.onPrimary,
                                 ),

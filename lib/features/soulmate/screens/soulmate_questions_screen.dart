@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/creating_universe_overlay.dart';
@@ -260,13 +261,13 @@ class _SoulmateQuestionsScreenState extends State<SoulmateQuestionsScreen>
     // Show loading while checking if already completed
     if (_isChecking) {
       return Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: context.colors.background,
         body: const Center(child: AmorLoader(fullScreen: true)),
       );
     }
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.colors.background,
       body: Stack(
         children: [
           SafeArea(

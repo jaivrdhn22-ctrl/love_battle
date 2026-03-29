@@ -153,7 +153,7 @@ class _PremiumWrongBannerState extends State<PremiumWrongBanner>
                 children: [
                   Text(
                     'You were so close ✨',
-                    style: AppThemeKit.headlineSmall.copyWith(
+                    style: AppThemeKit.headlineSmall(context).copyWith(
                       color: AppThemeKit.textPrimary.withOpacity(0.97),
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.2,
@@ -164,7 +164,7 @@ class _PremiumWrongBannerState extends State<PremiumWrongBanner>
                   const SizedBox(height: 8),
                   Text(
                     'Your missed soulmate is right there. Unlock to reveal them.',
-                    style: AppThemeKit.bodyMedium.copyWith(
+                    style: AppThemeKit.bodyMedium(context).copyWith(
                       color: AppThemeKit.textSecondary.withOpacity(0.78),
                       fontWeight: FontWeight.w500,
                       letterSpacing: 0.2,
@@ -261,7 +261,7 @@ class _PremiumWrongBannerState extends State<PremiumWrongBanner>
                           ),
                           child: Text(
                             'Keep Swiping',
-                            style: AppThemeKit.bodyMedium.copyWith(
+                            style: AppThemeKit.bodyMedium(context).copyWith(
                               color: AppThemeKit.textSecondary.withOpacity(0.72),
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.2,

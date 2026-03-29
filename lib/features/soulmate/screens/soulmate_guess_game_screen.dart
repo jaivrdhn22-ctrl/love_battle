@@ -1,10 +1,10 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../../../features/profile/models/profile_model.dart';
 import '../../../shared/services/like_service.dart';
 import '../../../shared/services/match_service.dart';
@@ -386,7 +386,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
         child: Container(
           padding: const EdgeInsets.all(28),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.72),
+            color: context.colors.surface.withOpacity(0.88),
             borderRadius: BorderRadius.circular(AppUI.r28),
             border: Border.all(
               color: AppThemeKit.rosePink.withOpacity(0.12),
@@ -413,7 +413,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
                 'No rare destiny detected right now.',
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: AppThemeKit.textPrimary,
+                  color: context.colors.textPrimary,
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -421,7 +421,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
               Text(
                 'Keep swiping… something magical might appear soon.',
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textSecondary,
+                  color: context.colors.textSecondary,
                   height: 1.5,
                 ),
                 textAlign: TextAlign.center,
@@ -460,6 +460,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: context.colors.background,
       appBar: AppBar(
         title: const Text('Soulmate Game'),
         centerTitle: true,
@@ -470,22 +471,34 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
       body: AnimatedBuilder(
         animation: _breathing,
         builder: (context, child) {
+          final isDark = Theme.of(context).brightness == Brightness.dark;
           return Container(
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color.lerp(
-                    const Color(0xFFFFF0F5),
-                    const Color(0xFFFDE8F0),
-                    _breathing.value * 0.4,
-                  )!,
-                  const Color(0xFFF3E5F5),
-                  Colors.white,
-                ],
-                stops: const [0.0, 0.45, 1.0],
-              ),
+              color: isDark ? context.colors.background : null,
+              gradient: isDark
+                  ? LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        context.colors.background,
+                        context.colors.accentGradient.colors.first.withOpacity(0.14),
+                        context.colors.background,
+                      ],
+                    )
+                  : LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color.lerp(
+                          const Color(0xFFFFF0F5),
+                          const Color(0xFFFDE8F0),
+                          _breathing.value * 0.4,
+                        )!,
+                        const Color(0xFFF3E5F5),
+                        Colors.white,
+                      ],
+                      stops: const [0.0, 0.45, 1.0],
+                    ),
             ),
             child: child,
           );
@@ -557,9 +570,9 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
                               const SizedBox(height: 20),
                               Text(
                                 'Pick 1 among 5',
-                                style: AppThemeKit.headlineMedium.copyWith(
+                                style: AppThemeKit.headlineMedium(context).copyWith(
                                   fontWeight: FontWeight.w700,
-                                  color: AppThemeKit.textPrimary,
+                                  color: context.colors.textPrimary,
                                   letterSpacing: 0.3,
                                 ),
                                 textAlign: TextAlign.center,
@@ -567,8 +580,8 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
                               const SizedBox(height: 12),
                               Text(
                                 'You have 1 free guess. Tap a profile to reveal your destiny.',
-                                style: AppThemeKit.bodyMedium.copyWith(
-                                  color: AppColors.textSecondary,
+                                style: AppThemeKit.bodyMedium(context).copyWith(
+                                  color: context.colors.textSecondary,
                                   fontWeight: FontWeight.w400,
                                   letterSpacing: 0.2,
                                   height: 1.4,
@@ -598,8 +611,8 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
                               const SizedBox(height: 24),
                               Text(
                                 'This game returns whenever a new soulmate joins your universe.',
-                                style: AppThemeKit.bodySmall.copyWith(
-                                  color: AppColors.textSecondary,
+                                style: AppThemeKit.bodySmall(context).copyWith(
+                                  color: context.colors.textSecondary,
                                   letterSpacing: 0.1,
                                   height: 1.4,
                                 ),
@@ -879,9 +892,9 @@ class _CircularProfileOptionState extends State<_CircularProfileOption>
                             widget.profile.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppThemeKit.bodyMedium.copyWith(
+                            style: AppThemeKit.bodyMedium(context).copyWith(
                               fontWeight: FontWeight.w600,
-                              color: AppThemeKit.textPrimary,
+                              color: context.colors.textPrimary,
                               letterSpacing: 0.2,
                             ),
                             textAlign: TextAlign.center,
@@ -894,9 +907,9 @@ class _CircularProfileOptionState extends State<_CircularProfileOption>
                             widget.profile.year,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppThemeKit.bodySmall.copyWith(
+                            style: AppThemeKit.bodySmall(context).copyWith(
                               fontWeight: FontWeight.w300,
-                              color: AppColors.textSecondary,
+                              color: context.colors.textSecondary,
                               letterSpacing: 0.1,
                             ),
                             textAlign: TextAlign.center,
@@ -1043,6 +1056,7 @@ class _ProfileCardState extends State<_ProfileCard> with TickerProviderStateMixi
             width: 110,
             height: 110,
             decoration: BoxDecoration(
+              color: context.colors.surface,
               borderRadius: BorderRadius.circular(AppUI.r28),
               border: Border.all(
                 color: widget.isRevealed
@@ -1050,7 +1064,7 @@ class _ProfileCardState extends State<_ProfileCard> with TickerProviderStateMixi
                         .withOpacity(0.45 + 0.15 * widget.celebrationScale.value)
                     : widget.isSelected
                         ? AppThemeKit.rosePink.withOpacity(0.38)
-                        : Colors.white.withOpacity(0.5),
+                        : context.colors.border,
                 width: widget.isSelected ? 2.5 : 1.5,
               ),
               boxShadow: [
@@ -1111,8 +1125,8 @@ class _ProfileCardState extends State<_ProfileCard> with TickerProviderStateMixi
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                           colors: [
-                            Colors.white.withOpacity(0.22),
-                            Colors.white.withOpacity(0.06),
+                            context.colors.surface.withOpacity(0.22),
+                            context.colors.surface.withOpacity(0.06),
                           ],
                         ),
                         borderRadius: BorderRadius.circular(AppUI.r28),

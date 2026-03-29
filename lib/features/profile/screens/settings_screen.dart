@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../music/controllers/global_audio_controller.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
+import '../../../core/theme/theme_extensions.dart';
+import '../../../core/theme/theme_controller.dart';
 import '../../../core/state/user_state.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
@@ -156,10 +159,10 @@ class _SettingsScreenState extends State<SettingsScreen>
     final bottomPadding = mediaQuery.padding.bottom;
 
     return Scaffold(
-      backgroundColor: theme.colorScheme.background,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: theme.colorScheme.background,
+        backgroundColor: context.colors.background,
         leading: IconButton(
           icon: Icon(
             Icons.arrow_back_rounded,
@@ -186,7 +189,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                 'Private. Secure. Under your control.',
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontSize: 13,
-                  color: Colors.grey.shade500,
+                  color: context.colors.textSecondary,
                   fontWeight: FontWeight.w400,
                 ),
               ),
@@ -218,6 +221,10 @@ class _SettingsScreenState extends State<SettingsScreen>
                   _buildPrivacyVisibilitySection(theme),
                   const SizedBox(height: 22),
 
+                  // Theme Section
+                  _buildDarkModeRow(theme),
+                  const SizedBox(height: 22),
+
                   // Profile Music
                   _buildProfileMusicRow(theme),
 
@@ -235,7 +242,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontSize: 12,
-                        color: Colors.grey.withOpacity(0.6),
+                        color: context.colors.textSecondary.withOpacity(0.6),
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -253,11 +260,11 @@ class _SettingsScreenState extends State<SettingsScreen>
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 28, 16, 0),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(30),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: context.colors.textPrimary.withOpacity(0.06),
             blurRadius: 25,
             offset: const Offset(0, 12),
           ),
@@ -320,7 +327,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                 : null,
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.15),
+                color: context.colors.textPrimary.withOpacity(0.15),
                 blurRadius: 10,
                 offset: const Offset(0, 2),
               ),
@@ -330,7 +337,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               ? Icon(
                   Icons.person_rounded,
                   size: 28,
-                  color: Colors.grey.shade400,
+                  color: context.colors.textSecondary.withOpacity(0.6),
                 )
               : null,
         ),
@@ -344,14 +351,14 @@ class _SettingsScreenState extends State<SettingsScreen>
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                   fontSize: 16,
-                  color: Colors.black87,
+                  color: context.colors.textPrimary,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 '${profile.branch} • ${profile.year}',
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: Colors.grey.shade500,
+                  color: context.colors.textSecondary,
                   fontSize: 13,
                   fontWeight: FontWeight.w400,
                 ),
@@ -377,7 +384,7 @@ class _SettingsScreenState extends State<SettingsScreen>
         Icon(
           icon,
           size: 18,
-          color: Colors.grey.shade500,
+          color: context.colors.textSecondary,
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -387,7 +394,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               Text(
                 label,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: Colors.grey.shade500,
+                  color: context.colors.textSecondary,
                   fontSize: 14,
                   fontWeight: FontWeight.w400,
                 ),
@@ -398,7 +405,9 @@ class _SettingsScreenState extends State<SettingsScreen>
                 style: theme.textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w500,
                   fontSize: 14,
-                  color: isNotSet ? Colors.grey.shade400 : Colors.grey.shade800,
+                  color: isNotSet
+                      ? context.colors.textSecondary.withOpacity(0.6)
+                      : context.colors.textPrimary,
                 ),
               ),
             ],
@@ -412,11 +421,11 @@ class _SettingsScreenState extends State<SettingsScreen>
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(26),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: context.colors.textPrimary.withOpacity(0.06),
             blurRadius: 25,
             offset: const Offset(0, 12),
           ),
@@ -434,7 +443,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               Icon(
                 Icons.visibility_rounded,
                 size: 20,
-                color: Colors.grey.shade600,
+                color: context.colors.textSecondary,
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -443,14 +452,14 @@ class _SettingsScreenState extends State<SettingsScreen>
                   style: theme.textTheme.bodyLarge?.copyWith(
                     fontWeight: FontWeight.w600,
                     fontSize: 15,
-                    color: Colors.black87,
+                    color: context.colors.textPrimary,
                   ),
                 ),
               ),
               Icon(
                 Icons.chevron_right_rounded,
                 size: 18,
-                color: Colors.grey.shade400,
+                color: context.colors.textSecondary.withOpacity(0.6),
               ),
             ],
           ),
@@ -464,11 +473,11 @@ class _SettingsScreenState extends State<SettingsScreen>
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(26),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: context.colors.textPrimary.withOpacity(0.06),
             blurRadius: 25,
             offset: const Offset(0, 12),
           ),
@@ -481,21 +490,21 @@ class _SettingsScreenState extends State<SettingsScreen>
             leading: Icon(
               Icons.music_note_rounded,
               size: 20,
-              color: Colors.grey.shade600,
+              color: context.colors.textSecondary,
             ),
             title: Text(
               'Profile Music',
               style: theme.textTheme.bodyLarge?.copyWith(
                 fontWeight: FontWeight.w600,
                 fontSize: 15,
-                color: Colors.black87,
+                color: context.colors.textPrimary,
               ),
             ),
             subtitle: Text(
               'Play music when viewing profiles',
               style: theme.textTheme.bodySmall?.copyWith(
                 fontSize: 13,
-                color: Colors.grey.shade600,
+                color: context.colors.textSecondary,
               ),
             ),
             trailing: Switch(
@@ -505,6 +514,45 @@ class _SettingsScreenState extends State<SettingsScreen>
               },
             ),
           );
+        },
+      ),
+    );
+  }
+
+  Widget _buildDarkModeRow(ThemeData theme) {
+    final themeController = context.watch<ThemeController>();
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        color: context.colors.surface,
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: [
+          BoxShadow(
+            color: context.colors.textPrimary.withOpacity(0.06),
+            blurRadius: 25,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: SwitchListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 2),
+        secondary: Icon(
+          Icons.dark_mode_rounded,
+          size: 20,
+          color: context.colors.textSecondary,
+        ),
+        title: Text(
+          'Dark Mode',
+          style: theme.textTheme.bodyLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+            fontSize: 15,
+            color: context.colors.textPrimary,
+          ),
+        ),
+        value: themeController.isDarkMode,
+        onChanged: (_) {
+          themeController.toggleTheme();
         },
       ),
     );
@@ -542,7 +590,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               Icon(
                 Icons.logout_outlined,
                 size: 20,
-                color: Colors.white,
+                color: context.colors.surface,
               ),
               const SizedBox(width: 10),
               Text(
@@ -550,7 +598,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                 style: theme.textTheme.labelLarge?.copyWith(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: Colors.white,
+                  color: context.colors.surface,
                   letterSpacing: 0.3,
                 ),
               ),

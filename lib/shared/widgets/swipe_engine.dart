@@ -776,7 +776,7 @@ class _SwipeCard extends StatelessWidget {
                               profile.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: AppThemeKit.headlineSmall.copyWith(
+                              style: AppThemeKit.headlineSmall(context).copyWith(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w600,
                                 fontSize: 26,
@@ -795,7 +795,7 @@ class _SwipeCard extends StatelessWidget {
                               '${profile.branch} • ${profile.year}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: AppThemeKit.subtitle.copyWith(
+                              style: AppThemeKit.subtitle(context).copyWith(
                                 color: Colors.white.withOpacity(0.85),
                                 fontWeight: FontWeight.w300,
                                 fontSize: 15,
@@ -834,7 +834,7 @@ class _SwipeCard extends StatelessWidget {
                               ),
                               child: Text(
                                 interest,
-                                style: AppThemeKit.caption.copyWith(
+                                style: AppThemeKit.caption(context).copyWith(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w300,
                                   fontSize: 12,

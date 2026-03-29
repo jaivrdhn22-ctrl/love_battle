@@ -172,7 +172,7 @@ class _ProfileMusicCardState extends State<ProfileMusicCard>
                 children: [
                   Text(
                     'Your Profile Song',
-                    style: AppThemeKit.headlineSmall.copyWith(
+                    style: AppThemeKit.headlineSmall(context).copyWith(
                       fontSize: 20,
                       fontWeight: FontWeight.w600,
                       color: AppThemeKit.textPrimary,
@@ -181,7 +181,7 @@ class _ProfileMusicCardState extends State<ProfileMusicCard>
                   const SizedBox(height: 4),
                   Text(
                     'Let your soulmate feel your vibe',
-                    style: AppThemeKit.bodyMedium.copyWith(
+                    style: AppThemeKit.bodyMedium(context).copyWith(
                       color: AppThemeKit.textSecondary,
                       fontSize: 13,
                     ),
@@ -211,7 +211,7 @@ class _ProfileMusicCardState extends State<ProfileMusicCard>
           child: Center(
             child: Text(
               'Choose Song',
-              style: AppThemeKit.bodyLarge.copyWith(
+              style: AppThemeKit.bodyLarge(context).copyWith(
                 color: Colors.white,
                 fontWeight: FontWeight.w600,
                 letterSpacing: 0.3,
@@ -274,7 +274,7 @@ class _ProfileMusicCardState extends State<ProfileMusicCard>
                 children: [
                   Text(
                     music.title,
-                    style: AppThemeKit.bodyLarge.copyWith(
+                    style: AppThemeKit.bodyLarge(context).copyWith(
                       fontWeight: FontWeight.w600,
                       color: AppThemeKit.textPrimary,
                     ),
@@ -284,7 +284,7 @@ class _ProfileMusicCardState extends State<ProfileMusicCard>
                   const SizedBox(height: 4),
                   Text(
                     music.artist,
-                    style: AppThemeKit.bodySmall.copyWith(
+                    style: AppThemeKit.bodySmall(context).copyWith(
                       color: AppThemeKit.textSecondary,
                     ),
                     maxLines: 1,
@@ -367,7 +367,7 @@ class _ProfileMusicCardState extends State<ProfileMusicCard>
         child: Center(
           child: Text(
             label,
-            style: AppThemeKit.bodyMedium.copyWith(
+            style: AppThemeKit.bodyMedium(context).copyWith(
               color: isPrimary ? Colors.white : AppThemeKit.textSecondary,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.2,

@@ -2,8 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/theme/theme.dart' show AppThemeKit;
+import '../../../../core/theme/theme_extensions.dart';
 import '../../../../features/profile/models/profile_model.dart';
 import '../../data/liked_you_repository.dart';
 
@@ -16,6 +15,7 @@ class LikedYouSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return StreamBuilder<List<AmityProfile>>(
       stream: LikedYouRepository().getLikedUsers(),
@@ -27,40 +27,51 @@ class LikedYouSection extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: _premiumPink.withOpacity(0.07),
-                blurRadius: 28,
-                spreadRadius: 0,
-                offset: const Offset(0, 10),
-              ),
-              BoxShadow(
-                color: Colors.black.withOpacity(0.03),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              stops: [0.0, 0.45, 1.0],
-              colors: [
-                Color(0xFFFFFBFC),
-                Color(0xFFFFF3F7),
-                Color(0xFFFFEBF2),
-              ],
-            ),
+            boxShadow: isDark
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.12),
+                      blurRadius: 30,
+                      spreadRadius: 0,
+                      offset: const Offset(0, 10),
+                    ),
+                  ]
+                : [
+                    BoxShadow(
+                      color: context.colors.textPrimary.withOpacity(0.08),
+                      blurRadius: 30,
+                      spreadRadius: 0,
+                      offset: const Offset(0, 10),
+                    ),
+                    BoxShadow(
+                      color: context.colors.textPrimary.withOpacity(0.03),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+            gradient: isDark
+                ? context.colors.accentGradient
+                : const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    stops: [0.0, 0.45, 1.0],
+                    colors: [
+                      Color(0xFFFFFBFC),
+                      Color(0xFFFFF3F7),
+                      Color(0xFFFFEBF2),
+                    ],
+                  ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              _buildHeader(theme, users, isLoading),
+              _buildHeader(context, theme, users, isLoading),
               const SizedBox(height: 14),
               if (isLoading)
                 const _ShimmerAvatarRow()
               else if (users.isEmpty)
-                _buildEmptyState(theme)
+                _buildEmptyState(context, theme)
               else
                 _buildAvatarList(context, users),
             ],
@@ -70,8 +81,8 @@ class LikedYouSection extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(
-      ThemeData theme, List<AmityProfile> users, bool isLoading) {
+  Widget _buildHeader(BuildContext context, ThemeData theme,
+      List<AmityProfile> users, bool isLoading) {
     final subtitle = isLoading
         ? '✨ Discovering who likes you…'
         : users.isEmpty
@@ -95,7 +106,7 @@ class LikedYouSection extends StatelessWidget {
         Text(
           subtitle,
           style: theme.textTheme.bodyMedium?.copyWith(
-            color: AppColors.textSecondary,
+              color: context.colors.textSecondary,
             height: 1.3,
           ),
         ),
@@ -138,7 +149,7 @@ class LikedYouSection extends StatelessWidget {
     );
   }
 
-  Widget _buildEmptyState(ThemeData theme) {
+  Widget _buildEmptyState(BuildContext context, ThemeData theme) {
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 4),
       child: Row(
@@ -159,7 +170,7 @@ class LikedYouSection extends StatelessWidget {
             child: Text(
               'Keep swiping — your admirers are on their way',
               style: theme.textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary.withOpacity(0.75),
+                color: context.colors.textSecondary.withOpacity(0.75),
                 height: 1.4,
               ),
             ),
@@ -179,18 +190,18 @@ class LikedYouSection extends StatelessWidget {
         return AlertDialog(
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          backgroundColor: Colors.white,
+          backgroundColor: context.colors.surface,
           title: Text(
             'AMOR Premium',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
-              color: AppThemeKit.textPrimary,
+              color: context.colors.textPrimary,
             ),
           ),
           content: Text(
             'See who liked you and unlock more powerful matching features. Premium is coming soon ✨',
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: AppColors.textSecondary,
+              color: context.colors.textSecondary,
               height: 1.4,
             ),
           ),
@@ -217,7 +228,7 @@ class LikedYouSection extends StatelessWidget {
               child: TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
                 style: TextButton.styleFrom(
-                  foregroundColor: AppColors.textSecondary,
+                  foregroundColor: context.colors.textSecondary,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18)),
                   padding: const EdgeInsets.symmetric(vertical: 12),
@@ -448,19 +459,19 @@ class _BlurredAvatar extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: Colors.white.withOpacity(0.18),
+                    color: context.colors.surface.withOpacity(0.18),
                     width: 1.0,
                   ),
                 ),
               ),
               _TappableScale(
                 onTap: onTap,
-                child: const ColoredBox(
+                child: ColoredBox(
                   color: Colors.transparent,
                   child: Center(
                     child: Icon(
                       Icons.lock_rounded,
-                      color: Colors.white,
+                      color: context.colors.surface,
                       size: 20,
                     ),
                   ),

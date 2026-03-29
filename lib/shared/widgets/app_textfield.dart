@@ -44,7 +44,7 @@ class AppTextField extends StatelessWidget {
         if (labelText != null) ...[
           Text(
             labelText!,
-            style: AppThemeKit.labelMedium,
+            style: AppThemeKit.labelMedium(context),
           ),
           const SizedBox(height: AppThemeKit.spacingSM),
         ],
@@ -61,10 +61,10 @@ class AppTextField extends StatelessWidget {
           inputFormatters: maxLength != null
               ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(maxLength)]
               : null,
-          style: AppThemeKit.bodyMedium,
+          style: AppThemeKit.bodyMedium(context),
           decoration: InputDecoration(
             hintText: hintText,
-            hintStyle: AppThemeKit.placeholderText,
+            hintStyle: AppThemeKit.placeholderText(context),
             prefixText: prefixText,
             prefixIcon: prefixIcon,
             counterText: maxLength != null ? '' : null,
@@ -109,7 +109,7 @@ class AppTextField extends StatelessWidget {
               horizontal: AppThemeKit.spacingMD,
               vertical: AppThemeKit.spacingMD,
             ),
-            errorStyle: AppThemeKit.errorText,
+            errorStyle: AppThemeKit.errorText(context),
           ),
         ),
       ],

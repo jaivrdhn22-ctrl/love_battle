@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../../../core/state/user_state.dart';
 import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/user_service.dart';
@@ -93,6 +94,7 @@ class _LoginScreenState extends State<LoginScreen> with SafeStateResetMixin {
     final theme = Theme.of(context);
 
     return Scaffold(
+      backgroundColor: context.colors.background,
       appBar: AppBar(
         title: const Text(AppText.login),
         centerTitle: true,

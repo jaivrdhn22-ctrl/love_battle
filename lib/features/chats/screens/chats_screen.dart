@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/constants/app_routes.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/chat_service.dart';
 import '../../../shared/services/match_service.dart';
@@ -93,40 +94,40 @@ class _ChatsScreenState extends State<ChatsScreen> {
 
     // Show loading while privacy setting is being loaded
     if (_isLoadingPrivacySetting) {
-      return const Scaffold(
-        backgroundColor: Color(0xFFFFF9F9),
+      return Scaffold(
+        backgroundColor: context.colors.background,
         body: Center(
-          child: AmorLoader(fullScreen: true),
+          child: const AmorLoader(fullScreen: true),
         ),
       );
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFFF9F9),
+      backgroundColor: context.colors.background,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'Chat',
-              style: AppThemeKit.headlineSmall.copyWith(
+              style: AppThemeKit.headlineSmall(context).copyWith(
                 fontSize: 24,
                 fontWeight: FontWeight.w600,
                 letterSpacing: -0.3,
-                color: const Color(0xFF2F2A2A),
+                color: context.colors.textPrimary,
               ),
             ),
             Text(
               'Your conversations',
-              style: AppThemeKit.bodySmall.copyWith(
-                color: const Color(0xFF8E8E93),
+              style: AppThemeKit.bodySmall(context).copyWith(
+                color: context.colors.textSecondary,
                 fontSize: 12,
                 fontWeight: FontWeight.w400,
               ),
             ),
           ],
         ),
-        backgroundColor: const Color(0xFFFFF9F9),
+        backgroundColor: context.colors.background,
         elevation: 0,
       ),
       body: SafeArea(
@@ -148,7 +149,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
                   children: [
                     Text(
                       'Error loading chats',
-                      style: AppThemeKit.bodyMedium.copyWith(
+                      style: AppThemeKit.bodyMedium(context).copyWith(
                         color: AppThemeKit.error,
                       ),
                     ),
@@ -273,11 +274,11 @@ class _ChatListItem extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: context.colors.surface,
                     borderRadius: BorderRadius.circular(22),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.06),
+                        color: context.colors.textPrimary.withOpacity(0.06),
                         blurRadius: 20,
                         offset: const Offset(0, 10),
                       ),
@@ -301,13 +302,13 @@ class _ChatListItem extends StatelessWidget {
                                     )
                                   : null,
                               color: avatarUrl.isEmpty
-                                  ? AppThemeKit.surfaceVariant
+                                  ? context.colors.surface
                                   : null,
                             ),
                             child: avatarUrl.isEmpty
                                 ? Icon(
                                     Icons.person_rounded,
-                                    color: AppThemeKit.textDisabled,
+                                    color: context.colors.textSecondary,
                                     size: 28,
                                   )
                                 : null,
@@ -332,10 +333,10 @@ class _ChatListItem extends StatelessWidget {
                           children: [
                             Text(
                               profile.name,
-                              style: AppThemeKit.bodyMedium.copyWith(
+                              style: AppThemeKit.bodyMedium(context).copyWith(
                                 fontWeight: FontWeight.w600,
                                 fontSize: 15,
-                                color: const Color(0xFF2F2A2A),
+                                color: context.colors.textPrimary,
                                 letterSpacing: -0.3,
                               ),
                               maxLines: 1,
@@ -346,9 +347,9 @@ class _ChatListItem extends StatelessWidget {
                               lastMessage.isNotEmpty
                                   ? lastMessage
                                   : 'Tap to start chatting',
-                              style: AppThemeKit.bodySmall.copyWith(
+                              style: AppThemeKit.bodySmall(context).copyWith(
                                 fontSize: 13,
-                                color: const Color(0xFF8E8E93),
+                                color: context.colors.textSecondary,
                                 fontWeight: FontWeight.w400,
                                 height: 1.3,
                               ),
@@ -366,9 +367,9 @@ class _ChatListItem extends StatelessWidget {
                           if (lastMessageAt != null)
                             Text(
                               formatTimestamp(lastMessageAt!),
-                              style: AppThemeKit.caption.copyWith(
+                              style: AppThemeKit.caption(context).copyWith(
                                 fontSize: 11,
-                                color: AppThemeKit.textSecondary.withOpacity(0.6),
+                                color: context.colors.textSecondary.withOpacity(0.6),
                               ),
                             ),
                           if (unreadCount > 0) ...[
@@ -379,7 +380,7 @@ class _ChatListItem extends StatelessWidget {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: AppThemeKit.rosePink.withOpacity(0.9),
+                                color: context.colors.primary.withOpacity(0.9),
                                 shape: BoxShape.circle,
                               ),
                               constraints: const BoxConstraints(
@@ -389,10 +390,10 @@ class _ChatListItem extends StatelessWidget {
                               child: Center(
                                 child: Text(
                                   unreadCount > 99 ? '99+' : '$unreadCount',
-                                  style: AppThemeKit.caption.copyWith(
+                                  style: AppThemeKit.caption(context).copyWith(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w600,
-                                    color: Colors.white,
+                                    color: context.colors.surface,
                                   ),
                                 ),
                               ),

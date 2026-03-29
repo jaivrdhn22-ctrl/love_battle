@@ -3,17 +3,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../core/constants/app_routes.dart';
 import '../../core/constants/app_ui.dart';
 import '../../core/theme/theme.dart';
+import '../../core/theme/theme_extensions.dart';
 import '../../features/profile/models/profile_model.dart';
 import '../../features/profile/screens/photo_viewer_screen.dart';
 import '../../features/music/controllers/global_audio_controller.dart';
 import '../../features/music/data/models/profile_music_model.dart' as audio_model;
-
-// AMOR Design System v1 Colors
-class _AmorColors {
-  static const Color backgroundBase = Color(0xFFFFF9F9); // Luxury White
-  static const Color textPrimary = Color(0xFF2F2A2A); // Warm dark
-  static const Color textSecondary = Color(0xFF9B8F8F); // Warm gray
-}
 
 /// Bumble-like Discover Profile Card
 /// Clean, deterministic layout with content-driven sizing
@@ -117,7 +111,7 @@ class _PremiumProfileCardState extends State<PremiumProfileCard>
     }
     
     return Container(
-      color: _AmorColors.backgroundBase,
+      color: context.colors.background,
       child: Stack(
           children: [
             CustomScrollView(
@@ -206,17 +200,17 @@ class _StorytellingFeedSliver extends StatelessWidget {
               children: [
                 Text(
                   'A little about me',
-                  style: AppThemeKit.headlineSmall.copyWith(
+                  style: AppThemeKit.headlineSmall(context).copyWith(
                     fontWeight: FontWeight.w600,
-                    color: _AmorColors.textPrimary,
+                    color: context.colors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 16),
                 Text(
                   bioText,
-                  style: AppThemeKit.bodyMedium.copyWith(
+                  style: AppThemeKit.bodyMedium(context).copyWith(
                     height: 1.5,
-                    color: _AmorColors.textPrimary,
+                    color: context.colors.textPrimary,
                     fontSize: 16,
                     fontWeight: FontWeight.w400,
                   ),
@@ -447,9 +441,9 @@ class _StorytellingFeedSliver extends StatelessWidget {
                 children: [
                   Text(
                     'Interests',
-                    style: AppThemeKit.headlineSmall.copyWith(
+                    style: AppThemeKit.headlineSmall(context).copyWith(
                       fontWeight: FontWeight.w600,
-                      color: _AmorColors.textPrimary,
+                      color: context.colors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -464,18 +458,19 @@ class _StorytellingFeedSliver extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           // Premium chip: clean white with soft border (Hinge-like)
-                          color: Colors.white,
+                          color: context.colors.surface,
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(
-                            color: Colors.black.withValues(alpha: 0.08),
+                            color: context.colors.textPrimary
+                                .withValues(alpha: 0.08),
                             width: 1,
                           ),
                         ),
                         child: Text(
                           interest,
-                          style: AppThemeKit.bodySmall.copyWith(
+                          style: AppThemeKit.bodySmall(context).copyWith(
                             fontWeight: FontWeight.w400,
-                            color: _AmorColors.textPrimary,
+                            color: context.colors.textPrimary,
                             fontSize: 14,
                           ),
                           overflow: TextOverflow.ellipsis,
@@ -504,9 +499,9 @@ class _StorytellingFeedSliver extends StatelessWidget {
               children: [
                 Text(
                   'Basic Info',
-                  style: AppThemeKit.headlineSmall.copyWith(
+                  style: AppThemeKit.headlineSmall(context).copyWith(
                     fontWeight: FontWeight.w600,
-                    color: _AmorColors.textPrimary,
+                    color: context.colors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -617,7 +612,7 @@ class _HeroPhotoBlock extends StatelessWidget {
                       return Container(
                         width: screenWidth,
                         height: height,
-                        color: _AmorColors.textSecondary.withValues(alpha: 0.1),
+                        color: context.colors.textSecondary.withValues(alpha: 0.1),
                       );
                     },
                   ),
@@ -690,11 +685,11 @@ class _HeroPhotoBlock extends StatelessWidget {
                         // Name — premium typography (own line, no overlap)
                         Text(
                           profile.name,
-                          style: AppThemeKit.headlineLarge.copyWith(
-                            color: Colors.white,
+                          style: AppThemeKit.headlineLarge(context).copyWith(
+                            color: context.colors.surface,
                             fontWeight: FontWeight.w600,
                             letterSpacing: 0.4,
-                            fontSize: AppThemeKit.headlineLarge.fontSize! + 6,
+                            fontSize: AppThemeKit.headlineLarge(context).fontSize! + 6,
                             shadows: const [
                               Shadow(
                                 color: Color.fromRGBO(0, 0, 0, 0.25),
@@ -714,8 +709,10 @@ class _HeroPhotoBlock extends StatelessWidget {
                               if (profile.year.isNotEmpty) profile.year,
                               if (profile.branch.isNotEmpty) profile.branch,
                             ].join(' • '),
-                            style: AppThemeKit.bodyMedium.copyWith(
-                              color: Colors.white.withValues(alpha: 0.70),
+                            style: AppThemeKit.bodyMedium(context).copyWith(
+                              color: context.colors.surface.withValues(
+                                alpha: 0.70,
+                              ),
                               fontSize: 16,
                               fontWeight: FontWeight.w400,
                               letterSpacing: 0.2,
@@ -795,7 +792,7 @@ class _PhotoBlock extends StatelessWidget {
                 return Container(
                   width: screenWidth - 32,
                   height: height,
-                  color: _AmorColors.textSecondary.withValues(alpha: 0.1),
+                  color: context.colors.textSecondary.withValues(alpha: 0.1),
                 );
               },
               loadingBuilder: (context, child, loadingProgress) {
@@ -804,7 +801,7 @@ class _PhotoBlock extends StatelessWidget {
                 return Container(
                   width: screenWidth - 32,
                   height: height,
-                  color: _AmorColors.textSecondary.withValues(alpha: 0.05),
+                  color: context.colors.textSecondary.withValues(alpha: 0.05),
                   child: child,
                 );
               },
@@ -830,11 +827,11 @@ class _InfoCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
+            color: context.colors.textPrimary.withValues(alpha: 0.06),
             blurRadius: 20,
             offset: const Offset(0, 10),
           ),
@@ -856,6 +853,8 @@ class _PremiumGlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppUI.r28),
       child: Container(
@@ -863,30 +862,42 @@ class _PremiumGlassCard extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppUI.r28),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Colors.white.withOpacity(0.92),
-              Colors.white.withOpacity(0.82),
-            ],
-          ),
+          gradient: isDark
+              ? context.colors.accentGradient
+              : LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    context.colors.surface.withOpacity(0.92),
+                    context.colors.surface.withOpacity(0.82),
+                  ],
+                ),
           border: Border.all(
-            color: Colors.white.withOpacity(0.35),
+            color: isDark
+                ? context.colors.surface.withOpacity(0.14)
+                : context.colors.surface.withOpacity(0.35),
             width: 1,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.08),
-              blurRadius: 24,
-              offset: const Offset(0, 12),
-            ),
-            BoxShadow(
-              color: Colors.black.withOpacity(0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          boxShadow: isDark
+              ? [
+                  BoxShadow(
+                    color: context.colors.textPrimary.withOpacity(0.12),
+                    blurRadius: 30,
+                    offset: const Offset(0, 12),
+                  ),
+                ]
+              : [
+                  BoxShadow(
+                    color: context.colors.textPrimary.withOpacity(0.07),
+                    blurRadius: 30,
+                    offset: const Offset(0, 12),
+                  ),
+                  BoxShadow(
+                    color: context.colors.textPrimary.withOpacity(0.04),
+                    blurRadius: 8,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
         ),
         child: child,
       ),
@@ -913,14 +924,14 @@ class _InfoRow extends StatelessWidget {
         Icon(
           icon,
           size: 20,
-          color: _AmorColors.textSecondary,
+          color: context.colors.textSecondary,
         ),
         const SizedBox(width: 10),
         Flexible(
           child: Text(
             '$label: ',
-            style: AppThemeKit.bodyMedium.copyWith(
-              color: _AmorColors.textSecondary,
+            style: AppThemeKit.bodyMedium(context).copyWith(
+              color: context.colors.textSecondary,
               fontSize: 16,
               fontWeight: FontWeight.w400,
             ),
@@ -930,9 +941,9 @@ class _InfoRow extends StatelessWidget {
         Flexible(
           child: Text(
             value,
-            style: AppThemeKit.bodyMedium.copyWith(
+            style: AppThemeKit.bodyMedium(context).copyWith(
               fontWeight: FontWeight.w500,
-              color: _AmorColors.textPrimary,
+              color: context.colors.textPrimary,
               fontSize: 16,
             ),
             overflow: TextOverflow.ellipsis,
@@ -1119,9 +1130,9 @@ class _PersonalityInsightsSectionState extends State<_PersonalityInsightsSection
             children: [
               Text(
                 'Personality',
-                style: AppThemeKit.headlineSmall.copyWith(
+                style: AppThemeKit.headlineSmall(context).copyWith(
                   fontWeight: FontWeight.w600,
-                  color: _AmorColors.textPrimary,
+                  color: context.colors.textPrimary,
                 ),
               ),
               const SizedBox(height: 16),
@@ -1140,9 +1151,9 @@ class _PersonalityInsightsSectionState extends State<_PersonalityInsightsSection
                     ),
                     child: Text(
                       trait,
-                      style: AppThemeKit.bodyMedium.copyWith(
+                      style: AppThemeKit.bodyMedium(context).copyWith(
                         fontWeight: FontWeight.w500,
-                        color: _AmorColors.textPrimary,
+                        color: context.colors.textPrimary,
                         fontSize: 14,
                       ),
                     ),

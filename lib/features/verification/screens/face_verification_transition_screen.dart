@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/config/dev_flags.dart';
+import '../../../core/theme/theme_extensions.dart';
 
 class FaceVerificationTransitionScreen extends StatefulWidget {
   const FaceVerificationTransitionScreen({super.key});
@@ -67,6 +68,7 @@ class _FaceVerificationTransitionScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: context.colors.background,
       body: Container(
         decoration: BoxDecoration(
           // Dark romantic gradient background
