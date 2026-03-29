@@ -6,6 +6,32 @@ class AppColors {
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
+  static const Color darkBaseBackground = Color(0xFF050507);
+  static const Color darkChatTopBackground = Color(0xFF030308);
+
+  static const LinearGradient darkBackgroundGradient = LinearGradient(
+    colors: [
+      Color(0xFF050507),
+      Color(0xFF0A0B12),
+      Color(0xFF111827),
+      Color(0xFF1A1F3A),
+      Color(0xFF2A2F6B),
+    ],
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+  );
+
+  static const LinearGradient darkChatBackgroundGradient = LinearGradient(
+    colors: [
+      Color(0xFF030308),
+      Color(0xFF0A0B12),
+      Color(0xFF111827),
+      Color(0xFF1A1F3A),
+      Color(0xFF2A2F6B),
+    ],
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+  );
 
   const AppColors({
     required this.background,

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
 import '../../../core/theme/theme.dart';
-import '../../../core/theme/theme_extensions.dart';
 import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/buttons.dart';
@@ -139,12 +138,12 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> with 
     final screenWidth = MediaQuery.of(context).size.width;
     
     return Scaffold(
-      backgroundColor: context.colors.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         elevation: 0,
         centerTitle: true,
         title: const Text('Verify Email'),
-        backgroundColor: context.colors.background,
+        backgroundColor: Colors.transparent,
       ),
       body: SafeArea(
         child: LayoutBuilder(

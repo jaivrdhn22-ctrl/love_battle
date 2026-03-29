@@ -30,64 +30,44 @@ class _MatchesScreenState extends State<MatchesScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Container(
-        color: context.colors.background,
+        color: Colors.transparent,
         child: Scaffold(
-          backgroundColor: context.colors.background,
+          backgroundColor: Colors.transparent,
           appBar: null,
           extendBodyBehindAppBar: false,
           body: Stack(
             children: [
-              Positioned.fill(
+              Positioned(
+                top: -50,
+                right: -50,
+                width: 200,
+                height: 200,
                 child: Container(
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
                       colors: [
-                        context.colors.background,
-                        Theme.of(context).brightness == Brightness.dark
-                            ? context.colors.background.withOpacity(0.96)
-                            : const Color(0xFFFDEFF3),
+                        AppThemeKit.rosePink.withOpacity(0.15),
+                        Colors.transparent,
                       ],
                     ),
                   ),
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        top: -50,
-                        right: -50,
-                        width: 200,
-                        height: 200,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: RadialGradient(
-                              colors: [
-                                AppThemeKit.rosePink.withOpacity(0.15),
-                                Colors.transparent,
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        bottom: -80,
-                        left: -80,
-                        width: 250,
-                        height: 250,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: RadialGradient(
-                              colors: [
-                                AppThemeKit.lavender.withOpacity(0.12),
-                                Colors.transparent,
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                ),
+              ),
+              Positioned(
+                bottom: -80,
+                left: -80,
+                width: 250,
+                height: 250,
+                child: Container(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        AppThemeKit.lavender.withOpacity(0.12),
+                        Colors.transparent,
+                      ],
+                    ),
                   ),
                 ),
               ),

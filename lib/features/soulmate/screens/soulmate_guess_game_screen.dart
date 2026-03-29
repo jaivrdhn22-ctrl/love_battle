@@ -460,7 +460,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.colors.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: const Text('Soulmate Game'),
         centerTitle: true,

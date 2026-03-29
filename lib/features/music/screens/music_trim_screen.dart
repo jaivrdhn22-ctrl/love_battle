@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/theme/theme.dart';
-import '../../../core/theme/theme_extensions.dart';
 import '../controllers/trim_audio_controller.dart';
 import '../widgets/segment_timeline_selector.dart';
 import '../data/services/music_api_service.dart';
@@ -168,7 +167,7 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
     // Show loading indicator if duration not loaded yet
     if (_totalDuration == null) {
       return Scaffold(
-        backgroundColor: context.colors.background,
+        backgroundColor: Colors.transparent,
         appBar: AppBar(
           title: Text(
             'Select Segment',
@@ -187,7 +186,7 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
     }
 
     return Scaffold(
-      backgroundColor: context.colors.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(
           'Select Segment',

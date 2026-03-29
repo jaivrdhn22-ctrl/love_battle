@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/theme/theme.dart';
-import '../../../core/theme/theme_extensions.dart';
 
 /// 2-second honest priming page before questionnaire
 /// "12 Questions – Please answer honestly to find your soulmate."
@@ -51,7 +50,7 @@ class _HonestPrimingScreenState extends State<HonestPrimingScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.colors.background,
+      backgroundColor: Colors.transparent,
       body: FadeTransition(
         opacity: _fadeAnimation,
         child: Center(

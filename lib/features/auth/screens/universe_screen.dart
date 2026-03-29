@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/theme/theme.dart';
-import '../../../core/theme/theme_extensions.dart';
 import '../../../shared/services/user_service.dart';
 
 /// 2-second universe page after profile setup
@@ -62,7 +61,7 @@ class _UniverseScreenState extends State<UniverseScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.colors.background,
+      backgroundColor: Colors.transparent,
       body: FadeTransition(
         opacity: _fadeAnimation,
         child: Center(

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/theme/theme.dart';
-import '../../../core/theme/theme_extensions.dart';
 
 /// Brand Priming Page (2.5 seconds)
 /// Center wordmark logo text → "amor" with subtle entrance animation
@@ -72,7 +71,7 @@ class _BrandPrimingScreenState extends State<BrandPrimingScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.colors.background,
+      backgroundColor: Colors.transparent,
       body: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [

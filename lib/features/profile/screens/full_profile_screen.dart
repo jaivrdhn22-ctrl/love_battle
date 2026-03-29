@@ -274,7 +274,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
     final imageHeight = screenHeight * 0.75;
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: Colors.transparent,
       body: Stack(
         children: [
           // Image Hero Section (75% height)

@@ -454,7 +454,7 @@ class _MyProfileScreenState extends State<MyProfileScreen>
     final keyboardHeight = mediaQuery.viewInsets.bottom;
 
     return Scaffold(
-      backgroundColor: context.colors.background,
+      backgroundColor: Colors.transparent,
       extendBodyBehindAppBar: true,
       appBar: _buildAppBar(context),
       body: FadeTransition(

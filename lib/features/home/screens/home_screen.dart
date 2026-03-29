@@ -329,7 +329,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.colors.background,
+      backgroundColor: Colors.transparent,
       body: Stack(
         children: [
           // Main content layer (cards/status views)
@@ -390,7 +390,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Colors.black.withOpacity(0.25),
+                    const Color(0xFF050507).withOpacity(0.25),
                     Colors.transparent,
                   ],
                 ),

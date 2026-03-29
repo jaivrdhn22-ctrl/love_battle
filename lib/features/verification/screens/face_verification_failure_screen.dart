@@ -28,21 +28,8 @@ class FaceVerificationFailureScreen extends StatelessWidget {
         );
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFF1A0F1A), // Dark romantic base
+        backgroundColor: Colors.transparent,
         body: SafeArea(
-        child: Container(
-          decoration: BoxDecoration(
-            // Romantic gradient overlay - magical, cinematic
-            gradient: RadialGradient(
-              center: Alignment.topCenter,
-              radius: 1.5,
-              colors: [
-                const Color(0xFF2D1B2D).withValues(alpha: 0.8), // Deep purple
-                const Color(0xFF1A0F1A), // Dark base
-              ],
-              stops: const [0.0, 1.0],
-            ),
-          ),
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(
               horizontal: AppUI.lg,
@@ -172,7 +159,6 @@ class FaceVerificationFailureScreen extends StatelessWidget {
             ),
           ),
         ),
-      ),
       ),
     );
   }

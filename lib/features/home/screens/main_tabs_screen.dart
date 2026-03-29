@@ -77,21 +77,21 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
 
     _tabs = <Widget>[
       Container(
-        color: context.colors.background,
+        color: Colors.transparent,
         child: HomeScreen(gender: widget.gender),
       ),
       Container(
-        color: context.colors.background,
+        color: Colors.transparent,
         child: const InterestsScreen(),
       ),
       Container(
-        color: context.colors.background,
+        color: Colors.transparent,
         child: const ChatsScreen(),
       ),
     ];
 
     return Scaffold(
-      backgroundColor: context.colors.background,
+      backgroundColor: Colors.transparent,
       body: PageView(
         controller: _controller,
         physics: const NeverScrollableScrollPhysics(),

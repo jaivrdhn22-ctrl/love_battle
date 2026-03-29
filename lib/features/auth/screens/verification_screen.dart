@@ -4,7 +4,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
 import '../../../core/theme/theme.dart';
-import '../../../core/theme/theme_extensions.dart';
 import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/widgets/buttons.dart';
@@ -213,7 +212,7 @@ class _VerificationScreenState extends State<VerificationScreen> with SingleTick
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.colors.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         elevation: 0,
         centerTitle: true,
@@ -224,7 +223,7 @@ class _VerificationScreenState extends State<VerificationScreen> with SingleTick
             fontWeight: FontWeight.w400,
           ),
         ),
-        backgroundColor: context.colors.background,
+        backgroundColor: Colors.transparent,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios, size: 20),
           color: AppThemeKit.textPrimary,

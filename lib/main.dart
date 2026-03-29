@@ -10,6 +10,7 @@ import 'core/constants/app_routes.dart';
 import 'core/config/dev_flags.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
+import 'core/ui/global_background.dart';
 import 'screens/boot_shell_screen.dart';
 import 'shared/services/auth_service.dart';
 import 'shared/services/presence_service.dart';
@@ -191,12 +192,14 @@ class _AmorAppState extends State<AmorApp> {
       onGenerateRoute: AppRoutes.onGenerateRoute,
       builder: (context, child) {
         // AppStartGate handles navigation invisibly in the background
-        return AppStartGate(
-          navigatorKey: _navigatorKey,
-          isDetermining: _isDeterminingRoute,
-          resolvedRoute: _initialRoute,
-          routeArguments: _routeArguments,
-          child: child ?? const BootShellScreen(),
+        return GlobalBackground(
+          child: AppStartGate(
+            navigatorKey: _navigatorKey,
+            isDetermining: _isDeterminingRoute,
+            resolvedRoute: _initialRoute,
+            routeArguments: _routeArguments,
+            child: child ?? const BootShellScreen(),
+          ),
         );
       },
     );

@@ -174,7 +174,9 @@ class _StableAppBar extends StatelessWidget implements PreferredSizeWidget {
       centerTitle: false,
       automaticallyImplyLeading: false,
       elevation: 0,
-      backgroundColor: context.colors.surface,
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? AppColors.darkChatTopBackground
+          : context.colors.surface,
       surfaceTintColor: Colors.transparent,
       shadowColor: Colors.transparent,
       bottom: PreferredSize(
@@ -992,21 +994,20 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     final currentUid = _authService.currentUser?.uid ?? '';
 
     return Scaffold(
-      // Premium-neutral background with no visible tint shift.
-      backgroundColor: context.colors.background,
+      backgroundColor: Colors.transparent,
       extendBodyBehindAppBar: false,
       appBar: _StableAppBar(
         profile: profile,
         showOnlineStatus: _showOnlineStatus,
         isLoadingPrefs: _isLoadingPrefs,
       ),
-      body: ColoredBox(
-        color: context.colors.background,
-        child: SafeArea(
-          child: Column(
-            children: [
-              Expanded(
-                child: StreamBuilder<List<ChatMessage>>(
+      body: Stack(
+        children: [
+          SafeArea(
+            child: Column(
+              children: [
+                Expanded(
+                  child: StreamBuilder<List<ChatMessage>>(
                   stream: _chatService.getMessages(profile.id),
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting &&
@@ -1190,7 +1191,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                 ),
               ),
 
-              _StableInputBar(
+                _StableInputBar(
                 controller: _inputController,
                 onSend: _send,
                 isSending: _isSending,
@@ -1203,10 +1204,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                     );
                   }
                 },
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

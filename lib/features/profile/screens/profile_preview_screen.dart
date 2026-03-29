@@ -27,7 +27,7 @@ class ProfilePreviewScreen extends StatelessWidget {
     final horizontalPadding = mediaQuery.size.width > 480 ? 24.0 : 12.0;
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Stack(
           children: [

@@ -1237,7 +1237,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
         );
       },
       child: Scaffold(
-        backgroundColor: context.colors.background,
+        backgroundColor: Colors.transparent,
         body: Container(
         decoration: BoxDecoration(
           // Discover theme: Soft romantic pink gradient

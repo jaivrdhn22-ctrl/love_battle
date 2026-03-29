@@ -95,7 +95,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
     // Show loading while privacy setting is being loaded
     if (_isLoadingPrivacySetting) {
       return Scaffold(
-        backgroundColor: context.colors.background,
+        backgroundColor: Colors.transparent,
         body: Center(
           child: const AmorLoader(fullScreen: true),
         ),
@@ -103,7 +103,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
     }
 
     return Scaffold(
-      backgroundColor: context.colors.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,7 +127,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
             ),
           ],
         ),
-        backgroundColor: context.colors.background,
+        backgroundColor: Colors.transparent,
         elevation: 0,
       ),
       body: SafeArea(

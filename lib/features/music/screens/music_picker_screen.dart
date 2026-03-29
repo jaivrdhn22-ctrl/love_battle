@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/theme/theme.dart';
-import '../../../core/theme/theme_extensions.dart';
 import '../controllers/global_audio_controller.dart';
 import '../data/services/music_api_service.dart';
 import '../data/models/profile_music_model.dart' as audio_model;
@@ -211,7 +210,7 @@ class _MusicPickerScreenState extends State<MusicPickerScreen> {
   Widget build(BuildContext context) {
     
     return Scaffold(
-      backgroundColor: context.colors.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(
           'Choose Your Music',

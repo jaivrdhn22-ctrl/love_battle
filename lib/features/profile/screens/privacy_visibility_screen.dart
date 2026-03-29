@@ -184,10 +184,10 @@ class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen>
     final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: context.colors.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: context.colors.background,
+        backgroundColor: Colors.transparent,
         title: Text(
           'Privacy & Visibility',
           style: theme.textTheme.titleLarge?.copyWith(

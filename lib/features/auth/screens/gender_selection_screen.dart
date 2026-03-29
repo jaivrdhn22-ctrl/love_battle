@@ -5,7 +5,6 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
 import '../../../core/constants/app_ui.dart';
-import '../../../core/theme/theme_extensions.dart';
 import '../../../core/state/user_state.dart';
 import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/auth_service.dart';
@@ -167,7 +166,7 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
     final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: context.colors.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         elevation: 0,
         centerTitle: true,

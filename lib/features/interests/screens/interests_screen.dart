@@ -34,9 +34,9 @@ class _InterestsScreenState extends State<InterestsScreen> {
     final currentUid = _authService.currentUser?.uid;
     if (currentUid == null) {
       return Scaffold(
-        backgroundColor: context.colors.background,
+        backgroundColor: Colors.transparent,
         appBar: AppBar(
-          backgroundColor: context.colors.background,
+          backgroundColor: Colors.transparent,
           elevation: 0,
         ),
         body: const Center(
@@ -48,9 +48,9 @@ class _InterestsScreenState extends State<InterestsScreen> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        backgroundColor: context.colors.background,
+        backgroundColor: Colors.transparent,
         appBar: AppBar(
-          backgroundColor: context.colors.background,
+          backgroundColor: Colors.transparent,
           elevation: 0,
           bottom: TabBar(
             labelColor: AppThemeKit.rosePink,

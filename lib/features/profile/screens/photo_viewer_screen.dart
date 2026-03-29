@@ -92,7 +92,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
   Widget build(BuildContext context) {
     if (widget.args.photos.isEmpty) {
       return Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: Colors.transparent,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           leading: IconButton(
@@ -110,7 +110,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
     }
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: Colors.transparent,
       body: GestureDetector(
         onPanStart: _onPanStart,
         onPanUpdate: _onPanUpdate,

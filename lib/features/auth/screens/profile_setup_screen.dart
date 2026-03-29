@@ -200,7 +200,7 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.colors.background,
+      backgroundColor: Colors.transparent,
       body: Container(
         decoration: BoxDecoration(
           // Discover theme: Soft romantic pink gradient

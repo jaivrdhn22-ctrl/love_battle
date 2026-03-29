@@ -21,10 +21,10 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: theme.colorScheme.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: theme.colorScheme.background,
+        backgroundColor: Colors.transparent,
         title: Text(
           'Account Settings',
           style: theme.textTheme.titleLarge?.copyWith(
