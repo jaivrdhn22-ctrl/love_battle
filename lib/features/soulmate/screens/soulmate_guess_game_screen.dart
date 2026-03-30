@@ -1110,9 +1110,9 @@ class _ProfileCardState extends State<_ProfileCard> with TickerProviderStateMixi
                           end: Alignment.bottomCenter,
                           colors: [
                             Colors.black.withOpacity(
-                                0.08 * (widget.effectiveBlur / 18).clamp(0, 1)),
+                                0.04 * (widget.effectiveBlur / 18).clamp(0, 1)),
                             Colors.black.withOpacity(
-                                0.28 * (widget.effectiveBlur / 18).clamp(0, 1)),
+                                0.12 * (widget.effectiveBlur / 18).clamp(0, 1)),
                           ],
                         ),
                       ),
@@ -1125,8 +1125,8 @@ class _ProfileCardState extends State<_ProfileCard> with TickerProviderStateMixi
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                           colors: [
-                            context.colors.surface.withOpacity(0.22),
-                            context.colors.surface.withOpacity(0.06),
+                            Colors.black.withOpacity(0.10),
+                            Colors.black.withOpacity(0.03),
                           ],
                         ),
                         borderRadius: BorderRadius.circular(AppUI.r28),

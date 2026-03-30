@@ -560,6 +560,7 @@ class _HeroPhotoBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = scrollProgress.clamp(0.0, 1.0);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ClipRRect(
       borderRadius: const BorderRadius.only(
         bottomLeft: Radius.circular(28),
@@ -624,19 +625,26 @@ class _HeroPhotoBlock extends StatelessWidget {
                 child: Align(
                   alignment: Alignment.bottomCenter,
                   child: FractionallySizedBox(
-                    heightFactor: 0.60, // increase coverage for richer legibility
+                    heightFactor: 0.45,
                     widthFactor: 1,
-                    child: const DecoratedBox(
+                    child: DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.transparent,
-                            Color.fromRGBO(0, 0, 0, 0.25),
-                            Color.fromRGBO(0, 0, 0, 0.50),
-                            Color.fromRGBO(0, 0, 0, 0.70),
-                          ],
+                          colors: isDark
+                              ? [
+                                  Colors.transparent,
+                                  Color.fromRGBO(0, 0, 0, 0.25),
+                                  Color.fromRGBO(0, 0, 0, 0.50),
+                                  Color.fromRGBO(0, 0, 0, 0.70),
+                                ]
+                              : [
+                                  Colors.transparent,
+                                  Color.fromRGBO(0, 0, 0, 0.08),
+                                  Color.fromRGBO(0, 0, 0, 0.12),
+                                  Color.fromRGBO(0, 0, 0, 0.18),
+                                ],
                           stops: [0.0, 0.4, 0.7, 1.0],
                         ),
                       ),
@@ -650,16 +658,22 @@ class _HeroPhotoBlock extends StatelessWidget {
                   child: FractionallySizedBox(
                     heightFactor: 0.20,
                     widthFactor: 1,
-                    child: const DecoratedBox(
+                    child: DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [
-                            Color.fromRGBO(0, 0, 0, 0.20),
-                            Color.fromRGBO(0, 0, 0, 0.08),
-                            Colors.transparent,
-                          ],
+                          colors: isDark
+                              ? [
+                                  Color.fromRGBO(0, 0, 0, 0.20),
+                                  Color.fromRGBO(0, 0, 0, 0.08),
+                                  Colors.transparent,
+                                ]
+                              : [
+                                  Color.fromRGBO(0, 0, 0, 0.05),
+                                  Color.fromRGBO(0, 0, 0, 0.02),
+                                  Colors.transparent,
+                                ],
                           stops: [0.0, 0.5, 1.0],
                         ),
                       ),
@@ -686,13 +700,16 @@ class _HeroPhotoBlock extends StatelessWidget {
                         Text(
                           profile.name,
                           style: AppThemeKit.headlineLarge(context).copyWith(
-                            color: context.colors.surface,
+                            color:
+                                isDark ? Colors.white : context.colors.surface,
                             fontWeight: FontWeight.w600,
                             letterSpacing: 0.4,
                             fontSize: AppThemeKit.headlineLarge(context).fontSize! + 6,
-                            shadows: const [
+                            shadows: [
                               Shadow(
-                                color: Color.fromRGBO(0, 0, 0, 0.25),
+                                color: isDark
+                                    ? Color.fromRGBO(0, 0, 0, 0.25)
+                                    : Color.fromRGBO(0, 0, 0, 0.10),
                                 offset: Offset(0, 2),
                                 blurRadius: 12,
                               ),
@@ -710,9 +727,11 @@ class _HeroPhotoBlock extends StatelessWidget {
                               if (profile.branch.isNotEmpty) profile.branch,
                             ].join(' • '),
                             style: AppThemeKit.bodyMedium(context).copyWith(
-                              color: context.colors.surface.withValues(
-                                alpha: 0.70,
-                              ),
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.82)
+                                  : context.colors.surface.withValues(
+                                      alpha: 0.70,
+                                    ),
                               fontSize: 16,
                               fontWeight: FontWeight.w400,
                               letterSpacing: 0.2,

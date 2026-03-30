@@ -421,6 +421,8 @@ class _BlurredAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return AspectRatio(
       aspectRatio: 1,
       child: Container(
@@ -471,7 +473,9 @@ class _BlurredAvatar extends StatelessWidget {
                   child: Center(
                     child: Icon(
                       Icons.lock_rounded,
-                      color: context.colors.surface,
+                      color: isDark
+                          ? Colors.white
+                          : Colors.black.withOpacity(0.85),
                       size: 20,
                     ),
                   ),
