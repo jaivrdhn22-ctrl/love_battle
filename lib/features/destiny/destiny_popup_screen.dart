@@ -73,14 +73,18 @@ class _DestinyPopupScreenState extends State<DestinyPopupScreen>
     _setupEntryAnimations();
     _setupAmbientAnimations();
     _setupPulseAnimation();
-    _entryController.forward();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _entryController.forward(from: 0.01);
+      }
+    });
   }
 
   // ── Setup ──────────────────────────────────────────────────────────────────
 
   void _setupEntryAnimations() {
     _entryController = AnimationController(
-      duration: const Duration(milliseconds: 2200),
+      duration: const Duration(milliseconds: 1200),
       vsync: this,
     );
 
@@ -345,8 +349,15 @@ class _DestinyPopupScreenState extends State<DestinyPopupScreen>
   // ── Center radial spotlight ────────────────────────────────────────────────
 
   Widget _buildCenterSpotlight(Size size) {
-    return FadeTransition(
-      opacity: _spotlightFade,
+    return AnimatedBuilder(
+      animation: _entryController,
+      builder: (context, child) {
+        final controllerValue = _entryController.value;
+        return Opacity(
+          opacity: controllerValue < 0.05 ? 1.0 : _spotlightFade.value,
+          child: child,
+        );
+      },
       child: Positioned(
         top: size.height * 0.10,
         left: size.width * 0.5 - size.width * 0.72,
@@ -414,8 +425,15 @@ class _DestinyPopupScreenState extends State<DestinyPopupScreen>
   // ── Icon with frosted glass aura ───────────────────────────────────────────
 
   Widget _buildPulsingIcon() {
-    return FadeTransition(
-      opacity: _iconFade,
+    return AnimatedBuilder(
+      animation: _entryController,
+      builder: (context, child) {
+        final controllerValue = _entryController.value;
+        return Opacity(
+          opacity: controllerValue < 0.05 ? 1.0 : _iconFade.value,
+          child: child,
+        );
+      },
       child: ScaleTransition(
         scale: _iconScale,
         child: AnimatedBuilder(
@@ -499,8 +517,15 @@ class _DestinyPopupScreenState extends State<DestinyPopupScreen>
   // ── Title ──────────────────────────────────────────────────────────────────
 
   Widget _buildTitle() {
-    return FadeTransition(
-      opacity: _titleFade,
+    return AnimatedBuilder(
+      animation: _entryController,
+      builder: (context, child) {
+        final controllerValue = _entryController.value;
+        return Opacity(
+          opacity: controllerValue < 0.05 ? 1.0 : _titleFade.value,
+          child: child,
+        );
+      },
       child: SlideTransition(
         position: _titleSlide,
         child: Padding(
@@ -525,8 +550,15 @@ class _DestinyPopupScreenState extends State<DestinyPopupScreen>
   // ── Subtitle ───────────────────────────────────────────────────────────────
 
   Widget _buildSubtitle() {
-    return FadeTransition(
-      opacity: _subtitleFade,
+    return AnimatedBuilder(
+      animation: _entryController,
+      builder: (context, child) {
+        final controllerValue = _entryController.value;
+        return Opacity(
+          opacity: controllerValue < 0.05 ? 1.0 : _subtitleFade.value,
+          child: child,
+        );
+      },
       child: SlideTransition(
         position: _subtitleSlide,
         child: Padding(
@@ -551,8 +583,15 @@ class _DestinyPopupScreenState extends State<DestinyPopupScreen>
   // ── CTA area ───────────────────────────────────────────────────────────────
 
   Widget _buildCtaArea() {
-    return FadeTransition(
-      opacity: _ctaFade,
+    return AnimatedBuilder(
+      animation: _entryController,
+      builder: (context, child) {
+        final controllerValue = _entryController.value;
+        return Opacity(
+          opacity: controllerValue < 0.05 ? 1.0 : _ctaFade.value,
+          child: child,
+        );
+      },
       child: SlideTransition(
         position: _ctaSlide,
         child: Padding(

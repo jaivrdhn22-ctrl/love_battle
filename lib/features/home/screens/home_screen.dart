@@ -48,6 +48,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _gameAvailable = false;
   bool? _canSwipe; // null = checking, true = can swipe, false = blocked
   bool _eligibilityChecked = false; // Guard flag to prevent repeated eligibility checks
+  bool _isPopupShowing = false; // Global popup lock to prevent overlap
 
   bool get _isFemale => widget.gender.toLowerCase() == 'female';
 
@@ -246,17 +247,30 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       
       if (!mounted) return;
-      
-      // Show popup with profile and tier
-      await showDialog(
-        context: context,
-        barrierDismissible: false,
-        barrierColor: Colors.transparent,
-        builder: (context) => DestinyPopupScreen(
-          tier: tier,
-          profileId: profile.id,
-        ),
-      );
+
+      // Delay navigation slightly to avoid frame drops while current UI work settles.
+      await Future.delayed(const Duration(milliseconds: 300));
+      if (!mounted || _isPopupShowing) return;
+      await WidgetsBinding.instance.endOfFrame;
+
+      _isPopupShowing = true;
+      try {
+        await Navigator.of(context).push(
+          PageRouteBuilder(
+            opaque: false,
+            barrierDismissible: false,
+            barrierColor: Colors.black.withOpacity(0.25),
+            pageBuilder: (_, __, ___) {
+              return DestinyPopupScreen(
+                tier: tier,
+                profileId: profile.id,
+              );
+            },
+          ),
+        );
+      } finally {
+        _isPopupShowing = false;
+      }
     } catch (_) {
       // Fail-safe: silently ignore errors
     }
@@ -376,6 +390,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   // Eligibility check runs only once in initState
                 },
                 musicButtonKey: _musicButtonKey,
+                isPopupShowing: () => _isPopupShowing,
+                setPopupShowing: (value) => _isPopupShowing = value,
               ),
             ),
 
@@ -475,12 +491,16 @@ class _FullScreenSwipeView extends StatefulWidget {
     required this.onProfileTap,
     required this.onSwipe,
     required this.musicButtonKey,
+    required this.isPopupShowing,
+    required this.setPopupShowing,
   });
 
   final List<AmityProfile> profiles;
   final ValueChanged<AmityProfile> onProfileTap;
   final VoidCallback onSwipe;
   final GlobalKey<ExpandableMusicButtonState> musicButtonKey;
+  final bool Function() isPopupShowing;
+  final ValueChanged<bool> setPopupShowing;
 
   @override
   State<_FullScreenSwipeView> createState() => _FullScreenSwipeViewState();
@@ -643,50 +663,62 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
 
               final soulmateCompatibility = compatibility ?? 90;
 
-              await showDialog(
-                context: context,
-                barrierDismissible: false,
-                builder: (context) => SoulmatePopup(
-                  currentUserPhoto: currentUserPhoto,
-                  matchedUserPhoto: matchedUserPhoto,
-                  matchedUserName: profile.name,
-                  compatibility: soulmateCompatibility,
-                  onStartChat: () {
-                    Navigator.of(context).pop();
-                    Navigator.pushNamed(
-                      context,
-                      AppRoutes.chatDetail,
-                      arguments: ChatDetailArgs(profile: profile),
-                    );
-                  },
-                  onContinueBrowsing: () {
-                    Navigator.of(context).pop();
-                  },
-                ),
-              );
+              if (widget.isPopupShowing()) return;
+              widget.setPopupShowing(true);
+              try {
+                await showDialog(
+                  context: context,
+                  barrierDismissible: false,
+                  builder: (context) => SoulmatePopup(
+                    currentUserPhoto: currentUserPhoto,
+                    matchedUserPhoto: matchedUserPhoto,
+                    matchedUserName: profile.name,
+                    compatibility: soulmateCompatibility,
+                    onStartChat: () {
+                      Navigator.of(context).pop();
+                      Navigator.pushNamed(
+                        context,
+                        AppRoutes.chatDetail,
+                        arguments: ChatDetailArgs(profile: profile),
+                      );
+                    },
+                    onContinueBrowsing: () {
+                      Navigator.of(context).pop();
+                    },
+                  ),
+                );
+              } finally {
+                widget.setPopupShowing(false);
+              }
             } else {
-              await showDialog(
-                context: context,
-                barrierDismissible: false,
-                builder: (context) => MatchPopup(
-                  currentUserPhoto: currentUserPhoto,
-                  matchedUserPhoto: matchedUserPhoto,
-                  matchedUserName: profile.name,
-                  currentUserUid: currentUid,
-                  matchedUserUid: profile.id,
-                  onStartChat: () {
-                    Navigator.of(context).pop();
-                    Navigator.pushNamed(
-                      context,
-                      AppRoutes.chatDetail,
-                      arguments: ChatDetailArgs(profile: profile),
-                    );
-                  },
-                  onContinueBrowsing: () {
-                    Navigator.of(context).pop();
-                  },
-                ),
-              );
+              if (widget.isPopupShowing()) return;
+              widget.setPopupShowing(true);
+              try {
+                await showDialog(
+                  context: context,
+                  barrierDismissible: false,
+                  builder: (context) => MatchPopup(
+                    currentUserPhoto: currentUserPhoto,
+                    matchedUserPhoto: matchedUserPhoto,
+                    matchedUserName: profile.name,
+                    currentUserUid: currentUid,
+                    matchedUserUid: profile.id,
+                    onStartChat: () {
+                      Navigator.of(context).pop();
+                      Navigator.pushNamed(
+                        context,
+                        AppRoutes.chatDetail,
+                        arguments: ChatDetailArgs(profile: profile),
+                      );
+                    },
+                    onContinueBrowsing: () {
+                      Navigator.of(context).pop();
+                    },
+                  ),
+                );
+              } finally {
+                widget.setPopupShowing(false);
+              }
             }
           } catch (_) {}
         } else {
