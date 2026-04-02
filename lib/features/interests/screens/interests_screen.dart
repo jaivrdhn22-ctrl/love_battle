@@ -24,14 +24,20 @@ class InterestsScreen extends StatefulWidget {
 }
 
 class _InterestsScreenState extends State<InterestsScreen> {
-  final LikeService _likeService = LikeService();
-  final MatchService _matchService = MatchService();
-  final UserService _userService = UserService();
   final AuthService _authService = AuthService();
+  int currentIndex = 0;
+
+  void setIndex(int index) {
+    if (currentIndex == index) return;
+    setState(() {
+      currentIndex = index;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final currentUid = _authService.currentUser?.uid;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     if (currentUid == null) {
       return Scaffold(
         backgroundColor: Colors.transparent,
@@ -45,38 +51,103 @@ class _InterestsScreenState extends State<InterestsScreen> {
       );
     }
 
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          bottom: TabBar(
-            labelColor: AppThemeKit.rosePink,
-            unselectedLabelColor: AppThemeKit.textSecondary,
-            indicatorColor: AppThemeKit.rosePink,
-            indicatorWeight: 3,
-            indicatorSize: TabBarIndicatorSize.label,
-            labelStyle: const TextStyle(
-              fontWeight: FontWeight.w600,
-              fontSize: 16,
+        elevation: 0,
+      ),
+      body: Column(
+        children: [
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 16),
+            child: SizedBox(
+              height: 44,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = constraints.maxWidth / 2;
+
+                  return Stack(
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(30),
+                          color: isDark
+                              ? Colors.white.withOpacity(0.06)
+                              : Colors.black.withOpacity(0.04),
+                        ),
+                      ),
+                      AnimatedPositioned(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeInOut,
+                        left: currentIndex * width,
+                        top: 0,
+                        bottom: 0,
+                        width: width,
+                        child: Container(
+                          margin: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(24),
+                            gradient: const LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              colors: [
+                                Color(0xFFFF6B9D),
+                                Color(0xFFD8B4FE),
+                              ],
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFFD8B4FE).withOpacity(0.24),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          _buildTab('Matches', 0),
+                          _buildTab('Interest', 1),
+                        ],
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
-            unselectedLabelStyle: const TextStyle(
-              fontWeight: FontWeight.w500,
-              fontSize: 16,
-            ),
-            tabs: const [
-              Tab(text: 'Matches'),
-              Tab(text: 'Interest'),
-            ],
           ),
-        ),
-        body: TabBarView(
-          children: [
-            const MatchesScreen(),
-            _InterestsListView(currentUid: currentUid),
-          ],
+          const SizedBox(height: 14),
+          Expanded(
+            child: IndexedStack(
+              index: currentIndex,
+              children: [
+                const MatchesScreen(),
+                _InterestsListView(currentUid: currentUid),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTab(String text, int index) {
+    final isSelected = currentIndex == index;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setIndex(index),
+        behavior: HitTestBehavior.opaque,
+        child: Center(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: isSelected ? Colors.white : Colors.grey,
+            ),
+          ),
         ),
       ),
     );
