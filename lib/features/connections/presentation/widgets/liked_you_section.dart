@@ -24,6 +24,7 @@ class LikedYouSection extends StatelessWidget {
         final users = snapshot.data ?? [];
 
         return Container(
+          clipBehavior: Clip.antiAlias,
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
@@ -123,11 +124,9 @@ class LikedYouSection extends StatelessWidget {
       height: 72,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(
-          parent: AlwaysScrollableScrollPhysics(),
-        ),
-        clipBehavior: Clip.none,
-        padding: const EdgeInsets.only(right: 16),
+        physics: const BouncingScrollPhysics(),
+        clipBehavior: Clip.hardEdge,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
         itemCount: itemCount,
         separatorBuilder: (_, __) => const SizedBox(width: 10),
         itemBuilder: (context, index) {
@@ -355,8 +354,9 @@ class _OverflowBadgeState extends State<_OverflowBadge>
 
   @override
   Widget build(BuildContext context) {
-    return AspectRatio(
-      aspectRatio: 1,
+    return SizedBox(
+      width: 60,
+      height: 60,
       child: AnimatedBuilder(
         animation: _glowOpacity,
         builder: (context, child) {
@@ -423,8 +423,9 @@ class _BlurredAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return AspectRatio(
-      aspectRatio: 1,
+    return SizedBox(
+      width: 60,
+      height: 60,
       child: Container(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
