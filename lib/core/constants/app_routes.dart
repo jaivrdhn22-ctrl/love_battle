@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../navigation/app_transitions.dart';
 
 import '../../features/auth/screens/brand_priming_screen.dart';
 import '../../features/auth/screens/email_verification_screen.dart';
@@ -67,179 +68,48 @@ class AppRoutes {
     // Navigation guard: Prevent iOS Firebase PhoneAuth from resetting navigation
     // during OTP verification by redirecting to VerificationScreen if OTP flow is active
     if (name == root && AuthService().isHandlingOtpFlow == true) {
-      return MaterialPageRoute(
-        builder: (_) => const VerificationScreen(),
-        settings: settings,
-      );
+      return AppTransitions.fadeSlide(const VerificationScreen());
     }
 
     switch (name) {
       case root: // ✅ ADDED: root route now points to BrandPrimingScreen
-        return MaterialPageRoute(
-          builder: (_) => const BrandPrimingScreen(),
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const BrandPrimingScreen());
       case brandPriming:
-        return MaterialPageRoute(
-          builder: (_) => const BrandPrimingScreen(),
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const BrandPrimingScreen());
       case welcome: // ✅ UPDATED: Now separate route
-        return MaterialPageRoute(
-          builder: (_) => const WelcomeScreen(),
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const WelcomeScreen());
       case amorAutoPass: // ✅ ADDED: Auto-pass route for returning users
-        return MaterialPageRoute(
-          builder: (_) => const WelcomeScreen(autoPass: true),
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const WelcomeScreen(autoPass: true));
       case verification:
-        return PageRouteBuilder(
-          pageBuilder: (context, animation, secondaryAnimation) => const VerificationScreen(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            const begin = Offset(1.0, 0.0);
-            const end = Offset.zero;
-            const curve = Curves.easeInOut;
-            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-            var offsetAnimation = animation.drive(tween);
-            return SlideTransition(position: offsetAnimation, child: child);
-          },
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const VerificationScreen());
       case emailVerification:
-        return PageRouteBuilder(
-          pageBuilder: (context, animation, secondaryAnimation) => const EmailVerificationScreen(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            const begin = Offset(1.0, 0.0);
-            const end = Offset.zero;
-            const curve = Curves.easeInOut;
-            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-            var offsetAnimation = animation.drive(tween);
-            return SlideTransition(position: offsetAnimation, child: child);
-          },
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const EmailVerificationScreen());
       case genderSelection:
-        return PageRouteBuilder(
-          pageBuilder: (context, animation, secondaryAnimation) => const GenderSelectionScreen(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            const begin = Offset(1.0, 0.0);
-            const end = Offset.zero;
-            const curve = Curves.easeInOut;
-            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-            var offsetAnimation = animation.drive(tween);
-            return SlideTransition(position: offsetAnimation, child: child);
-          },
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const GenderSelectionScreen());
       case profileSetup:
-        return PageRouteBuilder(
-          pageBuilder: (context, animation, secondaryAnimation) => const ProfileBasicsScreen(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            const begin = Offset(1.0, 0.0);
-            const end = Offset.zero;
-            const curve = Curves.easeInOut;
-            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-            var offsetAnimation = animation.drive(tween);
-            return SlideTransition(position: offsetAnimation, child: child);
-          },
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const ProfileBasicsScreen());
       case photoUploadPremium:
-        return PageRouteBuilder(
-          pageBuilder: (context, animation, secondaryAnimation) => const PhotoUploadPremiumScreen(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            const begin = Offset(1.0, 0.0);
-            const end = Offset.zero;
-            const curve = Curves.easeInOut;
-            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-            var offsetAnimation = animation.drive(tween);
-            return SlideTransition(position: offsetAnimation, child: child);
-          },
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const PhotoUploadPremiumScreen());
       case interests:
-        return PageRouteBuilder(
-          pageBuilder: (context, animation, secondaryAnimation) => const InterestsScreen(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            const begin = Offset(1.0, 0.0);
-            const end = Offset.zero;
-            const curve = Curves.easeInOut;
-            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-            var offsetAnimation = animation.drive(tween);
-            return SlideTransition(position: offsetAnimation, child: child);
-          },
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const InterestsScreen());
       case universe:
-        return MaterialPageRoute(
-          builder: (_) => const UniverseScreen(),
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const UniverseScreen());
       case honestPriming:
-        return MaterialPageRoute(
-          builder: (_) => const HonestPrimingScreen(),
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const HonestPrimingScreen());
       case login:
         final gender = (args as String?) ?? 'female';
-        return PageRouteBuilder(
-          pageBuilder: (context, animation, secondaryAnimation) => LoginScreen(gender: gender),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            const begin = Offset(1.0, 0.0);
-            const end = Offset.zero;
-            const curve = Curves.easeInOut;
-            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-            var offsetAnimation = animation.drive(tween);
-            return SlideTransition(position: offsetAnimation, child: child);
-          },
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(LoginScreen(gender: gender));
       case home:
         final gender = (args as String?) ?? 'female';
-        return MaterialPageRoute(
-          builder: (_) => MainTabsScreen(gender: gender),
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(MainTabsScreen(gender: gender));
       case myProfile:
-        return MaterialPageRoute(
-          builder: (_) => const MyProfileScreen(),
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const MyProfileScreen());
       case accountSettings:
-        return MaterialPageRoute(
-          builder: (_) => const AccountSettingsScreen(),
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const AccountSettingsScreen());
       case privacyVisibility:
-        return PageRouteBuilder(
-          pageBuilder: (context, animation, secondaryAnimation) => const PrivacyVisibilityScreen(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            const begin = Offset(1.0, 0.0);
-            const end = Offset.zero;
-            const curve = Curves.easeOut;
-            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-            var offsetAnimation = animation.drive(tween);
-            return SlideTransition(position: offsetAnimation, child: child);
-          },
-          transitionDuration: const Duration(milliseconds: 300),
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const PrivacyVisibilityScreen());
       case AppRoutes.settings:
-        return PageRouteBuilder(
-          pageBuilder: (context, animation, secondaryAnimation) => const SettingsScreen(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            const begin = Offset(1.0, 0.0);
-            const end = Offset.zero;
-            const curve = Curves.easeOut;
-            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-            var offsetAnimation = animation.drive(tween);
-            return SlideTransition(position: offsetAnimation, child: child);
-          },
-          transitionDuration: const Duration(milliseconds: 300),
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const SettingsScreen());
       case profile:
         final FullProfileArgs resolvedArgs = args is FullProfileArgs
             ? args
@@ -257,18 +127,12 @@ class AppRoutes {
                       interests: ['Campus', 'Clubs', 'Sports'],
                     ),
                   );
-        return MaterialPageRoute(
-          builder: (_) => FullProfileScreen(args: resolvedArgs),
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(FullProfileScreen(args: resolvedArgs));
       case photoViewer:
         final PhotoViewerArgs photoViewerArgs = args is PhotoViewerArgs
             ? args
             : const PhotoViewerArgs(photos: [], initialIndex: 0);
-        return MaterialPageRoute(
-          builder: (_) => PhotoViewerScreen(args: photoViewerArgs),
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(PhotoViewerScreen(args: photoViewerArgs));
       case chatDetail:
         final AmityProfile profile = args is ChatDetailArgs
             ? args.profile
@@ -285,72 +149,25 @@ class AppRoutes {
                     interests: [],
                   );
         final resolvedArgs = ChatDetailArgs(profile: profile);
-        return MaterialPageRoute(
-          builder: (_) => ChatDetailScreen(args: resolvedArgs),
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(ChatDetailScreen(args: resolvedArgs));
       case profilePreview:
-        return MaterialPageRoute(
-          builder: (_) => const ProfilePreviewScreen(),
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const ProfilePreviewScreen());
       case faceVerification:
-        return PageRouteBuilder(
-          pageBuilder: (context, animation, secondaryAnimation) => const FaceVerificationScreen(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            const begin = Offset(1.0, 0.0);
-            const end = Offset.zero;
-            const curve = Curves.easeInOut;
-            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-            var offsetAnimation = animation.drive(tween);
-            return SlideTransition(position: offsetAnimation, child: child);
-          },
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const FaceVerificationScreen());
       case faceVerificationTransition:
-        return MaterialPageRoute(
-          builder: (_) => const FaceVerificationTransitionScreen(),
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const FaceVerificationTransitionScreen());
       case soulmateQuestions:
-        return PageRouteBuilder(
-          pageBuilder: (context, animation, secondaryAnimation) => const SoulmateQuestionsScreen(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            const begin = Offset(1.0, 0.0);
-            const end = Offset.zero;
-            const curve = Curves.easeInOut;
-            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-            var offsetAnimation = animation.drive(tween);
-            return SlideTransition(position: offsetAnimation, child: child);
-          },
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const SoulmateQuestionsScreen());
       case soulmateGuessGame:
         final profileId = args is String ? args : null;
-        return MaterialPageRoute(
-          builder: (_) => SoulmateGuessGameScreen(destinyProfileId: profileId),
-          settings: settings,
+        return AppTransitions.fadeSlide(
+          SoulmateGuessGameScreen(destinyProfileId: profileId),
         );
       case profileMusicOnboarding:
-        return PageRouteBuilder(
-          pageBuilder: (context, animation, secondaryAnimation) =>
-              const ProfileMusicOnboardingScreen(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            const begin = Offset(1.0, 0.0);
-            const end = Offset.zero;
-            const curve = Curves.easeInOut;
-            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-            var offsetAnimation = animation.drive(tween);
-            return SlideTransition(position: offsetAnimation, child: child);
-          },
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const ProfileMusicOnboardingScreen());
       default:
         // Fallback to brand priming for any unknown route.
-        return MaterialPageRoute(
-          builder: (_) => const BrandPrimingScreen(),
-          settings: settings,
-        );
+        return AppTransitions.fadeSlide(const BrandPrimingScreen());
     }
   }
 }

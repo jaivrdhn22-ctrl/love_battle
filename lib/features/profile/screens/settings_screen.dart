@@ -50,7 +50,7 @@ class _SettingsScreenState extends State<SettingsScreen>
       CurvedAnimation(parent: _fadeController, curve: Curves.easeOut),
     );
     _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.02),
+      begin: const Offset(0, 0.01),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(parent: _slideController, curve: Curves.easeOut),
