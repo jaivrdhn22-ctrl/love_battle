@@ -24,9 +24,6 @@ const _kPinkLight = Color(0xFFF6C1CC);
 const _kPinkSoft = Color(0xFFFFF0F3);
 const _kLavender = Color(0xFFEFEAFF);
 const _kLavenderAccent = Color(0xFFB39DDB);
-const _kTextPrimary = Color(0xFF1A1A2E);
-const _kTextSecondary = Color(0xFF6B6B80);
-const _kTextMuted = Color(0xFFAAAAAB);
 
 const _kCardRadius = 28.0;
 const _kFieldRadius = 18.0;
@@ -245,11 +242,11 @@ class _MyProfileScreenState extends State<MyProfileScreen>
           backgroundColor: context.colors.surface,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: const Text(
+          title: Text(
             'Add Interest',
             style: TextStyle(
               fontWeight: FontWeight.w700,
-              color: _kTextPrimary,
+              color: context.colors.textPrimary,
               fontSize: 18,
             ),
           ),
@@ -274,8 +271,10 @@ class _MyProfileScreenState extends State<MyProfileScreen>
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel',
-                  style: TextStyle(color: _kTextSecondary)),
+              child: Text(
+                'Cancel',
+                style: TextStyle(color: context.colors.textSecondary),
+              ),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -450,9 +449,6 @@ class _MyProfileScreenState extends State<MyProfileScreen>
 
   @override
   Widget build(BuildContext context) {
-    final mediaQuery = MediaQuery.of(context);
-    final keyboardHeight = mediaQuery.viewInsets.bottom;
-
     return Scaffold(
       backgroundColor: Colors.transparent,
       extendBodyBehindAppBar: true,
@@ -461,32 +457,41 @@ class _MyProfileScreenState extends State<MyProfileScreen>
         opacity: _fadeAnimation,
         child: SlideTransition(
           position: _slideAnimation,
-          child: Column(
+          child: Stack(
             children: [
-              Expanded(
-                child: CustomScrollView(
-                  controller: _scrollController,
-                  physics: const BouncingScrollPhysics(),
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _buildCinematicHeader(context),
-                          SizedBox(height: keyboardHeight > 0 ? 0 : 0),
-                          _buildInfoSection(context),
-                          _buildBioSection(context),
-                          _buildMusicSection(context),
-                          _buildInterestsSection(context),
-                          SizedBox(
-                              height: keyboardHeight > 0 ? 16 : 130),
-                        ],
-                      ),
+              Column(
+                children: [
+                  Expanded(
+                    child: CustomScrollView(
+                      controller: _scrollController,
+                      physics: const BouncingScrollPhysics(),
+                      slivers: [
+                        SliverToBoxAdapter(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _buildCinematicHeader(context),
+                              _buildInfoSection(context),
+                              _buildBioSection(context),
+                              _buildMusicSection(context),
+                              _buildInterestsSection(context),
+                              SizedBox(
+                                height: (_isEditMode && _hasChanges) ? 100 : 20,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              _buildStickySaveButton(context),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: _buildStickySaveButton(context),
+              ),
             ],
           ),
         ),
@@ -749,19 +754,10 @@ class _MyProfileScreenState extends State<MyProfileScreen>
           _SectionTitle(
             icon: Icons.person_outline_rounded,
             label: 'Basic Info',
-            trailing: _isEditMode
-                ? null
-                : GestureDetector(
-                    onTap: _toggleEditMode,
-                    child: const Text(
-                      'Edit',
-                      style: TextStyle(
-                        color: _kPink,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
+            trailing: _EditToggleButton(
+              isEditMode: _isEditMode,
+              onTap: _toggleEditMode,
+            ),
           ),
           const SizedBox(height: 16),
           AnimatedCrossFade(
@@ -896,9 +892,9 @@ class _MyProfileScreenState extends State<MyProfileScreen>
     }
     return Text(
       bio,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 16,
-        color: _kTextPrimary,
+        color: context.colors.textPrimary,
         height: 1.6,
         letterSpacing: 0.1,
         fontWeight: FontWeight.w400,
@@ -915,18 +911,22 @@ class _MyProfileScreenState extends State<MyProfileScreen>
           controller: _bioController,
           minLines: 4,
           maxLines: 7,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
-            color: _kTextPrimary,
+            color: context.colors.textPrimary,
             height: 1.55,
           ),
           decoration: InputDecoration(
             labelText: 'Bio',
             hintText: 'Share a bit about yourself…',
-            hintStyle: const TextStyle(
-                color: _kTextMuted, fontSize: 14),
-            labelStyle: const TextStyle(
-                color: _kTextSecondary, fontSize: 13),
+            hintStyle: TextStyle(
+              color: context.colors.textSecondary.withOpacity(0.6),
+              fontSize: 14,
+            ),
+            labelStyle: TextStyle(
+              color: context.colors.textSecondary,
+              fontSize: 13,
+            ),
             filled: true,
             fillColor: context.colors.surface,
             border: OutlineInputBorder(
@@ -991,12 +991,12 @@ class _MyProfileScreenState extends State<MyProfileScreen>
                       color: Colors.white, size: 16),
                 ),
                 const SizedBox(width: 10),
-                const Text(
+                Text(
                   'Your Vibe',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: _kTextPrimary,
+                    color: context.colors.textPrimary,
                     letterSpacing: -0.2,
                   ),
                 ),
@@ -1044,13 +1044,13 @@ class _MyProfileScreenState extends State<MyProfileScreen>
                     color: _kLavenderAccent, size: 16),
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Interests',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: _kTextPrimary,
+                    color: context.colors.textPrimary,
                     letterSpacing: -0.2,
                   ),
                 ),
@@ -1117,17 +1117,28 @@ class _MyProfileScreenState extends State<MyProfileScreen>
   // ─────────────────────────────────────────────
 
   Widget _buildStickySaveButton(BuildContext context) {
+    final shouldShow = _isEditMode && _hasChanges;
+
     return AnimatedSlide(
-      offset: _isEditMode ? Offset.zero : const Offset(0, 1.5),
+      offset: shouldShow ? Offset.zero : const Offset(0, 1.5),
       duration: const Duration(milliseconds: 350),
       curve: Curves.easeOutCubic,
       child: AnimatedOpacity(
-        opacity: _isEditMode ? 1.0 : 0.0,
+        opacity: shouldShow ? 1.0 : 0.0,
         duration: const Duration(milliseconds: 300),
-        child: _SaveButton(
-          isSaving: _isSaving,
-          hasChanges: _hasChanges,
-          onTap: _save,
+        child: IgnorePointer(
+          ignoring: !shouldShow,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+              child: _SaveButton(
+                isSaving: _isSaving,
+                hasChanges: _hasChanges,
+                onTap: _save,
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -1315,10 +1326,10 @@ class _SectionTitle extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
-              color: _kTextPrimary,
+              color: context.colors.textPrimary,
               letterSpacing: -0.2,
             ),
           ),
@@ -1359,9 +1370,9 @@ class _InfoRow extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: _kTextMuted,
+                    color: context.colors.textSecondary.withOpacity(0.6),
                     fontWeight: FontWeight.w500,
                     letterSpacing: 0.5,
                   ),
@@ -1371,7 +1382,9 @@ class _InfoRow extends StatelessWidget {
                   value.isEmpty ? '—' : value,
                   style: TextStyle(
                     fontSize: 15,
-                    color: value.isEmpty ? _kTextMuted : _kTextPrimary,
+                    color: value.isEmpty
+                        ? context.colors.textSecondary.withOpacity(0.6)
+                        : context.colors.textPrimary,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -1423,9 +1436,9 @@ class _PremiumTextField extends StatelessWidget {
       textCapitalization: textCapitalization,
       minLines: minLines,
       maxLines: maxLines,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 15,
-        color: _kTextPrimary,
+        color: context.colors.textPrimary,
         fontWeight: FontWeight.w500,
       ),
       decoration: InputDecoration(
@@ -1433,9 +1446,11 @@ class _PremiumTextField extends StatelessWidget {
         hintText: hintText,
         prefixIcon: Icon(icon, color: _kPink, size: 20),
         labelStyle:
-            const TextStyle(color: _kTextSecondary, fontSize: 13),
-        hintStyle:
-            const TextStyle(color: _kTextMuted, fontSize: 14),
+            TextStyle(color: context.colors.textSecondary, fontSize: 13),
+        hintStyle: TextStyle(
+          color: context.colors.textSecondary.withOpacity(0.6),
+          fontSize: 14,
+        ),
         filled: true,
         fillColor: context.colors.surface,
         border: OutlineInputBorder(
@@ -1549,7 +1564,7 @@ class _InterestChipState extends State<_InterestChip>
                       : FontWeight.w400,
                   color: widget.isSelected
                       ? Colors.white
-                      : _kTextSecondary,
+                      : context.colors.textSecondary,
                   fontSize: 14,
                 ),
               ),
@@ -1623,106 +1638,100 @@ class _SaveButtonState extends State<_SaveButton>
   Widget build(BuildContext context) {
     final isActive = widget.hasChanges && !widget.isSaving;
 
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-        child: ScaleTransition(
-          scale: _scaleAnim,
-          child: GestureDetector(
-            onTapDown: _handleTapDown,
-            onTapUp: _handleTapUp,
-            onTapCancel: _handleTapCancel,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              height: 60,
-              decoration: BoxDecoration(
-                gradient: isActive
-                    ? const LinearGradient(
-                        colors: [_kPinkLight, _kPink],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      )
-                    : LinearGradient(
-                        colors: [
-                          context.colors.surface,
-                          context.colors.border,
-                        ],
-                      ),
-                borderRadius: BorderRadius.circular(30),
-                boxShadow: isActive
-                    ? [
-                        BoxShadow(
-                          color: _kPink.withOpacity(0.32),
-                          blurRadius: 24,
-                          spreadRadius: 1,
-                          offset: const Offset(0, 8),
-                        ),
-                      ]
-                    : [],
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Shimmer overlay
-                  if (isActive)
-                    AnimatedBuilder(
-                      animation: _shimmerAnim,
-                      builder: (context, _) {
-                        return ClipRRect(
-                          borderRadius: BorderRadius.circular(30),
-                          child: ShaderMask(
-                            blendMode: BlendMode.srcIn,
-                            shaderCallback: (bounds) {
-                              return LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                stops: [
-                                  (_shimmerAnim.value - 0.4).clamp(0.0, 1.0),
-                                  _shimmerAnim.value.clamp(0.0, 1.0),
-                                  (_shimmerAnim.value + 0.4).clamp(0.0, 1.0),
-                                ],
-                                colors: const [
-                                  Colors.transparent,
-                                  Color(0x22FFFFFF),
-                                  Colors.transparent,
-                                ],
-                              ).createShader(bounds);
-                            },
-                            child: Container(
-                              width: double.infinity,
-                              height: 60,
-                              color: context.colors.surface,
-                            ),
-                          ),
-                        );
-                      },
+    return ScaleTransition(
+      scale: _scaleAnim,
+      child: GestureDetector(
+        onTapDown: _handleTapDown,
+        onTapUp: _handleTapUp,
+        onTapCancel: _handleTapCancel,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          height: 60,
+          decoration: BoxDecoration(
+            gradient: isActive
+                ? const LinearGradient(
+                    colors: [_kPinkLight, _kPink],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  )
+                : LinearGradient(
+                    colors: [
+                      context.colors.surface,
+                      context.colors.border,
+                    ],
+                  ),
+            borderRadius: BorderRadius.circular(30),
+            boxShadow: isActive
+                ? [
+                    BoxShadow(
+                      color: _kPink.withOpacity(0.32),
+                      blurRadius: 24,
+                      spreadRadius: 1,
+                      offset: const Offset(0, 8),
                     ),
-
-                  // Button content
-                  widget.isSaving
-                      ? SizedBox(
-                          height: 24,
-                          width: 24,
-                          child: AmorLoader(
-                            size: 20,
-                            color: context.colors.surface,
-                          ),
-                        )
-                      : Text(
-                          isActive ? 'Save Changes' : 'No Changes',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.3,
-                            color: isActive
-                                ? Colors.white
-                                : context.colors.textSecondary.withOpacity(0.7),
-                          ),
+                  ]
+                : [],
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              // Shimmer overlay
+              if (isActive)
+                AnimatedBuilder(
+                  animation: _shimmerAnim,
+                  builder: (context, _) {
+                    return ClipRRect(
+                      borderRadius: BorderRadius.circular(30),
+                      child: ShaderMask(
+                        blendMode: BlendMode.srcIn,
+                        shaderCallback: (bounds) {
+                          return LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            stops: [
+                              (_shimmerAnim.value - 0.4).clamp(0.0, 1.0),
+                              _shimmerAnim.value.clamp(0.0, 1.0),
+                              (_shimmerAnim.value + 0.4).clamp(0.0, 1.0),
+                            ],
+                            colors: const [
+                              Colors.transparent,
+                              Color(0x22FFFFFF),
+                              Colors.transparent,
+                            ],
+                          ).createShader(bounds);
+                        },
+                        child: Container(
+                          width: double.infinity,
+                          height: 60,
+                          color: context.colors.surface,
                         ),
-                ],
-              ),
-            ),
+                      ),
+                    );
+                  },
+                ),
+
+              // Button content
+              widget.isSaving
+                  ? SizedBox(
+                      height: 24,
+                      width: 24,
+                      child: AmorLoader(
+                        size: 20,
+                        color: context.colors.surface,
+                      ),
+                    )
+                  : Text(
+                      isActive ? 'Save Changes' : 'No Changes',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.3,
+                        color: isActive
+                            ? Colors.white
+                            : context.colors.textSecondary.withOpacity(0.7),
+                      ),
+                    ),
+            ],
           ),
         ),
       ),
