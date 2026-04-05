@@ -11,7 +11,8 @@ import 'core/config/dev_flags.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
 import 'core/ui/global_background.dart';
-import 'screens/boot_shell_screen.dart';
+import 'screens/splash_screen.dart';
+import 'screens/welcome_screen.dart';
 import 'shared/services/auth_service.dart';
 import 'shared/services/presence_service.dart';
 import 'shared/services/chat_service.dart';
@@ -188,7 +189,7 @@ class _AmorAppState extends State<AmorApp> {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: controller.themeMode,
-      home: const BootShellScreen(),
+      home: const SplashScreen(autoNavigateToWelcome: false),
       onGenerateRoute: AppRoutes.onGenerateRoute,
       builder: (context, child) {
         // AppStartGate handles navigation invisibly in the background
@@ -198,7 +199,7 @@ class _AmorAppState extends State<AmorApp> {
             isDetermining: _isDeterminingRoute,
             resolvedRoute: _initialRoute,
             routeArguments: _routeArguments,
-            child: child ?? const BootShellScreen(),
+            child: child ?? const SplashScreen(autoNavigateToWelcome: false),
           ),
         );
       },
@@ -231,7 +232,15 @@ class AppStartGate extends StatefulWidget {
 }
 
 class _AppStartGateState extends State<AppStartGate> {
+  static const Duration _minimumSplashDuration = Duration(milliseconds: 3000);
   bool _hasNavigated = false;
+  late final DateTime _enteredAt;
+
+  @override
+  void initState() {
+    super.initState();
+    _enteredAt = DateTime.now();
+  }
 
   @override
   void didUpdateWidget(covariant AppStartGate oldWidget) {
@@ -271,10 +280,35 @@ class _AppStartGateState extends State<AppStartGate> {
         if (mounted) {
           final nav = widget.navigatorKey.currentState;
           if (nav != null) {
-            nav.pushReplacementNamed(
-              widget.resolvedRoute!,
-              arguments: widget.routeArguments,
-            );
+            final elapsed = DateTime.now().difference(_enteredAt);
+            final remaining = elapsed >= _minimumSplashDuration
+                ? Duration.zero
+                : _minimumSplashDuration - elapsed;
+
+            Future.delayed(remaining, () {
+              if (!mounted) return;
+              final targetNav = widget.navigatorKey.currentState;
+              if (targetNav == null) return;
+
+              if (widget.resolvedRoute == AppRoutes.welcome) {
+                targetNav.pushReplacement(
+                  PageRouteBuilder(
+                    transitionDuration: const Duration(milliseconds: 420),
+                    reverseTransitionDuration: const Duration(milliseconds: 250),
+                    pageBuilder: (_, __, ___) => const WelcomeScreen(),
+                    transitionsBuilder: (_, animation, __, child) {
+                      return FadeTransition(opacity: animation, child: child);
+                    },
+                  ),
+                );
+                return;
+              }
+
+              targetNav.pushReplacementNamed(
+                widget.resolvedRoute!,
+                arguments: widget.routeArguments,
+              );
+            });
           }
         }
       });
