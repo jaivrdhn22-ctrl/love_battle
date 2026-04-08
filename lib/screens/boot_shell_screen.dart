@@ -1,21 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
-/// meU — Cinematic Splash Screen
-///
-/// Animation timeline (~2.5s total):
-///   0ms        → Scene starts dark
-///   0–900ms    → Logo fades in + scales up (easeOutCubic)
-///   400–1600ms → Glow breathes softly (opacity 0.15 → 0.38, loop x1)
-///   900–1500ms → "meU" wordmark fades in + floats up 8px
-///   1500–2100ms→ Hold — stable, cinematic stillness
-///   2100ms+    → Hand off to app router (caller's responsibility)
-///
-/// Drop-in replacement for BootShellScreen.
-/// Does NOT touch routing, Firebase, or any app logic.
 class BootShellScreen extends StatefulWidget {
-  /// Called once the splash sequence completes.
-  /// Wire this to your existing app router / auth gate.
   final VoidCallback? onComplete;
 
   const BootShellScreen({super.key, this.onComplete});
@@ -26,301 +11,230 @@ class BootShellScreen extends StatefulWidget {
 
 class _BootShellScreenState extends State<BootShellScreen>
     with TickerProviderStateMixin {
-  // ── Controllers ────────────────────────────────────────────────────────────
-
-  /// Drives logo opacity + scale entrance (900ms)
-  late final AnimationController _logoCtrl;
-
-  /// Drives glow breathing (700ms, plays once forward)
-  late final AnimationController _glowCtrl;
-
-  /// Drives wordmark entrance (600ms, starts at 900ms)
-  late final AnimationController _wordCtrl;
-
-  // ── Animations ─────────────────────────────────────────────────────────────
-
-  late final Animation<double> _logoOpacity;
-  late final Animation<double> _logoScale;
-  late final Animation<double> _glowOpacity;
-  late final Animation<double> _wordOpacity;
-  late final Animation<Offset> _wordSlide;
-
-  // ── Brand colors ───────────────────────────────────────────────────────────
-
-  static const Color _bgDeep = Color(0xFF0F0F14);
-  static const Color _bgMid = Color(0xFF1A1A22);
   static const Color _pink = Color(0xFFFF4D8D);
-  static const Color _violet = Color(0xFFB14EFF);
-  static const Color _glowColor = Color(0xFFD066CC); // blend of pink+violet
+  static const Color _purple = Color(0xFFB14EFF);
+
+  // Primary intro controller — 1600ms total
+  late final AnimationController _introController;
+
+  // Dedicated float controller — loops indefinitely
+  late final AnimationController _floatController;
+
+  // ── Logo ──────────────────────────────────────────────
+  late final Animation<double> _logoOpacity;
+  late final Animation<double> _logoScale;   // TweenSequence: impact + settle
+
+  // ── Float ─────────────────────────────────────────────
+  late final Animation<double> _floatY;
+
+  // ── Name ──────────────────────────────────────────────
+  late final Animation<double> _nameOpacity;
+  late final Animation<double> _nameYOffset;
+  late final Animation<double> _nameScale;
+
+  // ── Tagline ───────────────────────────────────────────
+  late final Animation<double> _taglineOpacity;
+
+  // Total intro duration in ms — used for interval math
+  static const double _kDuration = 1600.0;
 
   @override
   void initState() {
     super.initState();
 
-    // Lock status bar to transparent for full-bleed feel
-    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-    ));
-
-    _buildControllers();
-    _buildAnimations();
-    _startSequence();
-  }
-
-  void _buildControllers() {
-    _logoCtrl = AnimationController(
+    // ── Intro controller ──────────────────────────────────
+    _introController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 900),
+      duration: const Duration(milliseconds: 1600),
     );
 
-    _glowCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 700),
-    );
+    // Shared iOS-flavour curve
+    const Curve _ios = Cubic(0.2, 0.8, 0.2, 1.0);
 
-    _wordCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 600),
-    );
-  }
-
-  void _buildAnimations() {
-    // Logo: 0 → 1 opacity, 0.85 → 1.0 scale — easeOutCubic feels intentional
-    const logoEase = Cubic(0.33, 1.0, 0.68, 1.0); // easeOutCubic
-
+    // Logo fade-in (0 → 400ms)
     _logoOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _logoCtrl, curve: logoEase),
+      CurvedAnimation(
+        parent: _introController,
+        curve: Interval(0.0, 400 / _kDuration, curve: _ios),
+      ),
     );
 
-    _logoScale = Tween<double>(begin: 0.85, end: 1.0).animate(
-      CurvedAnimation(parent: _logoCtrl, curve: logoEase),
+    // Logo scale — TweenSequence for "impact + settle"
+    // Phase 1: 1.35 → 0.96  fast easeOut  (0 → 500ms)
+    // Phase 2: 0.96 → 1.00  slow easeOut  (500 → 900ms)
+    _logoScale = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.35, end: 0.96)
+            .chain(CurveTween(curve: Cubic(0.2, 0.8, 0.2, 1.0))),
+        weight: 500,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 0.96, end: 1.00)
+            .chain(CurveTween(curve: Curves.easeOut)),
+        weight: 400,
+      ),
+      // Hold at 1.0 for the remainder so the animation doesn't jump
+      TweenSequenceItem(
+        tween: ConstantTween<double>(1.0),
+        weight: 700,
+      ),
+    ]).animate(_introController);
+
+    // Name — starts at 800ms, ends at 1350ms
+    _nameOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _introController,
+        curve: Interval(800 / _kDuration, 1350 / _kDuration, curve: _ios),
+      ),
     );
 
-    // Glow: breathes from 0.15 → 0.38 — subtle, not flashy
-    _glowOpacity = Tween<double>(begin: 0.15, end: 0.38).animate(
-      CurvedAnimation(parent: _glowCtrl, curve: Curves.easeInOut),
+    _nameYOffset = Tween<double>(begin: 8.0, end: 0.0).animate(
+      CurvedAnimation(
+        parent: _introController,
+        curve: Interval(800 / _kDuration, 1350 / _kDuration, curve: _ios),
+      ),
     );
 
-    // Wordmark: fades in + floats up 8 logical pixels
-    const wordEase = Cubic(0.25, 1.0, 0.5, 1.0); // easeOutQuart
-
-    _wordOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _wordCtrl, curve: wordEase),
+    // Subtle scale: 0.95 → 1.0
+    _nameScale = Tween<double>(begin: 0.95, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _introController,
+        curve: Interval(800 / _kDuration, 1350 / _kDuration, curve: _ios),
+      ),
     );
 
-    // Slide from 8px below → origin (using fractional offset: 8px ÷ ~800px ≈ 0.01)
-    _wordSlide = Tween<Offset>(
-      begin: const Offset(0, 0.022), // ~8px upward travel
-      end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _wordCtrl, curve: wordEase));
-  }
+    // Tagline — starts at 1100ms
+    _taglineOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _introController,
+        curve: Interval(1100 / _kDuration, 1.0, curve: _ios),
+      ),
+    );
 
-  Future<void> _startSequence() async {
-    // Brief buffer so first frame renders before animation fires
-    await Future.delayed(const Duration(milliseconds: 80));
+    // ── Float controller (loops forever, starts after logo settles) ──
+    _floatController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2000),
+    );
 
-    // 1. Logo entrance
-    _logoCtrl.forward();
+    // translateY: 0 → -3 → 0  (reverse loop)
+    _floatY = Tween<double>(begin: 0.0, end: -3.0).animate(
+      CurvedAnimation(
+        parent: _floatController,
+        curve: Curves.easeInOut,
+      ),
+    );
 
-    // 2. Glow breathes in parallel, slight head-start after logo begins
-    await Future.delayed(const Duration(milliseconds: 300));
-    _glowCtrl.forward();
-
-    // 3. Wordmark — appears after logo is largely settled
-    await Future.delayed(const Duration(milliseconds: 600)); // 300+600 = 900ms total
-    _wordCtrl.forward();
-
-    // 4. Hold — let the composition breathe
-    await Future.delayed(const Duration(milliseconds: 1100));
-
-    // 5. Hand off (caller routes to auth gate / home)
-    widget.onComplete?.call();
+    // Run intro, then kick off the float loop
+    _introController.forward().whenComplete(() {
+      if (!mounted) return;
+      _floatController.repeat(reverse: true);
+      widget.onComplete?.call();
+    });
   }
 
   @override
   void dispose() {
-    _logoCtrl.dispose();
-    _glowCtrl.dispose();
-    _wordCtrl.dispose();
+    _introController.dispose();
+    _floatController.dispose();
     super.dispose();
   }
 
-  // ── Build ──────────────────────────────────────────────────────────────────
-
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.of(context).size;
+    final logoSize = size.height * 0.28;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final taglineColor = isDark ? Colors.white70 : Colors.black54;
+
+    // Background gradient: very subtle top→bottom depth shift.
+    // On light mode we keep it near-white so the gradient is imperceptible
+    // but the Scaffold's background is still consistent.
+    final gradientColors = isDark
+        ? [const Color(0xFF0F0F14), const Color(0xFF0A0A0F)]
+        : [const Color(0xFFFFFFFF), const Color(0xFFF5F5F8)];
+
     return Scaffold(
-      backgroundColor: _bgDeep,
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [_bgDeep, _bgMid],
-            stops: [0.0, 1.0],
+      // Transparent so the Container gradient shows through fully
+      backgroundColor: Colors.transparent,
+      body: SizedBox.expand(
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: gradientColors,
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
           ),
-        ),
-        child: Center(
           child: AnimatedBuilder(
-            animation: Listenable.merge([_logoCtrl, _glowCtrl, _wordCtrl]),
-            builder: (context, _) => Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // ── Logo + Glow stack ──────────────────────────────────────
-                SizedBox(
-                  width: 120,
-                  height: 120,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      // Glow layer — rendered behind the logo mark
-                      Opacity(
-                        opacity: _glowOpacity.value,
-                        child: Container(
-                          width: 110,
-                          height: 110,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: _glowColor,
-                                blurRadius: 60,
-                                spreadRadius: 12,
-                              ),
-                            ],
+            animation: Listenable.merge([_introController, _floatController]),
+            builder: (context, _) {
+              return Column(
+                children: [
+                  const Spacer(flex: 2),
+                  Transform.translate(
+                    offset: const Offset(0, -20),
+                    child: Opacity(
+                      opacity: _logoOpacity.value,
+                      child: Transform.translate(
+                        offset: Offset(0, _floatY.value),
+                        child: Transform.scale(
+                          scale: _logoScale.value,
+                          child: Image.asset(
+                            'assets/images/meu_logo.png',
+                            width: logoSize,
+                            height: logoSize,
+                            fit: BoxFit.contain,
                           ),
                         ),
                       ),
-
-                      // Logo mark — opacity + scale entrance
-                      Opacity(
-                        opacity: _logoOpacity.value,
-                        child: Transform.scale(
-                          scale: _logoScale.value,
-                          child: const _LogoMark(),
+                    ),
+                  ),
+                  SizedBox(height: size.height * 0.02),
+                  Opacity(
+                    opacity: _nameOpacity.value,
+                    child: Transform.translate(
+                      offset: Offset(0, _nameYOffset.value),
+                      child: Transform.scale(
+                        scale: _nameScale.value,
+                        child: ShaderMask(
+                          blendMode: BlendMode.srcIn,
+                          shaderCallback: (bounds) => const LinearGradient(
+                            colors: [_pink, _purple],
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                          ).createShader(bounds),
+                          child: Text(
+                            'meU',
+                            style: TextStyle(
+                              fontSize: size.height * 0.04,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 1.5,
+                              color: Colors.white,
+                            ),
+                          ),
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
-
-                const SizedBox(height: 20),
-
-                // ── Wordmark ───────────────────────────────────────────────
-                FractionalTranslation(
-                  translation: _wordSlide.value,
-                  child: Opacity(
-                    opacity: _wordOpacity.value,
-                    child: const _Wordmark(),
+                  SizedBox(height: size.height * 0.008),
+                  Opacity(
+                    opacity: _taglineOpacity.value,
+                    child: Text(
+                      'just ME and YOU',
+                      style: TextStyle(
+                        fontSize: size.height * 0.018,
+                        fontWeight: FontWeight.w400,
+                        letterSpacing: 0.5,
+                        color: taglineColor,
+                      ),
+                    ),
                   ),
-                ),
-              ],
-            ),
+                  const Spacer(flex: 3),
+                ],
+              );
+            },
           ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Logo Mark ─────────────────────────────────────────────────────────────────
-//
-// A minimal "meU" monogram rendered as a gradient circle.
-// Replace the CustomPainter with your actual SVG/logo asset if available.
-
-class _LogoMark extends StatelessWidget {
-  const _LogoMark();
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      size: const Size(88, 88),
-      painter: _LogoPainter(),
-    );
-  }
-}
-
-class _LogoPainter extends CustomPainter {
-  static const _pink = Color(0xFFFF4D8D);
-  static const _violet = Color(0xFFB14EFF);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2;
-
-    // ── Gradient fill circle ─────────────────────────────────────────────
-    final gradientPaint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [_pink, _violet],
-      ).createShader(Rect.fromCircle(center: center, radius: radius))
-      ..style = PaintingStyle.fill;
-
-    canvas.drawCircle(center, radius, gradientPaint);
-
-    // ── Thin inner ring (gives depth without blur cost) ──────────────────
-    final ringPaint = Paint()
-      ..color = Colors.white.withOpacity(0.12)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-
-    canvas.drawCircle(center, radius - 2, ringPaint);
-
-    // ── "m" letterform ───────────────────────────────────────────────────
-    final textPainter = TextPainter(
-      text: const TextSpan(
-        text: 'm',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 36,
-          fontWeight: FontWeight.w300,
-          letterSpacing: -1,
-          height: 1,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-
-    textPainter.paint(
-      canvas,
-      Offset(
-        center.dx - textPainter.width / 2,
-        center.dy - textPainter.height / 2,
-      ),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-// ── Wordmark ──────────────────────────────────────────────────────────────────
-
-class _Wordmark extends StatelessWidget {
-  const _Wordmark();
-
-  static const _pink = Color(0xFFFF4D8D);
-  static const _violet = Color(0xFFB14EFF);
-
-  @override
-  Widget build(BuildContext context) {
-    return ShaderMask(
-      blendMode: BlendMode.srcIn,
-      shaderCallback: (bounds) => const LinearGradient(
-        colors: [_pink, _violet],
-        begin: Alignment.centerLeft,
-        end: Alignment.centerRight,
-      ).createShader(bounds),
-      child: const Text(
-        'meU',
-        style: TextStyle(
-          fontSize: 28,
-          fontWeight: FontWeight.w200, // ultra-light = luxury
-          letterSpacing: 6,           // generous tracking = premium
-          color: Colors.white,        // ShaderMask replaces this
         ),
       ),
     );

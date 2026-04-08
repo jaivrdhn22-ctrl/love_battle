@@ -197,47 +197,57 @@ class LikedYouSection extends StatelessWidget {
               color: context.colors.textPrimary,
             ),
           ),
-          content: Text(
-            'See who liked you and unlock more powerful matching features. Premium is coming soon ✨',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: context.colors.textSecondary,
-              height: 1.4,
-            ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'See who liked you and unlock more powerful matching features. Premium is coming soon ✨',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: context.colors.textSecondary,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: _premiumPink.withOpacity(0.6)),
+                          foregroundColor: _premiumPink,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(18)),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          textStyle: theme.textTheme.labelLarge
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                        child: const Text('Notify Me'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        style: TextButton.styleFrom(
+                          foregroundColor: context.colors.textSecondary,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(18)),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          textStyle: theme.textTheme.labelLarge
+                              ?.copyWith(fontWeight: FontWeight.w500),
+                        ),
+                        child: const Text('Close'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-          actionsAlignment: MainAxisAlignment.spaceBetween,
-          actions: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: _premiumPink.withOpacity(0.6)),
-                  foregroundColor: _premiumPink,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18)),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  textStyle: theme.textTheme.labelLarge
-                      ?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                child: const Text('Notify Me'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                style: TextButton.styleFrom(
-                  foregroundColor: context.colors.textSecondary,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18)),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  textStyle: theme.textTheme.labelLarge
-                      ?.copyWith(fontWeight: FontWeight.w500),
-                ),
-                child: const Text('Close'),
-              ),
-            ),
-          ],
         );
       },
     );
