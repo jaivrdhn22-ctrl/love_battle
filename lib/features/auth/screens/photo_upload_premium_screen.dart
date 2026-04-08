@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -309,13 +310,13 @@ class _PhotoUploadPremiumScreenState extends State<PhotoUploadPremiumScreen>
         // TEMPORARY BYPASS: Skip face verification if DevFlags.disableFaceVerification is true
         if (DevFlags.disableFaceVerification) {
           // Navigate directly to interests screen
-          Navigator.pushReplacementNamed(
+          AppNavigator.pushReplacementNamed(
             context,
             AppRoutes.interests,
           );
         } else {
           // Navigate to face verification transition screen
-          Navigator.pushReplacementNamed(
+          AppNavigator.pushReplacementNamed(
             context,
             AppRoutes.faceVerificationTransition,
           );

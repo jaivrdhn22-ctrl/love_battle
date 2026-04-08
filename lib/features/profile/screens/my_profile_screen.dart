@@ -1,10 +1,12 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/constants/app_routes.dart';
+import '../../../core/navigation/app_transitions.dart';
 import '../../../core/data/dummy_data.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../core/state/user_state.dart';
@@ -270,7 +272,7 @@ class _MyProfileScreenState extends State<MyProfileScreen>
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () => AppNavigator.pop(context),
               child: Text(
                 'Cancel',
                 style: TextStyle(color: context.colors.textSecondary),
@@ -283,7 +285,7 @@ class _MyProfileScreenState extends State<MyProfileScreen>
                     borderRadius: BorderRadius.circular(14)),
               ),
               onPressed: () =>
-                  Navigator.of(context).pop(controller.text.trim()),
+                  AppNavigator.pop(context, controller.text.trim()),
               child: const Text('Add'),
             ),
           ],
@@ -379,7 +381,7 @@ class _MyProfileScreenState extends State<MyProfileScreen>
 
       HapticFeedback.heavyImpact();
       if (mounted) {
-        Navigator.of(context).pop();
+        AppNavigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
@@ -395,9 +397,9 @@ class _MyProfileScreenState extends State<MyProfileScreen>
   }
 
   Future<void> _handleChooseMusic() async {
-    final result = await Navigator.push<Map<String, dynamic>>(
+    final result = await AppNavigator.pushRoute<Map<String, dynamic>>(
       context,
-      MaterialPageRoute(builder: (context) => const MusicPickerScreen()),
+      AppTransitions.fadeSlide(const MusicPickerScreen()),
     );
     if (result != null && mounted) {
       await _reloadProfile();
@@ -583,7 +585,7 @@ class _MyProfileScreenState extends State<MyProfileScreen>
             left: 16,
             child: _GlassButton(
               icon: Icons.arrow_back_ios_new_rounded,
-              onTap: () => Navigator.of(context).pop(),
+              onTap: () => AppNavigator.pop(context),
             ),
           ),
 
@@ -594,7 +596,7 @@ class _MyProfileScreenState extends State<MyProfileScreen>
             child: _GlassButton(
               icon: Icons.settings_rounded,
               onTap: () =>
-                  Navigator.of(context).pushNamed(AppRoutes.settings),
+                  AppNavigator.pushNamed(context, AppRoutes.settings),
             ),
           ),
 
@@ -641,11 +643,9 @@ class _MyProfileScreenState extends State<MyProfileScreen>
             bottom: 80,
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
-              onTap: () => Navigator.push(
+              onTap: () => AppNavigator.pushRoute(
                 context,
-                MaterialPageRoute(
-                  builder: (_) => const MyProfilePreviewScreen(),
-                ),
+                AppTransitions.fadeSlide(const MyProfilePreviewScreen()),
               ),
             ),
           ),

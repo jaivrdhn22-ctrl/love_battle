@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../../core/constants/app_routes.dart';
@@ -23,6 +24,7 @@ class _LoginScreenState extends State<LoginScreen> with SafeStateResetMixin {
   late final TextEditingController _phoneController;
   final UserService _userService = UserService();
   bool _isLoading = false;
+  bool _hasScheduledAuthRedirect = false;
 
   @override
   bool get isLoadingActive => _isLoading;
@@ -82,13 +84,18 @@ class _LoginScreenState extends State<LoginScreen> with SafeStateResetMixin {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        Navigator.of(context).pushNamedAndRemoveUntil(
+        if (!mounted || _hasScheduledAuthRedirect) return;
+        _hasScheduledAuthRedirect = true;
+        AppNavigator.pushNamedAndRemoveUntil(
+          context,
           AppRoutes.welcome,
           (_) => false,
         );
       });
       return const SizedBox.shrink();
     }
+
+    _hasScheduledAuthRedirect = false;
 
     final theme = Theme.of(context);
 
@@ -171,7 +178,7 @@ class _LoginScreenState extends State<LoginScreen> with SafeStateResetMixin {
                       onPressed: _isLoading
                           ? null
                           : () {
-                              Navigator.pushNamed(
+                              AppNavigator.pushNamed(
                                 context,
                                 AppRoutes.home,
                                 arguments: selectedGenderNotifier.value,

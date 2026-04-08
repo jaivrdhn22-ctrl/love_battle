@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
 import '../../../core/theme/theme.dart';
@@ -77,7 +78,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> with 
           // If onboarding is completed, go to home
           if (step != 'gender' && step != 'profile' && step != 'interests' && step != 'questions') {
             final gender = userData['gender']?.toString() ?? 'female';
-            Navigator.pushReplacementNamed(
+            AppNavigator.pushReplacementNamed(
               context,
               AppRoutes.home,
               arguments: gender,
@@ -85,27 +86,27 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> with 
           } else {
             // Continue onboarding flow based on step
             if (step == 'gender') {
-              Navigator.pushReplacementNamed(
+              AppNavigator.pushReplacementNamed(
                 context,
                 AppRoutes.genderSelection,
               );
             } else if (step == 'profile') {
-              Navigator.pushReplacementNamed(
+              AppNavigator.pushReplacementNamed(
                 context,
                 AppRoutes.profileSetup,
               );
             } else if (step == 'interests') {
-              Navigator.pushReplacementNamed(
+              AppNavigator.pushReplacementNamed(
                 context,
                 AppRoutes.interests,
               );
             } else if (step == 'questions') {
-              Navigator.pushReplacementNamed(
+              AppNavigator.pushReplacementNamed(
                 context,
                 AppRoutes.soulmateQuestions,
               );
             } else {
-              Navigator.pushReplacementNamed(
+              AppNavigator.pushReplacementNamed(
                 context,
                 AppRoutes.genderSelection,
               );
@@ -113,7 +114,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> with 
           }
         } else {
           // No user data - start onboarding
-          Navigator.pushReplacementNamed(
+          AppNavigator.pushReplacementNamed(
             context,
             AppRoutes.genderSelection,
           );
@@ -125,7 +126,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> with 
         setState(() {
           _isLoading = false;
         });
-        Navigator.pushReplacementNamed(
+        AppNavigator.pushReplacementNamed(
           context,
           AppRoutes.genderSelection,
         );
@@ -244,7 +245,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> with 
                     SecondaryTextButton(
                       label: AppText.cancel,
                       onPressed: () {
-                        Navigator.pop(context);
+                        AppNavigator.pop(context);
                       },
                     ),
                     const SizedBox(height: 24),

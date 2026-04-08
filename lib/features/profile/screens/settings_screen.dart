@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -107,7 +108,7 @@ class _SettingsScreenState extends State<SettingsScreen>
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
+              onPressed: () => AppNavigator.pop(context, false),
               child: Text(
                 'Cancel',
                 style: theme.textTheme.bodyMedium?.copyWith(
@@ -116,7 +117,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               ),
             ),
             FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
+              onPressed: () => AppNavigator.pop(context, true),
               style: FilledButton.styleFrom(
                 backgroundColor: theme.colorScheme.error,
                 foregroundColor: theme.colorScheme.onError,
@@ -134,7 +135,7 @@ class _SettingsScreenState extends State<SettingsScreen>
         stopProfileStreamListener();
         await _authService.signOut();
         if (mounted) {
-          Navigator.of(context).pushNamedAndRemoveUntil(
+          AppNavigator.pushNamedAndRemoveUntil(context, 
             AppRoutes.welcome,
             (route) => false,
           );
@@ -168,7 +169,7 @@ class _SettingsScreenState extends State<SettingsScreen>
             Icons.arrow_back_rounded,
             color: theme.colorScheme.onSurface,
           ),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => AppNavigator.pop(context),
         ),
         centerTitle: true,
         title: Padding(
@@ -433,7 +434,7 @@ class _SettingsScreenState extends State<SettingsScreen>
       ),
       child: _InteractivePrivacyCard(
         onTap: () {
-          Navigator.of(context).pushNamed(AppRoutes.privacyVisibility);
+          AppNavigator.pushNamed(context, AppRoutes.privacyVisibility);
         },
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:flutter/services.dart'; // For haptic feedback
 
 import '../../../core/constants/app_colors.dart';
@@ -62,7 +63,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
             // Remove Match option row
             GestureDetector(
               onTap: () {
-                Navigator.of(context).pop(); // Close bottom sheet
+                AppNavigator.pop(context); // Close bottom sheet
                 _showRemoveMatchConfirmation(context);
               },
               child: Row(
@@ -109,7 +110,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
             // Cancel button
             Center(
               child: TextButton(
-                onPressed: () => Navigator.pop(context),
+                onPressed: () => AppNavigator.pop(context),
                 child: Text(
                   "Cancel",
                   style: TextStyle(
@@ -200,7 +201,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
               // REMOVE BUTTON
               GestureDetector(
                 onTap: () {
-                  Navigator.pop(context);
+                  AppNavigator.pop(context);
                   _handleRemoveMatch();
                 },
                 child: Container(
@@ -223,7 +224,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
               ),
               SizedBox(height: 10),
               TextButton(
-                onPressed: () => Navigator.pop(context),
+                onPressed: () => AppNavigator.pop(context),
                 child: Text(
                   "Cancel",
                   style: TextStyle(color: Colors.grey),
@@ -249,7 +250,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
     try {
       await _matchService.removeMatch(currentUid, widget.args.profile.id);
       if (mounted) {
-        Navigator.of(context).pop();
+        AppNavigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
@@ -311,7 +312,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                         // ✅ FIXED: Changed from onTap to onDoubleTap
                         onDoubleTap: () {
                           debugPrint('📸 DOUBLE TAP → PHOTO VIEWER (index: $index)');
-                          Navigator.pushNamed(
+                          AppNavigator.pushNamed(
                             context,
                             AppRoutes.photoViewer,
                             arguments: PhotoViewerArgs(
@@ -350,7 +351,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                       // ✅ FIXED: Changed from onTap to onDoubleTap
                       onDoubleTap: () {
                         debugPrint('📸 DOUBLE TAP → PHOTO VIEWER (index: $index)');
-                        Navigator.pushNamed(
+                        AppNavigator.pushNamed(
                           context,
                           AppRoutes.photoViewer,
                           arguments: PhotoViewerArgs(
@@ -400,7 +401,7 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                           // BACK BUTTON LEFT
                           _PremiumCircleButton(
                             icon: Icons.arrow_back_ios_new,
-                            onTap: () => Navigator.pop(context),
+                            onTap: () => AppNavigator.pop(context),
                           ),
                           // 3 DOT RIGHT (FINAL POSITION)
                           if (!widget.args.readOnly)

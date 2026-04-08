@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:flutter/physics.dart';
 import 'dart:ui';
 import '../../core/constants/app_routes.dart';
@@ -253,8 +254,8 @@ class _DestinyPopupScreenState extends State<DestinyPopupScreen>
     final destinyQueueService = DestinyQueueService();
     await destinyQueueService.markPlayed(widget.profileId);
     if (mounted) {
-      Navigator.of(context).pop();
-      Navigator.pushNamed(
+      AppNavigator.pop(context);
+      AppNavigator.pushNamed(
         context,
         AppRoutes.soulmateGuessGame,
         arguments: widget.profileId,
@@ -265,7 +266,7 @@ class _DestinyPopupScreenState extends State<DestinyPopupScreen>
   void _handleClose() async {
     final destinyQueueService = DestinyQueueService();
     await destinyQueueService.markMissed(widget.profileId, widget.tier);
-    if (mounted) Navigator.of(context).pop();
+    if (mounted) AppNavigator.pop(context);
   }
 
   // ── Build ──────────────────────────────────────────────────────────────────

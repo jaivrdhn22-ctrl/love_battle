@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/app_colors.dart';
@@ -160,13 +161,13 @@ class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen>
         actions: [
           TextButton(
             onPressed: () {
-              Navigator.of(context).pop(false);
+              AppNavigator.pop(context, false);
             },
             child: Text('Cancel'),
           ),
           OutlinedButton(
             onPressed: () {
-              Navigator.of(context).pop(true);
+              AppNavigator.pop(context, true);
             },
             style: OutlinedButton.styleFrom(
               side: BorderSide(color: AppColors.primary),
@@ -450,13 +451,13 @@ class _PrivacyVisibilityScreenState extends State<PrivacyVisibilityScreen>
                         actions: [
                           TextButton(
                             onPressed: () {
-                              Navigator.of(context).pop(false);
+                              AppNavigator.pop(context, false);
                             },
                             child: Text('Cancel'),
                           ),
                           OutlinedButton(
                             onPressed: () {
-                              Navigator.of(context).pop(true);
+                              AppNavigator.pop(context, true);
                             },
                             style: OutlinedButton.styleFrom(
                               side: BorderSide(color: AppColors.primary),

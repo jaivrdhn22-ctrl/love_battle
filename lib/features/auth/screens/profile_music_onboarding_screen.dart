@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
+import '../../../core/navigation/app_transitions.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../shared/services/auth_service.dart';
@@ -87,11 +89,9 @@ class _ProfileMusicOnboardingScreenState
   }
 
   Future<void> _handleChooseSong() async {
-    final result = await Navigator.push<Map<String, dynamic>>(
+    final result = await AppNavigator.pushRoute<Map<String, dynamic>>(
       context,
-      MaterialPageRoute(
-        builder: (context) => const MusicPickerScreen(),
-      ),
+      AppTransitions.fadeSlide(const MusicPickerScreen()),
     );
 
     if (result != null && mounted) {
@@ -181,7 +181,7 @@ class _ProfileMusicOnboardingScreenState
         final userData = await _userService.getCurrentUserData();
         final gender = userData?['gender']?.toString() ?? 'female';
         
-        Navigator.pushReplacementNamed(
+        AppNavigator.pushReplacementNamed(
           context,
           AppRoutes.home,
           arguments: gender,

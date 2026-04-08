@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -147,7 +148,7 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
       setSelectedGender(_selectedGender!);
 
       // 🚀 Navigate safely
-      Navigator.pushReplacementNamed(
+      AppNavigator.pushReplacementNamed(
         context,
         AppRoutes.profileSetup,
       );

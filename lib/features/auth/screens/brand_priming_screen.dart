@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/theme/theme.dart';
 
@@ -18,6 +19,7 @@ class _BrandPrimingScreenState extends State<BrandPrimingScreen>
   late Animation<double> _fadeAnimation;
   late Animation<double> _scaleAnimation;
   late Animation<double> _translateAnimation;
+  bool _hasNavigated = false;
 
   @override
   void initState() {
@@ -56,8 +58,9 @@ class _BrandPrimingScreenState extends State<BrandPrimingScreen>
 
     // Auto navigate after 2.5 seconds
     Future.delayed(const Duration(milliseconds: 2500), () {
-      if (mounted) {
-        Navigator.pushReplacementNamed(context, AppRoutes.welcome);
+      if (!_hasNavigated && mounted) {
+        _hasNavigated = true;
+        AppNavigator.pushReplacementNamed(context, AppRoutes.welcome);
       }
     });
   }

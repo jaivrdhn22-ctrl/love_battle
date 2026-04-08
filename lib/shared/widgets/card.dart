@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../core/constants/app_routes.dart';
 import '../../core/constants/app_ui.dart';
@@ -578,7 +579,7 @@ class _HeroPhotoBlock extends StatelessWidget {
               // Wrapped in GestureDetector to open fullscreen photo viewer on tap
               GestureDetector(
                 onTap: () {
-                  Navigator.pushNamed(
+                  AppNavigator.pushNamed(
                     context,
                     AppRoutes.photoViewer,
                     arguments: PhotoViewerArgs(
@@ -779,7 +780,7 @@ class _PhotoBlock extends StatelessWidget {
           height: height,
           child: GestureDetector(
             onTap: () {
-              Navigator.pushNamed(
+              AppNavigator.pushNamed(
                 context,
                 AppRoutes.photoViewer,
                 arguments: PhotoViewerArgs(

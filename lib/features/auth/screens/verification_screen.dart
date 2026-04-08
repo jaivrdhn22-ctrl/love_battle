@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/constants/app_routes.dart';
@@ -187,7 +188,7 @@ class _VerificationScreenState extends State<VerificationScreen> with SingleTick
       
       if (mounted) {
         // ✅ Using pushReplacementNamed to remove VerificationScreen from stack
-        Navigator.pushReplacementNamed(
+        AppNavigator.pushReplacementNamed(
           context,
           AppRoutes.emailVerification,
         );
@@ -227,7 +228,7 @@ class _VerificationScreenState extends State<VerificationScreen> with SingleTick
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios, size: 20),
           color: AppThemeKit.textPrimary,
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => AppNavigator.pop(context),
         ),
       ),
       body: SafeArea(
@@ -436,7 +437,7 @@ class _VerificationScreenState extends State<VerificationScreen> with SingleTick
                     if (!_showOTP)
                       // Reduced emphasis on Cancel - lower contrast and size
                       TextButton(
-                        onPressed: () => Navigator.pop(context),
+                        onPressed: () => AppNavigator.pop(context),
                         style: TextButton.styleFrom(
                           foregroundColor: AppThemeKit.textSecondary.withOpacity(0.6),
                           padding: const EdgeInsets.symmetric(

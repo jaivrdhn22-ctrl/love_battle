@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
 import '../../../shared/widgets/amor_loader.dart';
@@ -79,7 +80,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
   void _onPanEnd(DragEndDetails details) {
     // Close if dragged down more than 100 pixels
     if (_isVerticalDrag && _verticalDragOffset > 100) {
-      Navigator.of(context).pop();
+      AppNavigator.pop(context);
     } else {
       setState(() {
         _verticalDragOffset = 0.0;
@@ -97,7 +98,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
           backgroundColor: Colors.transparent,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => AppNavigator.pop(context),
           ),
         ),
         body: const Center(
@@ -154,7 +155,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: () => AppNavigator.pop(context),
                     icon: Icon(
                       Icons.arrow_back_rounded,
                       color: Colors.white.withOpacity(0.9),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -188,7 +189,7 @@ class _MyProfilePreviewScreenState extends State<MyProfilePreviewScreen>
             Icons.arrow_back_rounded,
             color: AppColors.textPrimary,
           ),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => AppNavigator.pop(context),
         ),
         title: Text(
           'Profile Preview',

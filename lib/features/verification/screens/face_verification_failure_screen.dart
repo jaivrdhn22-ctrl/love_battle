@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
@@ -23,7 +24,7 @@ class FaceVerificationFailureScreen extends StatelessWidget {
       onPopInvoked: (didPop) {
         if (didPop) return;
         // Navigate to photo upload screen on back press
-        Navigator.of(context).pushReplacementNamed(
+        AppNavigator.pushReplacementNamed(context, 
           AppRoutes.photoUploadPremium,
         );
       },
@@ -148,7 +149,7 @@ class FaceVerificationFailureScreen extends StatelessWidget {
                 SecondaryTextButton(
                   label: "Change photos",
                   onPressed: () {
-                    Navigator.of(context).pushReplacementNamed(
+                    AppNavigator.pushReplacementNamed(context, 
                       AppRoutes.photoUploadPremium,
                     );
                   },

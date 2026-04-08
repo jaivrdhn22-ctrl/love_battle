@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:flutter/services.dart';
 import '../core/constants/app_routes.dart';
 
@@ -27,6 +28,7 @@ class WelcomeScreen extends StatefulWidget {
 class _WelcomeScreenState extends State<WelcomeScreen>
     with TickerProviderStateMixin {
   bool _animationInitialized = false;
+  bool _hasNavigated = false;
 
   // ── Entrance sequence ──────────────────────────────────────────────────────
   late AnimationController _entranceCtrl;
@@ -83,8 +85,10 @@ class _WelcomeScreenState extends State<WelcomeScreen>
 
     if (widget.autoPass) {
       Future.delayed(const Duration(seconds: 2), () {
-        if (!mounted) return;
-        Navigator.pushReplacementNamed(context, AppRoutes.home);
+        if (!_hasNavigated && mounted) {
+          _hasNavigated = true;
+          AppNavigator.pushReplacementNamed(context, AppRoutes.home);
+        }
       });
     }
   }
@@ -236,7 +240,10 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   }
 
   void _navigateToVerification() {
-    Navigator.pushReplacementNamed(context, AppRoutes.verification);
+    if (!_hasNavigated && mounted) {
+      _hasNavigated = true;
+      AppNavigator.pushReplacementNamed(context, AppRoutes.verification);
+    }
   }
 
   // ── Gradient constants ─────────────────────────────────────────────────────

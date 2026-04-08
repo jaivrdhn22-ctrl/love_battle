@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/config/dev_flags.dart';
 
@@ -16,6 +17,7 @@ class _FaceVerificationTransitionScreenState
     with SingleTickerProviderStateMixin {
   late AnimationController _fadeController;
   late Animation<double> _fadeAnimation;
+  bool _hasNavigated = false;
 
   @override
   void initState() {
@@ -40,16 +42,15 @@ class _FaceVerificationTransitionScreenState
     
     // TEMPORARY BYPASS: Skip face verification if DevFlags.disableFaceVerification is true
     Timer(const Duration(milliseconds: 1500), () {
-      if (mounted) {
+      if (!_hasNavigated && mounted) {
+        _hasNavigated = true;
         if (DevFlags.disableFaceVerification) {
-          // Navigate directly to interests screen
-          Navigator.pushReplacementNamed(
+          AppNavigator.pushReplacementNamed(
             context,
             AppRoutes.interests,
           );
         } else {
-          // Navigate to FaceVerificationScreen
-          Navigator.pushReplacementNamed(
+          AppNavigator.pushReplacementNamed(
             context,
             AppRoutes.faceVerification,
           );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -217,7 +218,7 @@ class _InterestsScreenState extends State<InterestsScreen>
       if (mounted) {
         // Navigate to questionnaire - routing controlled by onboardingStep
         if (!mounted) return;
-        Navigator.pushReplacementNamed(
+        AppNavigator.pushReplacementNamed(
           context,
           AppRoutes.soulmateQuestions,
         );
@@ -331,7 +332,7 @@ class _InterestsScreenState extends State<InterestsScreen>
                       if (trimmed.isNotEmpty) {
                         final normalizedInterest = _toTitleCase(trimmed);
                         if (context.mounted) {
-                          Navigator.of(context).pop();
+                          AppNavigator.pop(context);
                         }
                         // Check if interest already exists (predefined or custom)
                         // If exists in predefined list or already selected, just toggle it

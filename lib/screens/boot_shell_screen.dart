@@ -10,133 +10,62 @@ class BootShellScreen extends StatefulWidget {
 }
 
 class _BootShellScreenState extends State<BootShellScreen>
-    with TickerProviderStateMixin {
-  static const Color _pink = Color(0xFFFF4D8D);
-  static const Color _purple = Color(0xFFB14EFF);
-
-  // Primary intro controller — 1600ms total
-  late final AnimationController _introController;
-
-  // Dedicated float controller — loops indefinitely
-  late final AnimationController _floatController;
-
-  // ── Logo ──────────────────────────────────────────────
-  late final Animation<double> _logoOpacity;
-  late final Animation<double> _logoScale;   // TweenSequence: impact + settle
-
-  // ── Float ─────────────────────────────────────────────
-  late final Animation<double> _floatY;
-
-  // ── Name ──────────────────────────────────────────────
-  late final Animation<double> _nameOpacity;
-  late final Animation<double> _nameYOffset;
-  late final Animation<double> _nameScale;
-
-  // ── Tagline ───────────────────────────────────────────
-  late final Animation<double> _taglineOpacity;
-
-  // Total intro duration in ms — used for interval math
-  static const double _kDuration = 1600.0;
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulseController;
+  late final Animation<double> _pulseScale;
+  late final Animation<double> _pulseOpacity;
 
   @override
   void initState() {
     super.initState();
-
-    // ── Intro controller ──────────────────────────────────
-    _introController = AnimationController(
+    _pulseController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1600),
+      duration: const Duration(milliseconds: 900),
     );
 
-    // Shared iOS-flavour curve
-    const Curve _ios = Cubic(0.2, 0.8, 0.2, 1.0);
-
-    // Logo fade-in (0 → 400ms)
-    _logoOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _introController,
-        curve: Interval(0.0, 400 / _kDuration, curve: _ios),
-      ),
-    );
-
-    // Logo scale — TweenSequence for "impact + settle"
-    // Phase 1: 1.35 → 0.96  fast easeOut  (0 → 500ms)
-    // Phase 2: 0.96 → 1.00  slow easeOut  (500 → 900ms)
-    _logoScale = TweenSequence<double>([
+    _pulseScale = TweenSequence<double>([
+      // Strong first beat
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.35, end: 0.96)
-            .chain(CurveTween(curve: Cubic(0.2, 0.8, 0.2, 1.0))),
-        weight: 500,
-      ),
-      TweenSequenceItem(
-        tween: Tween<double>(begin: 0.96, end: 1.00)
+        tween: Tween(begin: 1.0, end: 1.18)
             .chain(CurveTween(curve: Curves.easeOut)),
-        weight: 400,
+        weight: 18,
       ),
-      // Hold at 1.0 for the remainder so the animation doesn't jump
       TweenSequenceItem(
-        tween: ConstantTween<double>(1.0),
-        weight: 700,
+        tween: Tween(begin: 1.18, end: 0.96)
+            .chain(CurveTween(curve: Curves.easeIn)),
+        weight: 12,
       ),
-    ]).animate(_introController);
-
-    // Name — starts at 800ms, ends at 1350ms
-    _nameOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _introController,
-        curve: Interval(800 / _kDuration, 1350 / _kDuration, curve: _ios),
+      // Softer rebound beat
+      TweenSequenceItem(
+        tween: Tween(begin: 0.96, end: 1.08)
+            .chain(CurveTween(curve: Curves.easeOut)),
+        weight: 20,
       ),
-    );
-
-    _nameYOffset = Tween<double>(begin: 8.0, end: 0.0).animate(
-      CurvedAnimation(
-        parent: _introController,
-        curve: Interval(800 / _kDuration, 1350 / _kDuration, curve: _ios),
+      TweenSequenceItem(
+        tween: Tween(begin: 1.08, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeIn)),
+        weight: 50,
       ),
-    );
+    ]).animate(_pulseController);
 
-    // Subtle scale: 0.95 → 1.0
-    _nameScale = Tween<double>(begin: 0.95, end: 1.0).animate(
+    _pulseOpacity = Tween<double>(begin: 0.92, end: 1.0).animate(
       CurvedAnimation(
-        parent: _introController,
-        curve: Interval(800 / _kDuration, 1350 / _kDuration, curve: _ios),
-      ),
-    );
-
-    // Tagline — starts at 1100ms
-    _taglineOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _introController,
-        curve: Interval(1100 / _kDuration, 1.0, curve: _ios),
-      ),
-    );
-
-    // ── Float controller (loops forever, starts after logo settles) ──
-    _floatController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2000),
-    );
-
-    // translateY: 0 → -3 → 0  (reverse loop)
-    _floatY = Tween<double>(begin: 0.0, end: -3.0).animate(
-      CurvedAnimation(
-        parent: _floatController,
+        parent: _pulseController,
         curve: Curves.easeInOut,
       ),
     );
 
-    // Run intro, then kick off the float loop
-    _introController.forward().whenComplete(() {
-      if (!mounted) return;
-      _floatController.repeat(reverse: true);
-      widget.onComplete?.call();
+    _pulseController.repeat();
+    Future.delayed(const Duration(milliseconds: 1400), () {
+      if (mounted) {
+        widget.onComplete?.call();
+      }
     });
   }
 
   @override
   void dispose() {
-    _introController.dispose();
-    _floatController.dispose();
+    _pulseController.dispose();
     super.dispose();
   }
 
@@ -145,7 +74,6 @@ class _BootShellScreenState extends State<BootShellScreen>
     final size = MediaQuery.of(context).size;
     final logoSize = size.height * 0.28;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final taglineColor = isDark ? Colors.white70 : Colors.black54;
 
     // Background gradient: very subtle top→bottom depth shift.
     // On light mode we keep it near-white so the gradient is imperceptible
@@ -166,74 +94,24 @@ class _BootShellScreenState extends State<BootShellScreen>
               end: Alignment.bottomCenter,
             ),
           ),
-          child: AnimatedBuilder(
-            animation: Listenable.merge([_introController, _floatController]),
-            builder: (context, _) {
-              return Column(
-                children: [
-                  const Spacer(flex: 2),
-                  Transform.translate(
-                    offset: const Offset(0, -20),
-                    child: Opacity(
-                      opacity: _logoOpacity.value,
-                      child: Transform.translate(
-                        offset: Offset(0, _floatY.value),
-                        child: Transform.scale(
-                          scale: _logoScale.value,
-                          child: Image.asset(
-                            'assets/images/meu_logo.png',
-                            width: logoSize,
-                            height: logoSize,
-                            fit: BoxFit.contain,
-                          ),
-                        ),
-                      ),
+          child: Center(
+            child: AnimatedBuilder(
+              animation: _pulseController,
+              builder: (context, _) {
+                return Opacity(
+                  opacity: _pulseOpacity.value,
+                  child: Transform.scale(
+                    scale: _pulseScale.value,
+                    child: Image.asset(
+                      'assets/images/meu_logo.png',
+                      width: logoSize,
+                      height: logoSize,
+                      fit: BoxFit.contain,
                     ),
                   ),
-                  SizedBox(height: size.height * 0.02),
-                  Opacity(
-                    opacity: _nameOpacity.value,
-                    child: Transform.translate(
-                      offset: Offset(0, _nameYOffset.value),
-                      child: Transform.scale(
-                        scale: _nameScale.value,
-                        child: ShaderMask(
-                          blendMode: BlendMode.srcIn,
-                          shaderCallback: (bounds) => const LinearGradient(
-                            colors: [_pink, _purple],
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                          ).createShader(bounds),
-                          child: Text(
-                            'meU',
-                            style: TextStyle(
-                              fontSize: size.height * 0.04,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 1.5,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: size.height * 0.008),
-                  Opacity(
-                    opacity: _taglineOpacity.value,
-                    child: Text(
-                      'just ME and YOU',
-                      style: TextStyle(
-                        fontSize: size.height * 0.018,
-                        fontWeight: FontWeight.w400,
-                        letterSpacing: 0.5,
-                        color: taglineColor,
-                      ),
-                    ),
-                  ),
-                  const Spacer(flex: 3),
-                ],
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ),

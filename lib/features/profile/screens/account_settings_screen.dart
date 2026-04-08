@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/constants/app_colors.dart';
 
@@ -434,12 +435,12 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => AppNavigator.pop(context),
             child: Text('Cancel'),
           ),
           OutlinedButton(
             onPressed: () {
-              Navigator.of(context).pop();
+              AppNavigator.pop(context);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text('Account deactivation would be processed here'),
@@ -508,12 +509,12 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => AppNavigator.pop(context),
             child: Text('Cancel'),
           ),
           ElevatedButton(
             onPressed: () {
-              Navigator.of(context).pop();
+              AppNavigator.pop(context);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text('Account deletion would be processed here'),

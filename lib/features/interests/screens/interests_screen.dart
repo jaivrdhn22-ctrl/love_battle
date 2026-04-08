@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/services.dart';
 
@@ -339,7 +340,7 @@ class _InterestsListViewState extends State<_InterestsListView> {
                 color: Colors.transparent,
                 child: InkWell(
                   onTap: () {
-                    Navigator.pushNamed(
+                    AppNavigator.pushNamed(
                       context,
                       AppRoutes.profile,
                       arguments: FullProfileArgs(
@@ -489,7 +490,7 @@ class _InterestsListViewState extends State<_InterestsListView> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: () => AppNavigator.pop(context, false),
             child: Text(
               'Cancel',
               style: AppThemeKit.bodyMedium(context).copyWith(
@@ -500,7 +501,7 @@ class _InterestsListViewState extends State<_InterestsListView> {
           TextButton(
             onPressed: () {
               HapticFeedback.selectionClick();
-              Navigator.of(context).pop(true);
+              AppNavigator.pop(context, true);
             },
             child: Text(
               'Remove',

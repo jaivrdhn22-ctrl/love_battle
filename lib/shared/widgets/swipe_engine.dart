@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -340,14 +341,14 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
                   matchedUserName: profile.name,
                   compatibility: soulmateCompatibility,
                   onStartChat: () {
-                    Navigator.of(context).pop();
-                    Navigator.pushNamed(
+                    AppNavigator.pop(context);
+                    AppNavigator.pushNamed(
                       context,
                       AppRoutes.chatDetail,
                       arguments: ChatDetailArgs(profile: profile),
                     );
                   },
-                  onContinueBrowsing: () => Navigator.of(context).pop(),
+                  onContinueBrowsing: () => AppNavigator.pop(context),
                 ),
               );
             } else {
@@ -363,14 +364,14 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
                   currentUserUid: currentUid,
                   matchedUserUid: profile.id,
                   onStartChat: () {
-                    Navigator.of(context).pop();
-                    Navigator.pushNamed(
+                    AppNavigator.pop(context);
+                    AppNavigator.pushNamed(
                       context,
                       AppRoutes.chatDetail,
                       arguments: ChatDetailArgs(profile: profile),
                     );
                   },
-                  onContinueBrowsing: () => Navigator.of(context).pop(),
+                  onContinueBrowsing: () => AppNavigator.pop(context),
                 ),
               );
             }

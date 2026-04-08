@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/theme/theme.dart';
 import '../controllers/trim_audio_controller.dart';
@@ -125,7 +126,7 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
       await _userService.updateProfileMusic(profileMusic);
 
       if (mounted) {
-        Navigator.of(context).pop(true); // Return success
+        AppNavigator.pop(context, true); // Return success
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Music saved to profile'),

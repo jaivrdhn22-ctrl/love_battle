@@ -58,6 +58,7 @@ class _AmorAppState extends State<AmorApp> {
   Object? _routeArguments;
   bool _isDeterminingRoute = true;
   bool _hasHandledInitialNavigation = false;
+  bool _hasHandledLogoutRedirect = false;
 
   @override
   void initState() {
@@ -79,6 +80,8 @@ class _AmorAppState extends State<AmorApp> {
       if (_isDeterminingRoute) return;
 
       if (user == null) {
+        if (_hasHandledLogoutRedirect) return;
+        _hasHandledLogoutRedirect = true;
         // ✅ Handle logout: Stop presence tracking and navigate to welcome
         PresenceService().dispose();
         _navigatorKey.currentState?.pushNamedAndRemoveUntil(
@@ -86,6 +89,7 @@ class _AmorAppState extends State<AmorApp> {
           (_) => false,
         );
       } else {
+        _hasHandledLogoutRedirect = false;
         // ✅ Handle login (or session restore): Start presence tracking
         PresenceService().initialize();
       }

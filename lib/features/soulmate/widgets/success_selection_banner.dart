@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/constants/app_ui.dart';
+import '../../../core/navigation/app_transitions.dart';
 import '../../../features/profile/models/profile_model.dart';
 import '../../../features/profile/screens/profile_preview_screen.dart';
 
@@ -112,11 +114,9 @@ class _SuccessSelectionBannerState extends State<SuccessSelectionBanner>
   }
 
   void _handleViewProfile(BuildContext context) {
-    Navigator.push(
+    AppNavigator.pushRoute(
       context,
-      MaterialPageRoute(
-        builder: (_) => ProfilePreviewScreen(profile: widget.profile),
-      ),
+      AppTransitions.fadeSlide(ProfilePreviewScreen(profile: widget.profile)),
     );
   }
 

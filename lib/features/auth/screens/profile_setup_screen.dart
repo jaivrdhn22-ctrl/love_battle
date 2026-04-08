@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/constants/app_routes.dart';
@@ -173,7 +174,7 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
           _isLoading = false;
         });
         // Navigate to premium photo upload screen
-        Navigator.pushNamed(
+        AppNavigator.pushNamed(
           context,
           AppRoutes.photoUploadPremium,
         );

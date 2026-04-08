@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/theme/theme.dart';
 
@@ -15,6 +16,7 @@ class _HonestPrimingScreenState extends State<HonestPrimingScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _fadeController;
   late Animation<double> _fadeAnimation;
+  bool _hasNavigated = false;
 
   @override
   void initState() {
@@ -31,10 +33,11 @@ class _HonestPrimingScreenState extends State<HonestPrimingScreen>
 
     // Navigate after 2 seconds with fade out
     Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) {
+      if (!_hasNavigated && mounted) {
         _fadeController.reverse().then((_) {
-          if (mounted) {
-            Navigator.pushReplacementNamed(context, AppRoutes.soulmateQuestions);
+          if (!_hasNavigated && mounted) {
+            _hasNavigated = true;
+            AppNavigator.pushReplacementNamed(context, AppRoutes.soulmateQuestions);
           }
         });
       }

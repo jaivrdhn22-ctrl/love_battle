@@ -6,6 +6,7 @@ import 'package:camera/camera.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../core/constants/app_routes.dart';
@@ -928,7 +929,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
         
         _hasNavigated = true;
         if (mounted) {
-          Navigator.of(context).pushReplacementNamed(
+          AppNavigator.pushReplacementNamed(context, 
             AppRoutes.interests,
           );
         }
@@ -1232,7 +1233,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
       onPopInvoked: (didPop) {
         if (didPop) return;
         // Navigate to photo upload screen on back press
-        Navigator.of(context).pushReplacementNamed(
+        AppNavigator.pushReplacementNamed(context, 
           AppRoutes.photoUploadPremium,
         );
       },
@@ -1608,7 +1609,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
                                 Expanded(
                                   child: GestureDetector(
                                     onTap: () {
-                                      Navigator.of(context).pushReplacementNamed(
+                                      AppNavigator.pushReplacementNamed(context, 
                                         AppRoutes.photoUploadPremium,
                                       );
                                     },

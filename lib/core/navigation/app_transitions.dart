@@ -34,4 +34,36 @@ class AppTransitions {
       },
     );
   }
+
+  static PageRouteBuilder<T> transparentModal<T>(Widget page) {
+    return PageRouteBuilder<T>(
+      opaque: false,
+      barrierDismissible: false,
+      barrierColor: Colors.black.withOpacity(0.25),
+      transitionDuration: const Duration(milliseconds: 200),
+      reverseTransitionDuration: const Duration(milliseconds: 160),
+      pageBuilder: (context, animation, secondaryAnimation) => page,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        final fade = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
+
+        final scale = Tween<double>(begin: 0.97, end: 1.0).animate(
+          CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          ),
+        );
+
+        return FadeTransition(
+          opacity: fade,
+          child: ScaleTransition(
+            scale: scale,
+            child: child,
+          ),
+        );
+      },
+    );
+  }
 }

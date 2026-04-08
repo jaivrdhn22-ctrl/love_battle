@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 
 import '../../../features/profile/models/profile_model.dart';
 import '../../../shared/widgets/card.dart';
@@ -44,7 +45,7 @@ class ProfilePreviewScreen extends StatelessWidget {
               top: 14,
               left: 10,
               child: IconButton(
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () => AppNavigator.pop(context),
                 icon: const Icon(
                   Icons.arrow_back_ios_new_rounded,
                   color: Colors.white,

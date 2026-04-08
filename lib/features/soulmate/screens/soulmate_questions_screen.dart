@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/constants/app_colors.dart';
@@ -127,7 +128,7 @@ class _SoulmateQuestionsScreenState extends State<SoulmateQuestionsScreen>
         if (step != 'questions' && step != 'gender' && step != 'profile' && step != 'interests') {
           if (mounted) {
             final gender = userData['gender']?.toString() ?? 'female';
-            Navigator.pushReplacementNamed(
+            AppNavigator.pushReplacementNamed(
               context,
               AppRoutes.home,
               arguments: gender,
@@ -224,7 +225,7 @@ class _SoulmateQuestionsScreenState extends State<SoulmateQuestionsScreen>
       
       if (mounted) {
         // Navigate to optional music onboarding screen
-        Navigator.pushReplacementNamed(
+        AppNavigator.pushReplacementNamed(
           context,
           AppRoutes.profileMusicOnboarding,
         );

@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 
 import '../../../../core/theme/theme_extensions.dart';
 import '../../../../features/profile/models/profile_model.dart';
@@ -215,7 +216,7 @@ class LikedYouSection extends StatelessWidget {
                   children: [
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        onPressed: () => AppNavigator.pop(dialogContext),
                         style: OutlinedButton.styleFrom(
                           side: BorderSide(color: _premiumPink.withOpacity(0.6)),
                           foregroundColor: _premiumPink,
@@ -231,7 +232,7 @@ class LikedYouSection extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: TextButton(
-                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        onPressed: () => AppNavigator.pop(dialogContext),
                         style: TextButton.styleFrom(
                           foregroundColor: context.colors.textSecondary,
                           shape: RoundedRectangleBorder(

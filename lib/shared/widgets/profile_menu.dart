@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import '../../core/constants/app_routes.dart';
 import '../../core/theme/theme.dart';
 import '../../core/state/user_state.dart';
@@ -58,7 +59,7 @@ class ProfileMenuIcon extends StatelessWidget {
                 if (onEditProfile != null) {
                   onEditProfile!();
                 } else {
-                  Navigator.pushNamed(context, AppRoutes.myProfile);
+                  AppNavigator.pushNamed(context, AppRoutes.myProfile);
                 }
                 break;
               case 'logout':
@@ -118,7 +119,7 @@ class ProfileMenuIcon extends StatelessWidget {
     try {
       await authService.signOut();
       if (context.mounted) {
-        Navigator.pushNamedAndRemoveUntil(
+        AppNavigator.pushNamedAndRemoveUntil(
           context,
           AppRoutes.welcome,
           (route) => false,

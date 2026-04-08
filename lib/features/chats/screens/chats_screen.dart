@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -264,7 +265,7 @@ class _ChatListItem extends StatelessWidget {
               child: InkWell(
                 onTap: () {
                   onTap();
-                  Navigator.pushNamed(
+                  AppNavigator.pushNamed(
                     context,
                     AppRoutes.chatDetail,
                     arguments: ChatDetailArgs(profile: profile),

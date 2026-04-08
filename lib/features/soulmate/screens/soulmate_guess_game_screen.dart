@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:flutter/services.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/constants/app_routes.dart';
@@ -208,8 +209,8 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
     final userData = await _userService.getCurrentUserData();
     final gender = userData?['gender']?.toString() ?? 'female';
 
-    Navigator.of(context).pop();
-    Navigator.pushReplacementNamed(
+    AppNavigator.pop(context);
+    AppNavigator.pushReplacementNamed(
       context,
       AppRoutes.home,
       arguments: gender,
@@ -277,15 +278,15 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
                   matchedUserName: profile.name,
                   compatibility: soulmateCompatibility,
                   onStartChat: () {
-                    Navigator.of(context).pop();
-                    Navigator.pushNamed(
+                    AppNavigator.pop(context);
+                    AppNavigator.pushNamed(
                       context,
                       AppRoutes.chatDetail,
                       arguments: ChatDetailArgs(profile: profile),
                     );
                   },
                   onContinueBrowsing: () {
-                    Navigator.of(context).pop();
+                    AppNavigator.pop(context);
                   },
                 ),
               );
@@ -300,15 +301,15 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
                   currentUserUid: currentUid,
                   matchedUserUid: profile.id,
                   onStartChat: () {
-                    Navigator.of(context).pop();
-                    Navigator.pushNamed(
+                    AppNavigator.pop(context);
+                    AppNavigator.pushNamed(
                       context,
                       AppRoutes.chatDetail,
                       arguments: ChatDetailArgs(profile: profile),
                     );
                   },
                   onContinueBrowsing: () {
-                    Navigator.of(context).pop();
+                    AppNavigator.pop(context);
                   },
                 ),
               );
@@ -333,15 +334,15 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
                   currentUserUid: currentUid,
                   matchedUserUid: profile.id,
                   onStartChat: () {
-                    Navigator.of(context).pop();
-                    Navigator.pushNamed(
+                    AppNavigator.pop(context);
+                    AppNavigator.pushNamed(
                       context,
                       AppRoutes.chatDetail,
                       arguments: ChatDetailArgs(profile: profile),
                     );
                   },
                   onContinueBrowsing: () {
-                    Navigator.of(context).pop();
+                    AppNavigator.pop(context);
                   },
                 ),
               );
@@ -373,7 +374,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
   void _handlePass(AmityProfile profile) {
     socialState.pass(profile);
     if (mounted) {
-      Navigator.of(context).pop();
+      AppNavigator.pop(context);
     }
   }
 
@@ -428,7 +429,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
               ),
               const SizedBox(height: 24),
               FilledButton.icon(
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () => AppNavigator.pop(context),
                 icon: const Icon(Icons.arrow_back_rounded),
                 label: const Text('Continue Browsing'),
                 style: FilledButton.styleFrom(

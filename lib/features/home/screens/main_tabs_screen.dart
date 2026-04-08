@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../../core/constants/app_routes.dart';
@@ -25,6 +26,7 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
   int _currentIndex = 0;
   late List<Widget> _tabs;
   late final PageController _controller;
+  bool _hasScheduledAuthRedirect = false;
 
   @override
   void initState() {
@@ -66,7 +68,10 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
     // 🔒 HARD BLOCK: NO AUTH → NO HOME
     if (user == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        Navigator.of(context).pushNamedAndRemoveUntil(
+        if (!mounted || _hasScheduledAuthRedirect) return;
+        _hasScheduledAuthRedirect = true;
+        AppNavigator.pushNamedAndRemoveUntil(
+          context,
           AppRoutes.welcome,
           (_) => false,
         );
@@ -74,6 +79,8 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
 
       return const SizedBox.shrink();
     }
+
+    _hasScheduledAuthRedirect = false;
 
     _tabs = <Widget>[
       Container(

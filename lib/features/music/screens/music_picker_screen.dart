@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import '../../../core/constants/app_ui.dart';
+import '../../../core/navigation/app_transitions.dart';
 import '../../../core/theme/theme.dart';
 import '../controllers/global_audio_controller.dart';
 import '../data/services/music_api_service.dart';
@@ -180,10 +182,10 @@ class _MusicPickerScreenState extends State<MusicPickerScreen> {
       }
     }
     
-    final result = await Navigator.push<bool>(
+    final result = await AppNavigator.pushRoute<bool>(
       context,
-      MaterialPageRoute(
-        builder: (context) => MusicTrimScreen(
+      AppTransitions.fadeSlide(
+        MusicTrimScreen(
           trackId: track['trackId'] ?? '',
           title: track['title'] ?? '',
           artist: track['artist'] ?? '',
@@ -196,7 +198,7 @@ class _MusicPickerScreenState extends State<MusicPickerScreen> {
 
     // If music was saved, return the track data
     if (result == true && mounted) {
-      Navigator.pop(context, {
+      AppNavigator.pop(context, {
         'trackId': track['trackId'] ?? '',
         'title': track['title'] ?? '',
         'artist': track['artist'] ?? '',

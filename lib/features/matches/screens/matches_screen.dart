@@ -1,6 +1,7 @@
 
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -204,7 +205,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
 
                                     return InkWell(
                                       onTap: () {
-                                        Navigator.pushNamed(
+                                        AppNavigator.pushNamed(
                                           context,
                                           AppRoutes.chatDetail,
                                           arguments: ChatDetailArgs(profile: profile),
@@ -229,7 +230,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                                           children: [
                                             GestureDetector(
                                               onTap: () {
-                                                Navigator.pushNamed(
+                                                AppNavigator.pushNamed(
                                                   context,
                                                   AppRoutes.profile,
                                                   arguments: FullProfileArgs(profile: profile),

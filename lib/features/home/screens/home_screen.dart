@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:flutter/services.dart';
 import '../../music/data/models/profile_music_model.dart' as music_model;
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/constants/app_routes.dart';
+import '../../../core/navigation/app_transitions.dart';
 import '../../../core/state/social_state.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/theme_extensions.dart';
@@ -255,17 +257,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
       _isPopupShowing = true;
       try {
-        await Navigator.of(context).push(
-          PageRouteBuilder(
-            opaque: false,
-            barrierDismissible: false,
-            barrierColor: Colors.black.withOpacity(0.25),
-            pageBuilder: (_, __, ___) {
-              return DestinyPopupScreen(
-                tier: tier,
-                profileId: profile.id,
-              );
-            },
+        await AppNavigator.pushRoute(
+          context,
+          AppTransitions.transparentModal(
+            DestinyPopupScreen(
+              tier: tier,
+              profileId: profile.id,
+            ),
           ),
         );
       } finally {
@@ -277,11 +275,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openMyProfile(BuildContext context) {
-    Navigator.pushNamed(context, AppRoutes.myProfile);
+    AppNavigator.pushNamed(context, AppRoutes.myProfile);
   }
 
   void _openPrivacyVisibility(BuildContext context) {
-    Navigator.pushNamed(context, AppRoutes.privacyVisibility).then((_) {
+    AppNavigator.pushNamed(context, AppRoutes.privacyVisibility).then((_) {
       // Reload visibility check when returning from privacy settings
       if (mounted) {
         _checkVisibilityAndLoad();
@@ -290,7 +288,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openProfile(BuildContext context, AmityProfile profile) {
-    Navigator.pushNamed(
+    AppNavigator.pushNamed(
       context,
       AppRoutes.profile,
       arguments: FullProfileArgs(profile: profile),
@@ -675,15 +673,15 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
                     matchedUserName: profile.name,
                     compatibility: soulmateCompatibility,
                     onStartChat: () {
-                      Navigator.of(context).pop();
-                      Navigator.pushNamed(
+                      AppNavigator.pop(context);
+                      AppNavigator.pushNamed(
                         context,
                         AppRoutes.chatDetail,
                         arguments: ChatDetailArgs(profile: profile),
                       );
                     },
                     onContinueBrowsing: () {
-                      Navigator.of(context).pop();
+                      AppNavigator.pop(context);
                     },
                   ),
                 );
@@ -704,15 +702,15 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
                     currentUserUid: currentUid,
                     matchedUserUid: profile.id,
                     onStartChat: () {
-                      Navigator.of(context).pop();
-                      Navigator.pushNamed(
+                      AppNavigator.pop(context);
+                      AppNavigator.pushNamed(
                         context,
                         AppRoutes.chatDetail,
                         arguments: ChatDetailArgs(profile: profile),
                       );
                     },
                     onContinueBrowsing: () {
-                      Navigator.of(context).pop();
+                      AppNavigator.pop(context);
                     },
                   ),
                 );
