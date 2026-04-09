@@ -954,7 +954,31 @@ class _MyProfileScreenState extends State<MyProfileScreen>
       duration: const Duration(milliseconds: 300),
       margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
       decoration: BoxDecoration(
-        color: context.colors.surface,
+        gradient: Theme.of(context).brightness == Brightness.dark
+            ? LinearGradient(
+                colors: [
+                  Color.alphaBlend(
+                    const Color(0xFF8F7CFF).withOpacity(0.18),
+                    context.colors.surface,
+                  ),
+                  Color.alphaBlend(
+                    const Color(0xFF6C63FF).withOpacity(0.10),
+                    context.colors.surface,
+                  ),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : null,
+        color: Theme.of(context).brightness == Brightness.dark
+            ? null
+            : context.colors.surface,
+        border: Theme.of(context).brightness == Brightness.dark
+            ? Border.all(
+                color: const Color(0xFF8F7CFF).withOpacity(0.15),
+                width: 0.8,
+              )
+            : null,
         borderRadius: BorderRadius.circular(_kCardRadius),
         boxShadow: [
           if (hasMusic)

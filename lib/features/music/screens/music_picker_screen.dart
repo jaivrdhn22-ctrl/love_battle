@@ -210,43 +210,58 @@ class _MusicPickerScreenState extends State<MusicPickerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surfaceLayer = isDark
+        ? colorScheme.surface.withOpacity(0.85)
+        : colorScheme.surface;
+
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: colorScheme.background,
       appBar: AppBar(
         title: Text(
           'Choose Your Music',
           style: AppThemeKit.headlineSmall(context).copyWith(
-            color: AppThemeKit.textPrimary,
+            color: colorScheme.onSurface,
           ),
         ),
-        backgroundColor: AppThemeKit.surface,
+        backgroundColor: colorScheme.surface,
         elevation: 0,
-        iconTheme: const IconThemeData(color: AppThemeKit.textPrimary),
+        iconTheme: IconThemeData(color: colorScheme.onSurface),
       ),
       body: Column(
         children: [
           // Search bar
           Container(
             padding: const EdgeInsets.all(AppUI.md),
-            color: AppThemeKit.surface,
+            color: surfaceLayer,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                boxShadow: [
+                  BoxShadow(
+                    color: colorScheme.shadow.withOpacity(0.08),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
             child: TextField(
               controller: _searchController,
               autofocus: true,
               decoration: InputDecoration(
                 hintText: 'Search for a song...',
                 hintStyle: AppThemeKit.bodyMedium(context).copyWith(
-                  color: AppThemeKit.textSecondary,
+                  color: colorScheme.onSurface.withOpacity(0.6),
                 ),
-                prefixIcon: const Icon(
+                prefixIcon: Icon(
                   Icons.search_rounded,
-                  color: AppThemeKit.textSecondary,
+                  color: colorScheme.onSurface,
                 ),
                 suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.clear_rounded,
-                          color: AppThemeKit.textSecondary,
+                          color: colorScheme.onSurface,
                         ),
                         onPressed: () {
                           _searchController.clear();
@@ -255,7 +270,7 @@ class _MusicPickerScreenState extends State<MusicPickerScreen> {
                       )
                     : null,
                 filled: true,
-                fillColor: AppThemeKit.surfaceVariant,
+                fillColor: colorScheme.surfaceContainerHighest,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppUI.r16),
                   borderSide: BorderSide.none,
@@ -266,6 +281,7 @@ class _MusicPickerScreenState extends State<MusicPickerScreen> {
                 ),
               ),
               style: AppThemeKit.bodyMedium(context),
+            ),
             ),
           ),
 
@@ -285,7 +301,7 @@ class _MusicPickerScreenState extends State<MusicPickerScreen> {
                             Icon(
                               Icons.music_note_rounded,
                               size: 64,
-                              color: AppThemeKit.textSecondary.withOpacity(0.3),
+                              color: colorScheme.onBackground.withOpacity(0.35),
                             ),
                             const SizedBox(height: AppUI.md),
                             Text(
@@ -293,7 +309,7 @@ class _MusicPickerScreenState extends State<MusicPickerScreen> {
                                   ? 'Search for your favorite song'
                                   : 'No results found',
                               style: AppThemeKit.bodyMedium(context).copyWith(
-                                color: AppThemeKit.textSecondary,
+                                color: colorScheme.onBackground.withOpacity(0.72),
                               ),
                             ),
                           ],
@@ -340,6 +356,11 @@ class _TrackListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surfaceLayer = isDark
+        ? colorScheme.surface.withOpacity(0.85)
+        : colorScheme.surface;
     final imageUrl = track['imageUrl'] ?? '';
     final title = track['title'] ?? 'Unknown Title';
     final artist = track['artist'] ?? 'Unknown Artist';
@@ -353,10 +374,10 @@ class _TrackListItem extends StatelessWidget {
         ),
         padding: const EdgeInsets.all(AppUI.md),
         decoration: BoxDecoration(
-          color: AppThemeKit.surface,
+          color: surfaceLayer,
           borderRadius: BorderRadius.circular(AppUI.r16),
           border: Border.all(
-            color: AppThemeKit.border,
+            color: colorScheme.outlineVariant.withOpacity(0.55),
             width: 0.5,
           ),
         ),
@@ -374,10 +395,10 @@ class _TrackListItem extends StatelessWidget {
                       errorBuilder: (_, __, ___) => Container(
                         width: 64,
                         height: 64,
-                        color: AppThemeKit.surfaceVariant,
+                        color: colorScheme.surfaceContainerHighest,
                         child: Icon(
                           Icons.music_note_rounded,
-                          color: AppThemeKit.textSecondary,
+                          color: colorScheme.onSurfaceVariant,
                           size: 32,
                         ),
                       ),
@@ -385,10 +406,10 @@ class _TrackListItem extends StatelessWidget {
                   : Container(
                       width: 64,
                       height: 64,
-                      color: AppThemeKit.surfaceVariant,
+                      color: colorScheme.surfaceContainerHighest,
                       child: Icon(
                         Icons.music_note_rounded,
-                        color: AppThemeKit.textSecondary,
+                        color: colorScheme.onSurfaceVariant,
                         size: 32,
                       ),
                     ),
@@ -404,7 +425,7 @@ class _TrackListItem extends StatelessWidget {
                     title,
                     style: AppThemeKit.bodyLarge(context).copyWith(
                       fontWeight: FontWeight.w600,
-                      color: AppThemeKit.textPrimary,
+                      color: colorScheme.onSurface,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -413,7 +434,7 @@ class _TrackListItem extends StatelessWidget {
                   Text(
                     artist,
                     style: AppThemeKit.bodySmall(context).copyWith(
-                      color: AppThemeKit.textSecondary,
+                      color: colorScheme.onSurfaceVariant,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -428,7 +449,7 @@ class _TrackListItem extends StatelessWidget {
                 isPreviewing ? Icons.pause_rounded : Icons.play_arrow_rounded,
                 color: isPreviewing
                     ? AppThemeKit.rosePink
-                    : AppThemeKit.textSecondary,
+                    : colorScheme.onSurfaceVariant,
               ),
               onPressed: isPreviewing ? onStopPreview : onPreview,
             ),

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:love_battle/core/navigation/app_navigator.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/theme/theme.dart';
@@ -48,6 +49,7 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
   static const int _segmentDurationMs = 15000;
   bool _isPlaying = false;
   bool _isSaving = false;
+  bool _isPlayPressed = false;
 
   @override
   void initState() {
@@ -165,6 +167,34 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surfaceLayer = isDark
+        ? colorScheme.surface.withOpacity(0.75)
+        : colorScheme.surface;
+    final backgroundGradient = LinearGradient(
+      colors: [
+        colorScheme.background,
+        colorScheme.surface.withOpacity(0.6),
+      ],
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+    );
+    final bannerGradient = LinearGradient(
+      colors: [
+        Color.alphaBlend(
+          AppThemeKit.rosePink.withOpacity(isDark ? 0.22 : 0.15),
+          surfaceLayer,
+        ),
+        Color.alphaBlend(
+          AppThemeKit.rosePink.withOpacity(isDark ? 0.14 : 0.08),
+          colorScheme.surface,
+        ),
+      ],
+      begin: Alignment.centerLeft,
+      end: Alignment.centerRight,
+    );
+
     // Show loading indicator if duration not loaded yet
     if (_totalDuration == null) {
       return Scaffold(
@@ -173,15 +203,18 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
           title: Text(
             'Select Segment',
             style: AppThemeKit.headlineSmall(context).copyWith(
-              color: AppThemeKit.textPrimary,
+              color: colorScheme.onSurface,
             ),
           ),
-          backgroundColor: AppThemeKit.surface,
+          backgroundColor: colorScheme.surface,
           elevation: 0,
-          iconTheme: const IconThemeData(color: AppThemeKit.textPrimary),
+          iconTheme: IconThemeData(color: colorScheme.onSurface),
         ),
-        body: const Center(
-          child: CircularProgressIndicator(),
+        body: Container(
+          decoration: BoxDecoration(gradient: backgroundGradient),
+          child: const Center(
+            child: CircularProgressIndicator(),
+          ),
         ),
       );
     }
@@ -192,26 +225,35 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
         title: Text(
           'Select Segment',
           style: AppThemeKit.headlineSmall(context).copyWith(
-            color: AppThemeKit.textPrimary,
+            color: colorScheme.onSurface,
           ),
         ),
-        backgroundColor: AppThemeKit.surface,
+        backgroundColor: colorScheme.surface,
         elevation: 0,
-        iconTheme: const IconThemeData(color: AppThemeKit.textPrimary),
+        iconTheme: IconThemeData(color: colorScheme.onSurface),
       ),
-      body: Column(
-              children: [
+      body: Container(
+        decoration: BoxDecoration(gradient: backgroundGradient),
+        child: Column(
+          children: [
                 // Track info card
                 Container(
-                  margin: const EdgeInsets.all(AppUI.md),
-                  padding: const EdgeInsets.all(AppUI.lg),
+                  margin: const EdgeInsets.fromLTRB(AppUI.lg, AppUI.lg, AppUI.lg, AppUI.md),
+                  padding: const EdgeInsets.all(AppUI.xl),
                   decoration: BoxDecoration(
-                    color: AppThemeKit.surface,
-                    borderRadius: BorderRadius.circular(AppUI.r20),
+                    color: surfaceLayer,
+                    borderRadius: BorderRadius.circular(24),
                     border: Border.all(
-                      color: AppThemeKit.border,
+                      color: colorScheme.outlineVariant.withOpacity(0.55),
                       width: 0.5,
                     ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: colorScheme.shadow.withOpacity(isDark ? 0.28 : 0.1),
+                        blurRadius: 20,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
                   ),
                   child: Row(
                     children: [
@@ -227,10 +269,10 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
                                 errorBuilder: (_, __, ___) => Container(
                                   width: 80,
                                   height: 80,
-                                  color: AppThemeKit.surfaceVariant,
+                                  color: colorScheme.surfaceContainerHighest,
                                   child: Icon(
                                     Icons.music_note_rounded,
-                                    color: AppThemeKit.textSecondary,
+                                    color: colorScheme.onSurfaceVariant,
                                     size: 40,
                                   ),
                                 ),
@@ -238,15 +280,15 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
                             : Container(
                                 width: 80,
                                 height: 80,
-                                color: AppThemeKit.surfaceVariant,
+                                color: colorScheme.surfaceContainerHighest,
                                 child: Icon(
                                   Icons.music_note_rounded,
-                                  color: AppThemeKit.textSecondary,
+                                  color: colorScheme.onSurfaceVariant,
                                   size: 40,
                                 ),
                               ),
                       ),
-                      const SizedBox(width: AppUI.md),
+                      const SizedBox(width: AppUI.lg),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -254,16 +296,17 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
                             Text(
                               widget.title,
                               style: AppThemeKit.headlineSmall(context).copyWith(
-                                fontSize: 20,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
                               ),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 8),
                             Text(
                               widget.artist,
                               style: AppThemeKit.bodySmall(context).copyWith(
-                                color: AppThemeKit.textSecondary,
+                                color: colorScheme.onSurfaceVariant.withOpacity(0.78),
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -277,12 +320,23 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
 
                 // Segment info
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppUI.md),
+                  padding: const EdgeInsets.symmetric(horizontal: AppUI.lg),
                   child: Container(
-                    padding: const EdgeInsets.all(AppUI.md),
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                     decoration: BoxDecoration(
-                      color: AppThemeKit.rosePinkLight.withOpacity(0.3),
-                      borderRadius: BorderRadius.circular(AppUI.r16),
+                      gradient: bannerGradient,
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(
+                        color: AppThemeKit.rosePink.withOpacity(0.2),
+                        width: 0.5,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppThemeKit.rosePink.withOpacity(isDark ? 0.18 : 0.1),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -305,7 +359,7 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
                   ),
                 ),
 
-                const SizedBox(height: AppUI.lg),
+                const SizedBox(height: 24),
 
                 // Waveform timeline selector section
                 Expanded(
@@ -319,56 +373,160 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
                           'Start: ${_formatDuration(_startMs)}',
                           style: AppThemeKit.bodyLarge(context).copyWith(
                             fontWeight: FontWeight.w600,
-                            color: AppThemeKit.textPrimary,
+                            color: colorScheme.onSurface,
                           ),
                         ),
-                        const SizedBox(height: AppUI.md),
+                        const SizedBox(height: 16),
 
                         // Segment Timeline Selector
-                        SegmentTimelineSelector(
-                          totalDuration: _totalDuration!,
-                          segmentDurationMs: _segmentDurationMs,
-                          startMs: _startMs,
-                          isPlaying: _isPlaying,
-                          onChanged: _onStartPositionChanged,
+                        Container(
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? colorScheme.surfaceContainerHigh.withOpacity(0.52)
+                                : colorScheme.surface,
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(
+                              color: AppThemeKit.rosePink.withOpacity(0.12),
+                              width: 0.8,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppThemeKit.rosePink.withOpacity(0.07),
+                                blurRadius: 18,
+                                offset: const Offset(0, 8),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(24),
+                            child: Stack(
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppUI.md,
+                                    vertical: AppUI.lg,
+                                  ),
+                                  child: SegmentTimelineSelector(
+                                    totalDuration: _totalDuration!,
+                                    segmentDurationMs: _segmentDurationMs,
+                                    startMs: _startMs,
+                                    isPlaying: _isPlaying,
+                                    onChanged: _onStartPositionChanged,
+                                  ),
+                                ),
+                                Positioned.fill(
+                                  child: IgnorePointer(
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Align(
+                                            alignment: Alignment.centerLeft,
+                                            child: Container(
+                                              width: 48,
+                                              decoration: BoxDecoration(
+                                                gradient: LinearGradient(
+                                                  colors: [
+                                                    colorScheme.surface.withOpacity(isDark ? 0.58 : 0.24),
+                                                    Colors.transparent,
+                                                  ],
+                                                  begin: Alignment.centerLeft,
+                                                  end: Alignment.centerRight,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: Align(
+                                            alignment: Alignment.centerRight,
+                                            child: Container(
+                                              width: 48,
+                                              decoration: BoxDecoration(
+                                                gradient: LinearGradient(
+                                                  colors: [
+                                                    Colors.transparent,
+                                                    colorScheme.surface.withOpacity(isDark ? 0.58 : 0.24),
+                                                  ],
+                                                  begin: Alignment.centerLeft,
+                                                  end: Alignment.centerRight,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
 
-                        const SizedBox(height: AppUI.md),
+                        const SizedBox(height: 16),
 
                         // Duration info
                         Text(
                           'Segment: ${_formatDuration(_startMs)} - ${_formatDuration(_startMs + _segmentDurationMs)}',
                           style: AppThemeKit.bodySmall(context).copyWith(
-                            color: AppThemeKit.textSecondary,
+                            color: colorScheme.onSurfaceVariant,
                           ),
                         ),
 
-                        const SizedBox(height: AppUI.xl),
+                        const SizedBox(height: 32),
 
                         // Preview button
-                        Container(
-                          width: 80,
-                          height: 80,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppThemeKit.rosePink,
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppThemeKit.rosePink.withOpacity(0.3),
-                                blurRadius: 20,
-                                offset: const Offset(0, 8),
+                        GestureDetector(
+                          onTapDown: (_) => setState(() => _isPlayPressed = true),
+                          onTapUp: (_) => setState(() => _isPlayPressed = false),
+                          onTapCancel: () => setState(() => _isPlayPressed = false),
+                          onTap: () async {
+                            HapticFeedback.lightImpact();
+                            if (_isPlaying) {
+                              _stopPreview();
+                            } else {
+                              await _playPreview();
+                            }
+                          },
+                          child: AnimatedScale(
+                            scale: _isPlayPressed ? 0.95 : 1,
+                            duration: const Duration(milliseconds: 140),
+                            curve: Curves.easeOutCubic,
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              width: 92,
+                              height: 92,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: LinearGradient(
+                                  colors: [
+                                    AppThemeKit.rosePink,
+                                    AppThemeKit.rosePink.withOpacity(0.88),
+                                  ],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppThemeKit.rosePink.withOpacity(0.34),
+                                    blurRadius: 28,
+                                    offset: const Offset(0, 12),
+                                  ),
+                                  BoxShadow(
+                                    color: colorScheme.shadow.withOpacity(0.2),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                          child: IconButton(
-                            icon: Icon(
-                              _isPlaying
-                                  ? Icons.pause_rounded
-                                  : Icons.play_arrow_rounded,
-                              color: AppThemeKit.onPrimary,
-                              size: 32,
+                              child: Icon(
+                                _isPlaying
+                                    ? Icons.pause_rounded
+                                    : Icons.play_arrow_rounded,
+                                color: AppThemeKit.onPrimary,
+                                size: 38,
+                              ),
                             ),
-                            onPressed: _isPlaying ? _stopPreview : _playPreview,
                           ),
                         ),
                       ],
@@ -380,52 +538,87 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
                 Container(
                   padding: const EdgeInsets.all(AppUI.md),
                   decoration: BoxDecoration(
-                    color: AppThemeKit.surface,
-                    border: Border(
-                      top: BorderSide(
-                        color: AppThemeKit.border,
-                        width: 0.5,
+                    color: surfaceLayer.withOpacity(isDark ? 0.92 : 0.96),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppThemeKit.rosePink.withOpacity(0.09),
+                        blurRadius: 20,
+                        offset: const Offset(0, -8),
                       ),
-                    ),
+                    ],
                   ),
                   child: SafeArea(
                     child: SizedBox(
                       width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: _isSaving ? null : _confirmSelection,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppThemeKit.rosePink,
-                          foregroundColor: AppThemeKit.onPrimary,
-                          padding: const EdgeInsets.symmetric(vertical: AppUI.md),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppUI.r16),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        height: 58,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              AppThemeKit.rosePink,
+                              Color.alphaBlend(
+                                AppThemeKit.rosePink.withOpacity(0.7),
+                                colorScheme.surfaceBright,
+                              ),
+                            ],
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
                           ),
-                          elevation: 0,
+                          borderRadius: BorderRadius.circular(18),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppThemeKit.rosePink.withOpacity(0.26),
+                              blurRadius: 22,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
                         ),
-                        child: _isSaving
-                            ? SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    AppThemeKit.onPrimary,
+                        child: ElevatedButton(
+                          onPressed: _isSaving
+                              ? null
+                              : () async {
+                                  HapticFeedback.mediumImpact();
+                                  await _confirmSelection();
+                                },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.transparent,
+                            shadowColor: Colors.transparent,
+                            foregroundColor: AppThemeKit.onPrimary,
+                            disabledBackgroundColor: Colors.transparent,
+                            disabledForegroundColor:
+                                AppThemeKit.onPrimary.withOpacity(0.85),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                            elevation: 0,
+                          ),
+                          child: _isSaving
+                              ? SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      AppThemeKit.onPrimary,
+                                    ),
+                                  ),
+                              )
+                              : Text(
+                                  'Confirm Selection',
+                                  style: AppThemeKit.bodyLarge(context).copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: AppThemeKit.onPrimary,
                                   ),
                                 ),
-                              )
-                            : Text(
-                                'Confirm Selection',
-                                style: AppThemeKit.bodyLarge(context).copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: AppThemeKit.onPrimary,
-                                ),
-                              ),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ],
             ),
+      ),
     );
   }
 }

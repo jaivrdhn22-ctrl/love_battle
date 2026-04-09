@@ -111,6 +111,8 @@ class _ProfileMusicCardState extends State<ProfileMusicCard>
   @override
   Widget build(BuildContext context) {
     final hasMusic = widget.music != null;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return ScaleTransition(
       scale: _scaleAnimation,
@@ -122,12 +124,19 @@ class _ProfileMusicCardState extends State<ProfileMusicCard>
         child: Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.85),
-            borderRadius: BorderRadius.circular(AppUI.r28),
-            border: Border.all(
-              color: Colors.white.withOpacity(0.3),
-              width: 0.5,
-            ),
+            color: isDark
+                ? Color.alphaBlend(
+                    const Color(0xFF8F7CFF).withOpacity(0.10),
+                    colorScheme.surface,
+                  )
+                : colorScheme.surface,
+            borderRadius: BorderRadius.circular(24),
+            border: isDark
+                ? Border.all(
+                    color: const Color(0xFF8F7CFF).withOpacity(0.18),
+                    width: 0.8,
+                  )
+                : null,
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withOpacity(0.06),
@@ -148,6 +157,7 @@ class _ProfileMusicCardState extends State<ProfileMusicCard>
   }
 
   Widget _buildNoMusic() {
+    final colorScheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -175,14 +185,14 @@ class _ProfileMusicCardState extends State<ProfileMusicCard>
                     style: AppThemeKit.headlineSmall(context).copyWith(
                       fontSize: 20,
                       fontWeight: FontWeight.w600,
-                      color: AppThemeKit.textPrimary,
+                      color: colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     'Let your soulmate feel your vibe',
                     style: AppThemeKit.bodyMedium(context).copyWith(
-                      color: AppThemeKit.textSecondary,
+                      color: colorScheme.onSurfaceVariant,
                       fontSize: 13,
                     ),
                   ),
@@ -226,6 +236,8 @@ class _ProfileMusicCardState extends State<ProfileMusicCard>
   Widget _buildMusicSelected() {
     final music = widget.music!;
     final imageUrl = music.imageUrl ?? '';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -244,10 +256,12 @@ class _ProfileMusicCardState extends State<ProfileMusicCard>
                       errorBuilder: (_, __, ___) => Container(
                         width: 64,
                         height: 64,
-                        color: AppThemeKit.surfaceVariant,
+                        color: isDark
+                            ? const Color(0xFF8F7CFF).withOpacity(0.15)
+                            : colorScheme.surfaceVariant,
                         child: Icon(
                           Icons.music_note_rounded,
-                          color: AppThemeKit.textSecondary,
+                          color: colorScheme.onSurfaceVariant,
                           size: 32,
                         ),
                       ),
@@ -256,12 +270,14 @@ class _ProfileMusicCardState extends State<ProfileMusicCard>
                       width: 64,
                       height: 64,
                       decoration: BoxDecoration(
-                        color: AppThemeKit.surfaceVariant,
+                        color: isDark
+                            ? const Color(0xFF8F7CFF).withOpacity(0.15)
+                            : colorScheme.surfaceVariant,
                         borderRadius: BorderRadius.circular(AppUI.r16),
                       ),
                       child: Icon(
                         Icons.music_note_rounded,
-                        color: AppThemeKit.textSecondary,
+                        color: colorScheme.onSurfaceVariant,
                         size: 32,
                       ),
                     ),
@@ -276,7 +292,7 @@ class _ProfileMusicCardState extends State<ProfileMusicCard>
                     music.title,
                     style: AppThemeKit.bodyLarge(context).copyWith(
                       fontWeight: FontWeight.w600,
-                      color: AppThemeKit.textPrimary,
+                      color: colorScheme.onSurface,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -285,7 +301,7 @@ class _ProfileMusicCardState extends State<ProfileMusicCard>
                   Text(
                     music.artist,
                     style: AppThemeKit.bodySmall(context).copyWith(
-                      color: AppThemeKit.textSecondary,
+                      color: colorScheme.onSurfaceVariant,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
