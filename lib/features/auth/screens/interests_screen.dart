@@ -7,6 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/data/dummy_data.dart';
+import '../../../core/ui/global_background.dart';
 import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
@@ -407,183 +408,183 @@ class _InterestsScreenState extends State<InterestsScreen>
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      // ── STEP 1: background from colorScheme ──
-      backgroundColor: colorScheme.background,
+      backgroundColor: Colors.transparent,
       extendBody: true,
       appBar: AppBar(
         elevation: 0,
-        // ── STEP 7: no Colors.transparent ──
-        backgroundColor: colorScheme.background,
+        backgroundColor: Colors.transparent,
         automaticallyImplyLeading: false,
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Scrollable content
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  AppUI.lg,
-                  AppUI.xs,
-                  AppUI.lg,
-                  AppUI.lg,
-                ),
-                child: FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: SlideTransition(
-                    position: _slideAnimation,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Header Section
-                        Text(
-                          'What are you into?',
-                          // ── STEP 2: textTheme replaces AppThemeKit ──
-                          style: textTheme.headlineMedium?.copyWith(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w600,
-                            color: colorScheme.onBackground,
-                          ),
-                        ),
-                        const SizedBox(height: AppUI.xs),
-                        Text(
-                          'Choose at least 3 things you genuinely enjoy',
-                          style: textTheme.bodyMedium?.copyWith(
-                            fontSize: 14,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: AppUI.md),
-                        // Step indicator
-                        Text(
-                          'Step 2 of 2',
-                          style: textTheme.bodySmall?.copyWith(
-                            fontSize: 12,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: AppUI.xl + AppUI.sm),
-
-                        // Interest Chips
-                        Wrap(
-                          spacing: AppUI.md,
-                          runSpacing: AppUI.md + 5,
-                          children: [
-                            // Predefined interests
-                            ...kInterestOptions.map((interest) {
-                              final isSelected =
-                                  _selectedInterests.contains(interest);
-                              return _buildInterestChip(
-                                interest: interest,
-                                isSelected: isSelected,
-                                onTap: () => _toggleInterest(interest),
-                                colorScheme: colorScheme,
-                                textTheme: textTheme,
-                              );
-                            }),
-                            // Custom interests
-                            ..._selectedInterests
-                                .where((i) => !kInterestOptions.contains(i))
-                                .map((interest) {
-                              return _buildInterestChip(
-                                interest: interest,
-                                isSelected: true,
-                                onTap: () => _toggleInterest(interest),
-                                colorScheme: colorScheme,
-                                textTheme: textTheme,
-                              );
-                            }),
-                            // "Add your own" chip
-                            _buildAddCustomChip(
-                              onTap: _showAddCustomInterestSheet,
-                              colorScheme: colorScheme,
-                              textTheme: textTheme,
+      body: GlobalBackground(
+        child: SafeArea(
+          child: Column(
+            children: [
+              // Scrollable content
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppUI.lg,
+                    AppUI.xs,
+                    AppUI.lg,
+                    AppUI.lg,
+                  ),
+                  child: FadeTransition(
+                    opacity: _fadeAnimation,
+                    child: SlideTransition(
+                      position: _slideAnimation,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Header Section
+                          Text(
+                            'What are you into?',
+                            // ── STEP 2: textTheme replaces AppThemeKit ──
+                            style: textTheme.headlineMedium?.copyWith(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w600,
+                              color: colorScheme.onBackground,
                             ),
-                          ],
-                        ),
-
-                        const SizedBox(height: AppUI.xl + AppUI.md),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
-            // ── STEP 3: Glass-style fixed bottom CTA panel ──
-            ClipRect(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                child: Container(
-                  padding: EdgeInsets.only(
-                    left: AppUI.lg,
-                    right: AppUI.lg,
-                    top: AppUI.md + AppUI.xs,
-                    bottom: MediaQuery.of(context).padding.bottom + AppUI.md,
-                  ),
-                  decoration: BoxDecoration(
-                    // ── STEP 3: adaptive opacity for dark/light ──
-                    color: isDark
-                        ? colorScheme.surface.withOpacity(0.85)
-                        : colorScheme.surface.withOpacity(0.95),
-                    boxShadow: [
-                      BoxShadow(
-                        // ── STEP 3: shadow from colorScheme ──
-                        color: colorScheme.shadow
-                            .withOpacity(isDark ? 0.40 : 0.08),
-                        blurRadius: 12,
-                        offset: const Offset(0, -2),
-                      ),
-                    ],
-                    border: Border(
-                      top: BorderSide(
-                        color: colorScheme.outlineVariant.withOpacity(0.3),
-                        width: 0.5,
-                      ),
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Helper text above CTA when disabled
-                      AnimatedOpacity(
-                        duration: AppUI.fast,
-                        opacity: _canComplete ? 0.0 : 1.0,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: AppUI.sm),
-                          child: Text(
-                            'Select at least 3 to continue',
+                          ),
+                          const SizedBox(height: AppUI.xs),
+                          Text(
+                            'Choose at least 3 things you genuinely enjoy',
+                            style: textTheme.bodyMedium?.copyWith(
+                              fontSize: 14,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: AppUI.md),
+                          // Step indicator
+                          Text(
+                            'Step 2 of 2',
                             style: textTheme.bodySmall?.copyWith(
                               fontSize: 12,
                               color: colorScheme.onSurfaceVariant,
                             ),
                           ),
-                        ),
-                      ),
-                      // ── STEP 8: disabled uses opacity, not color swap ──
-                      AnimatedOpacity(
-                        duration: AppUI.fast,
-                        opacity: _canComplete ? 1.0 : 0.6,
-                        child: ScaleTransition(
-                          scale: _ctaScaleAnimation,
-                          child: PremiumCTAButton(
-                            label: _isLoading
-                                ? 'Saving...'
-                                : _canComplete
-                                    ? 'Complete Profile'
-                                    : 'Select at least 3',
-                            onPressed:
-                                (_isLoading || !_canComplete) ? null : _completeProfile,
-                            showGradient: false,
+                          const SizedBox(height: AppUI.xl + AppUI.sm),
+
+                          // Interest Chips
+                          Wrap(
+                            spacing: AppUI.md,
+                            runSpacing: AppUI.md + 5,
+                            children: [
+                              // Predefined interests
+                              ...kInterestOptions.map((interest) {
+                                final isSelected =
+                                    _selectedInterests.contains(interest);
+                                return _buildInterestChip(
+                                  interest: interest,
+                                  isSelected: isSelected,
+                                  onTap: () => _toggleInterest(interest),
+                                  colorScheme: colorScheme,
+                                  textTheme: textTheme,
+                                );
+                              }),
+                              // Custom interests
+                              ..._selectedInterests
+                                  .where((i) => !kInterestOptions.contains(i))
+                                  .map((interest) {
+                                return _buildInterestChip(
+                                  interest: interest,
+                                  isSelected: true,
+                                  onTap: () => _toggleInterest(interest),
+                                  colorScheme: colorScheme,
+                                  textTheme: textTheme,
+                                );
+                              }),
+                              // "Add your own" chip
+                              _buildAddCustomChip(
+                                onTap: _showAddCustomInterestSheet,
+                                colorScheme: colorScheme,
+                                textTheme: textTheme,
+                              ),
+                            ],
                           ),
-                        ),
+
+                          const SizedBox(height: AppUI.xl + AppUI.md),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+
+              // ── STEP 3: Glass-style fixed bottom CTA panel ──
+              ClipRect(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                  child: Container(
+                    padding: EdgeInsets.only(
+                      left: AppUI.lg,
+                      right: AppUI.lg,
+                      top: AppUI.md + AppUI.xs,
+                      bottom: MediaQuery.of(context).padding.bottom + AppUI.md,
+                    ),
+                    decoration: BoxDecoration(
+                      // ── STEP 3: adaptive opacity for dark/light ──
+                      color: isDark
+                          ? colorScheme.surface.withOpacity(0.85)
+                          : colorScheme.surface.withOpacity(0.95),
+                      boxShadow: [
+                        BoxShadow(
+                          // ── STEP 3: shadow from colorScheme ──
+                          color: colorScheme.shadow
+                              .withOpacity(isDark ? 0.40 : 0.08),
+                          blurRadius: 12,
+                          offset: const Offset(0, -2),
+                        ),
+                      ],
+                      border: Border(
+                        top: BorderSide(
+                          color: colorScheme.outlineVariant.withOpacity(0.3),
+                          width: 0.5,
+                        ),
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Helper text above CTA when disabled
+                        AnimatedOpacity(
+                          duration: AppUI.fast,
+                          opacity: _canComplete ? 0.0 : 1.0,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: AppUI.sm),
+                            child: Text(
+                              'Select at least 3 to continue',
+                              style: textTheme.bodySmall?.copyWith(
+                                fontSize: 12,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                        // ── STEP 8: disabled uses opacity, not color swap ──
+                        AnimatedOpacity(
+                          duration: AppUI.fast,
+                          opacity: _canComplete ? 1.0 : 0.6,
+                          child: ScaleTransition(
+                            scale: _ctaScaleAnimation,
+                            child: PremiumCTAButton(
+                              label: _isLoading
+                                  ? 'Saving...'
+                                  : _canComplete
+                                      ? 'Complete Profile'
+                                      : 'Select at least 3',
+                              onPressed:
+                                  (_isLoading || !_canComplete) ? null : _completeProfile,
+                              showGradient: false,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

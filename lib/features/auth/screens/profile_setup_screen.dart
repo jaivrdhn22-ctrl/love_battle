@@ -6,7 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/theme/theme.dart';
-import '../../../core/theme/theme_extensions.dart';
+import '../../../core/ui/global_background.dart';
 import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
@@ -201,102 +201,52 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.background,
+      backgroundColor: Colors.transparent,
       extendBody: true,
       extendBodyBehindAppBar: true,
-      body: SafeArea(
-        child: Container(
-          decoration: BoxDecoration(
-            // Discover theme: Soft romantic pink gradient
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                context.colors.background,
-                Theme.of(context).brightness == Brightness.dark
-                    ? context.colors.background.withOpacity(0.96)
-                    : const Color(0xFFFDEFF3),
-              ],
-            ),
-          ),
-          child: Stack(
-            children: [
-            // Floating light blobs for depth (matching Discover theme)
-            Positioned(
-              top: -50,
-              right: -50,
-              width: 200,
-              height: 200,
-              child: Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      AppThemeKit.rosePink.withOpacity(0.15),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: -80,
-              left: -80,
-              width: 250,
-              height: 250,
-              child: Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      AppThemeKit.lavender.withOpacity(0.12),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Form(
-                key: _formKey,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-                  child: FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: SlideTransition(
-                      position: _slideAnimation,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const SizedBox(height: 20),
+      body: GlobalBackground(
+        child: SafeArea(
+          child: Form(
+            key: _formKey,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+              child: FadeTransition(
+                opacity: _fadeAnimation,
+                child: SlideTransition(
+                  position: _slideAnimation,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 20),
 
-                          // STEP 6: Fixed heading text color — adaptive onBackground
-                          Text(
-                            'Create your AMOR profile ✨',
-                            style: TextStyle(
-                              fontSize: 36,
-                              fontWeight: FontWeight.w700,
-                              color: Theme.of(context).colorScheme.onBackground,
-                              letterSpacing: -0.8,
-                              height: 1.1,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
+                      // STEP 6: Fixed heading text color — adaptive onBackground
+                      Text(
+                        'Create your AMOR profile ✨',
+                        style: TextStyle(
+                          fontSize: 36,
+                          fontWeight: FontWeight.w700,
+                          color: Theme.of(context).colorScheme.onBackground,
+                          letterSpacing: -0.8,
+                          height: 1.1,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
 
-                          // STEP 5: Fixed subtitle text color — adaptive onSurfaceVariant
-                          Text(
-                            'This is how your soulmate will see you first',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w400,
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                              letterSpacing: 0.3,
-                              height: 1.5,
-                            ),
-                          ),
-                          const SizedBox(height: 48),
+                      // STEP 5: Fixed subtitle text color — adaptive onSurfaceVariant
+                      Text(
+                        'This is how your soulmate will see you first',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w400,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          letterSpacing: 0.3,
+                          height: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 48),
 
-                          // Name - Glassmorphism card with enhanced spacing
-                          _buildGlassInputCard(
+                      // Name - Glassmorphism card with enhanced spacing
+                      _buildGlassInputCard(
                         child: AppTextField(
                           controller: _nameController,
                           labelText: 'Name',
@@ -310,10 +260,10 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
                           },
                         ),
                       ),
-                          const SizedBox(height: 24),
+                      const SizedBox(height: 24),
 
-                          // Course - Glassmorphism card
-                          _buildGlassInputCard(
+                      // Course - Glassmorphism card
+                      _buildGlassInputCard(
                         child: AppTextField(
                           controller: _courseController,
                           labelText: 'Course',
@@ -326,10 +276,10 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
                           },
                         ),
                       ),
-                          const SizedBox(height: 24),
+                      const SizedBox(height: 24),
 
-                          // Branch - Glassmorphism card
-                          _buildGlassInputCard(
+                      // Branch - Glassmorphism card
+                      _buildGlassInputCard(
                         child: AppTextField(
                           controller: _branchController,
                           labelText: 'Branch',
@@ -342,10 +292,10 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
                           },
                         ),
                       ),
-                          const SizedBox(height: 24),
+                      const SizedBox(height: 24),
 
-                          // Year - Glassmorphism card
-                          _buildGlassInputCard(
+                      // Year - Glassmorphism card
+                      _buildGlassInputCard(
                         child: AppTextField(
                           controller: _yearController,
                           labelText: 'Year',
@@ -358,10 +308,10 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
                           },
                         ),
                       ),
-                          const SizedBox(height: 24),
+                      const SizedBox(height: 24),
 
-                          // Age - Glassmorphism card
-                          _buildGlassInputCard(
+                      // Age - Glassmorphism card
+                      _buildGlassInputCard(
                         child: AppTextField(
                           controller: _ageController,
                           labelText: 'Age',
@@ -379,10 +329,10 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
                           },
                         ),
                       ),
-                          const SizedBox(height: 24),
+                      const SizedBox(height: 24),
 
-                          // About Me - Premium bio box
-                          _buildGlassInputCard(
+                      // About Me - Premium bio box
+                      _buildGlassInputCard(
                         child: AppTextField(
                           controller: _aboutController,
                           labelText: 'About me',
@@ -390,18 +340,18 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
                           maxLines: 4,
                         ),
                       ),
-                          const SizedBox(height: 72),
+                      const SizedBox(height: 72),
 
-                          // Continue Button - Premium gradient with glow
-                          PremiumCTAButton(
+                      // Continue Button - Premium gradient with glow
+                      PremiumCTAButton(
                         label: _isLoading ? 'Saving...' : 'Continue',
                         onPressed: _isLoading ? null : _saveProfile,
-                            showGradient: true,
-                          ),
-                          const SizedBox(height: AppUI.md),
+                        showGradient: true,
+                      ),
+                      const SizedBox(height: AppUI.md),
 
-                          // Micro-text below button
-                          Center(
+                      // Micro-text below button
+                      Center(
                         child: Text(
                           'Takes less than 30 seconds',
                           style: TextStyle(
@@ -410,17 +360,15 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
                             // STEP 5: Adaptive secondary text color
                             color: Theme.of(context).colorScheme.onSurfaceVariant,
                             letterSpacing: 0.2,
-                            ),
                           ),
-                          ),
-                          const SizedBox(height: AppUI.lg),
-                        ],
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: AppUI.lg),
+                    ],
                   ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),

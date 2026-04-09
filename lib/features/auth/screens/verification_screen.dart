@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/ui/global_background.dart';
 import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/widgets/buttons.dart';
@@ -225,267 +226,269 @@ class _VerificationScreenState extends State<VerificationScreen>
           onPressed: () => AppNavigator.pop(context),
         ),
       ),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: AppThemeKit.spacingXL),
-              child: ConstrainedBox(
-                constraints:
-                    BoxConstraints(minHeight: constraints.maxHeight),
-                child: FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: 24),
-                      if (!_showOTP) ...[
-                        Text(
-                          AppText.enterPhoneNumber,
-                          textAlign: TextAlign.center,
-                          style: textTheme.headlineSmall?.copyWith(
-                            color: colorScheme.onSurface,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'We\'ll send you a verification code',
-                          textAlign: TextAlign.center,
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w300,
-                          ),
-                        ),
-                        const SizedBox(height: 40),
-                        _SoftenedTextField(
-                          controller: _phoneController,
-                          labelText: AppText.phoneNumber,
-                          hintText: '9876543210',
-                          keyboardType: TextInputType.phone,
-                          validator: _errorMessage != null && !_showOTP
-                              ? (_) => _errorMessage
-                              : null,
-                          prefixText: '+91 ',
-                          prefixIcon: Icon(
-                            Icons.phone_rounded,
-                            size: 20,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                          maxLength: 10,
-                        ),
-                        if (_errorMessage != null && !_showOTP)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Text(
-                              _errorMessage!,
-                              style: AppThemeKit.errorText(context),
+      body: GlobalBackground(
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AppThemeKit.spacingXL),
+                child: ConstrainedBox(
+                  constraints:
+                      BoxConstraints(minHeight: constraints.maxHeight),
+                  child: FadeTransition(
+                    opacity: _fadeAnimation,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 24),
+                        if (!_showOTP) ...[
+                          Text(
+                            AppText.enterPhoneNumber,
+                            textAlign: TextAlign.center,
+                            style: textTheme.headlineSmall?.copyWith(
+                              color: colorScheme.onSurface,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
-                      ] else ...[
-                        Text(
-                          AppText.enterOTP,
-                          textAlign: TextAlign.center,
-                          style: textTheme.headlineSmall?.copyWith(
-                            color: colorScheme.onSurface,
-                            fontWeight: FontWeight.w600,
+                          const SizedBox(height: 12),
+                          Text(
+                            'We\'ll send you a verification code',
+                            textAlign: TextAlign.center,
+                            style: textTheme.bodyMedium?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w300,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Enter the 6-digit code sent to\n+91 ${_phoneController.text}',
-                          textAlign: TextAlign.center,
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
+                          const SizedBox(height: 40),
+                          _SoftenedTextField(
+                            controller: _phoneController,
+                            labelText: AppText.phoneNumber,
+                            hintText: '9876543210',
+                            keyboardType: TextInputType.phone,
+                            validator: _errorMessage != null && !_showOTP
+                                ? (_) => _errorMessage
+                                : null,
+                            prefixText: '+91 ',
+                            prefixIcon: Icon(
+                              Icons.phone_rounded,
+                              size: 20,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                            maxLength: 10,
                           ),
-                        ),
-                        const SizedBox(height: 32),
-                        // ── OTP digit boxes ──────────────────────────────────
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: List.generate(6, (index) {
-                            return Container(
-                              width: 48,
-                              height: 56,
-                              margin: EdgeInsets.only(
-                                right: index < 5 ? 8 : 0,
+                          if (_errorMessage != null && !_showOTP)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                _errorMessage!,
+                                style: AppThemeKit.errorText(context),
                               ),
-                              child: TextField(
-                                controller: _otpControllers[index],
-                                focusNode: _otpFocusNodes[index],
-                                keyboardType: TextInputType.number,
+                            ),
+                        ] else ...[
+                          Text(
+                            AppText.enterOTP,
+                            textAlign: TextAlign.center,
+                            style: textTheme.headlineSmall?.copyWith(
+                              color: colorScheme.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Enter the 6-digit code sent to\n+91 ${_phoneController.text}',
+                            textAlign: TextAlign.center,
+                            style: textTheme.bodyMedium?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 32),
+                          // ── OTP digit boxes ──────────────────────────────────
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: List.generate(6, (index) {
+                              return Container(
+                                width: 48,
+                                height: 56,
+                                margin: EdgeInsets.only(
+                                  right: index < 5 ? 8 : 0,
+                                ),
+                                child: TextField(
+                                  controller: _otpControllers[index],
+                                  focusNode: _otpFocusNodes[index],
+                                  keyboardType: TextInputType.number,
+                                  textAlign: TextAlign.center,
+                                  maxLength: 1,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                  ],
+                                  // ✅ STEP 2 — fully theme-driven text colour
+                                  style: textTheme.titleLarge?.copyWith(
+                                    color: colorScheme.onSurface,
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.0,
+                                    letterSpacing: 0.0,
+                                  ),
+                                  cursorColor: colorScheme.primary,
+                                  decoration: InputDecoration(
+                                    counterText: '',
+                                    contentPadding: EdgeInsets.zero,
+                                    // Thin outline using theme colours —
+                                    // no fill override so ThemeData controls bg
+                                    border: OutlineInputBorder(
+                                      borderRadius:
+                                          BorderRadius.circular(16),
+                                      borderSide: BorderSide(
+                                        color: colorScheme.outlineVariant,
+                                      ),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius:
+                                          BorderRadius.circular(16),
+                                      borderSide: BorderSide(
+                                        color: colorScheme.outlineVariant,
+                                        width: 0.8,
+                                      ),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius:
+                                          BorderRadius.circular(16),
+                                      borderSide: BorderSide(
+                                        color: colorScheme.primary
+                                            .withOpacity(0.6),
+                                        width: 1.2,
+                                      ),
+                                    ),
+                                  ),
+                                  onChanged: (value) {
+                                    if (value.isEmpty) {
+                                      _handleOTPBackspace(index);
+                                    } else {
+                                      _handleOTPInput(index, value);
+                                    }
+                                  },
+                                  onTap: () {
+                                    _otpControllers[index].selection =
+                                        TextSelection.fromPosition(
+                                      TextPosition(
+                                          offset: _otpControllers[index]
+                                              .text
+                                              .length),
+                                    );
+                                  },
+                                ),
+                              );
+                            }),
+                          ),
+                          const SizedBox(height: 16),
+                          if (_errorMessage != null)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Text(
+                                _errorMessage!,
                                 textAlign: TextAlign.center,
-                                maxLength: 1,
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.digitsOnly,
-                                ],
-                                // ✅ STEP 2 — fully theme-driven text colour
-                                style: textTheme.titleLarge?.copyWith(
-                                  color: colorScheme.onSurface,
-                                  fontWeight: FontWeight.w600,
-                                  height: 1.0,
-                                  letterSpacing: 0.0,
-                                ),
-                                cursorColor: colorScheme.primary,
-                                decoration: InputDecoration(
-                                  counterText: '',
-                                  contentPadding: EdgeInsets.zero,
-                                  // Thin outline using theme colours —
-                                  // no fill override so ThemeData controls bg
-                                  border: OutlineInputBorder(
-                                    borderRadius:
-                                        BorderRadius.circular(16),
-                                    borderSide: BorderSide(
-                                      color: colorScheme.outlineVariant,
-                                    ),
-                                  ),
-                                  enabledBorder: OutlineInputBorder(
-                                    borderRadius:
-                                        BorderRadius.circular(16),
-                                    borderSide: BorderSide(
-                                      color: colorScheme.outlineVariant,
-                                      width: 0.8,
-                                    ),
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius:
-                                        BorderRadius.circular(16),
-                                    borderSide: BorderSide(
-                                      color: colorScheme.primary
-                                          .withOpacity(0.6),
-                                      width: 1.2,
-                                    ),
-                                  ),
-                                ),
-                                onChanged: (value) {
-                                  if (value.isEmpty) {
-                                    _handleOTPBackspace(index);
-                                  } else {
-                                    _handleOTPInput(index, value);
-                                  }
-                                },
-                                onTap: () {
-                                  _otpControllers[index].selection =
-                                      TextSelection.fromPosition(
-                                    TextPosition(
-                                        offset: _otpControllers[index]
-                                            .text
-                                            .length),
+                                style: AppThemeKit.errorText(context),
+                              ),
+                            ),
+                          // Resend — de-emphasised
+                          TextButton(
+                            onPressed:
+                                _isResending ? null : _handleResendOTP,
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppThemeKit.spacingMD,
+                                vertical: AppThemeKit.spacingSM,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Text(
+                              _isResending
+                                  ? 'Sending...'
+                                  : AppText.resendOTP,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant
+                                    .withOpacity(0.5),
+                                fontWeight: FontWeight.w300,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 48),
+                        // Continue button
+                        Builder(
+                          builder: (context) {
+                            if (_showOTP) {
+                              return ListenableBuilder(
+                                listenable:
+                                    Listenable.merge(_otpControllers),
+                                builder: (context, _) {
+                                  final isValid = _otpCode.length == 6;
+                                  return PremiumCTAButton(
+                                    label: _isLoading
+                                        ? 'Verifying...'
+                                        : AppText.continueText,
+                                    expanded: true,
+                                    onPressed: (isValid && !_isLoading)
+                                        ? _handleContinue
+                                        : null,
                                   );
                                 },
-                              ),
-                            );
-                          }),
+                              );
+                            } else {
+                              return ValueListenableBuilder<
+                                  TextEditingValue>(
+                                valueListenable: _phoneController,
+                                builder: (context, value, child) {
+                                  final isValid =
+                                      value.text.length == 10;
+                                  return PremiumCTAButton(
+                                    label: _isLoading
+                                        ? 'Sending...'
+                                        : AppText.continueText,
+                                    expanded: true,
+                                    onPressed: (isValid && !_isLoading)
+                                        ? _handleContinue
+                                        : null,
+                                  );
+                                },
+                              );
+                            }
+                          },
                         ),
-                        const SizedBox(height: 16),
-                        if (_errorMessage != null)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Text(
-                              _errorMessage!,
-                              textAlign: TextAlign.center,
-                              style: AppThemeKit.errorText(context),
-                            ),
-                          ),
-                        // Resend — de-emphasised
-                        TextButton(
-                          onPressed:
-                              _isResending ? null : _handleResendOTP,
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppThemeKit.spacingMD,
-                              vertical: AppThemeKit.spacingSM,
-                            ),
-                            minimumSize: Size.zero,
-                            tapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: Text(
-                            _isResending
-                                ? 'Sending...'
-                                : AppText.resendOTP,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant
-                                  .withOpacity(0.5),
-                              fontWeight: FontWeight.w300,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 48),
-                      // Continue button
-                      Builder(
-                        builder: (context) {
-                          if (_showOTP) {
-                            return ListenableBuilder(
-                              listenable:
-                                  Listenable.merge(_otpControllers),
-                              builder: (context, _) {
-                                final isValid = _otpCode.length == 6;
-                                return PremiumCTAButton(
-                                  label: _isLoading
-                                      ? 'Verifying...'
-                                      : AppText.continueText,
-                                  expanded: true,
-                                  onPressed: (isValid && !_isLoading)
-                                      ? _handleContinue
-                                      : null,
-                                );
-                              },
-                            );
-                          } else {
-                            return ValueListenableBuilder<
-                                TextEditingValue>(
-                              valueListenable: _phoneController,
-                              builder: (context, value, child) {
-                                final isValid =
-                                    value.text.length == 10;
-                                return PremiumCTAButton(
-                                  label: _isLoading
-                                      ? 'Sending...'
-                                      : AppText.continueText,
-                                  expanded: true,
-                                  onPressed: (isValid && !_isLoading)
-                                      ? _handleContinue
-                                      : null,
-                                );
-                              },
-                            );
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 20),
-                      if (!_showOTP)
-                        TextButton(
-                          onPressed: () => AppNavigator.pop(context),
-                          style: TextButton.styleFrom(
-                            foregroundColor: colorScheme.onSurfaceVariant
-                                .withOpacity(0.6),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppThemeKit.spacingMD,
-                              vertical: AppThemeKit.spacingSM,
-                            ),
-                          ),
-                          child: Text(
-                            AppText.cancel,
-                            style: textTheme.bodyMedium?.copyWith(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w300,
-                              color: colorScheme.onSurfaceVariant
+                        const SizedBox(height: 20),
+                        if (!_showOTP)
+                          TextButton(
+                            onPressed: () => AppNavigator.pop(context),
+                            style: TextButton.styleFrom(
+                              foregroundColor: colorScheme.onSurfaceVariant
                                   .withOpacity(0.6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppThemeKit.spacingMD,
+                                vertical: AppThemeKit.spacingSM,
+                              ),
+                            ),
+                            child: Text(
+                              AppText.cancel,
+                              style: textTheme.bodyMedium?.copyWith(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w300,
+                                color: colorScheme.onSurfaceVariant
+                                    .withOpacity(0.6),
+                              ),
                             ),
                           ),
-                        ),
-                      const SizedBox(height: 24),
-                    ],
+                        const SizedBox(height: 24),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );

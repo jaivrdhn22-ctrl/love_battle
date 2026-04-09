@@ -9,6 +9,7 @@ import '../../../core/constants/app_routes.dart';
 import '../../../core/config/dev_flags.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/ui/global_background.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/storage_service.dart';
 import '../../../shared/services/user_service.dart';
@@ -310,113 +311,114 @@ class _PhotoUploadPremiumScreenState extends State<PhotoUploadPremiumScreen>
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      // ✅ STEP 1 — Proper background, no more transparent
-      backgroundColor: colorScheme.background,
+      backgroundColor: Colors.transparent,
       extendBody: true,
-      body: SafeArea(
-        child: FadeTransition(
-          opacity: _fadeAnimation,
-          child: SlideTransition(
-            position: _slideAnimation,
-            child: Column(
-              children: [
-                // ── Header ─────────────────────────────────────────────────
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // ✅ STEP 2 — textTheme + colorScheme.onBackground
-                      Text(
-                        'Add your best photos',
-                        style: textTheme.headlineMedium?.copyWith(
-                          color: colorScheme.onBackground,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.2,
-                          height: 1.15,
+      body: GlobalBackground(
+        child: SafeArea(
+          child: FadeTransition(
+            opacity: _fadeAnimation,
+            child: SlideTransition(
+              position: _slideAnimation,
+              child: Column(
+                children: [
+                  // ── Header ─────────────────────────────────────────────────
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // ✅ STEP 2 — textTheme + colorScheme.onBackground
+                        Text(
+                          'Add your best photos',
+                          style: textTheme.headlineMedium?.copyWith(
+                            color: colorScheme.onBackground,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.2,
+                            height: 1.15,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Profiles with clear photos get more matches',
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          height: 1.4,
-                          letterSpacing: 0.1,
+                        const SizedBox(height: 12),
+                        Text(
+                          'Profiles with clear photos get more matches',
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            height: 1.4,
+                            letterSpacing: 0.1,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
 
-                // ── Photo grid (scrollable) ─────────────────────────────
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                    child: _buildPhotoGrid(),
+                  // ── Photo grid (scrollable) ─────────────────────────────
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                      child: _buildPhotoGrid(),
+                    ),
                   ),
-                ),
 
-                // ── Bottom panel ────────────────────────────────────────
-                // ✅ STEP 3 — Surface-aware glass panel; no white strip in dark mode
-                Container(
-                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? colorScheme.surface.withOpacity(0.85)
-                        : colorScheme.surface.withOpacity(0.95),
-                    boxShadow: [
-                      BoxShadow(
-                        color: colorScheme.shadow.withOpacity(isDark ? 0.5 : 0.08),
-                        blurRadius: 20,
-                        spreadRadius: 0,
-                        offset: const Offset(0, -4),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Add at least 2 photos to continue',
-                            textAlign: TextAlign.center,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                              height: 1.4,
+                  // ── Bottom panel ────────────────────────────────────────
+                  // ✅ STEP 3 — Surface-aware glass panel; no white strip in dark mode
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? colorScheme.surface.withOpacity(0.85)
+                          : colorScheme.surface.withOpacity(0.95),
+                      boxShadow: [
+                        BoxShadow(
+                          color: colorScheme.shadow.withOpacity(isDark ? 0.5 : 0.08),
+                          blurRadius: 20,
+                          spreadRadius: 0,
+                          offset: const Offset(0, -4),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Add at least 2 photos to continue',
+                              textAlign: TextAlign.center,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                                height: 1.4,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 16),
+                            const SizedBox(height: 16),
 
-                          // ✅ STEP 4 — Tip chips fully themed
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            spacing: 10,
-                            runSpacing: 10,
-                            children: [
-                              _buildTipChip('Face visible'),
-                              _buildTipChip('Good lighting'),
-                              _buildTipChip('No group photos'),
-                            ],
-                          ),
-                          const SizedBox(height: 28),
+                            // ✅ STEP 4 — Tip chips fully themed
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 10,
+                              runSpacing: 10,
+                              children: [
+                                _buildTipChip('Face visible'),
+                                _buildTipChip('Good lighting'),
+                                _buildTipChip('No group photos'),
+                              ],
+                            ),
+                            const SizedBox(height: 28),
 
-                          PremiumCTAButton(
-                            label: _isLoading || _isUploading
-                                ? (_isUploading ? 'Uploading photos...' : 'Saving...')
-                                : 'Continue',
-                            onPressed:
-                                (_isLoading || _isUploading) ? null : _savePhotosAndContinue,
-                            showGradient: true,
-                          ),
-                        ],
+                            PremiumCTAButton(
+                              label: _isLoading || _isUploading
+                                  ? (_isUploading ? 'Uploading photos...' : 'Saving...')
+                                  : 'Continue',
+                              onPressed:
+                                  (_isLoading || _isUploading) ? null : _savePhotosAndContinue,
+                              showGradient: true,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

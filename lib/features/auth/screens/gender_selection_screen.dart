@@ -8,6 +8,7 @@ import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/state/user_state.dart';
+import '../../../core/ui/global_background.dart';
 import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
@@ -166,133 +167,133 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      // ── STEP 1: Scaffold background from colorScheme ──────────────────────
-      backgroundColor: colorScheme.background,
+      backgroundColor: Colors.transparent,
       extendBody: true,
-      // ── STEP 7: AppBar uses colorScheme.background ────────────────────────
       appBar: AppBar(
         elevation: 0,
         centerTitle: true,
-        backgroundColor: colorScheme.background,
+        backgroundColor: Colors.transparent,
         title: const Text(AppText.appName),
       ),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 24),
-                    FadeTransition(
-                      opacity: _fadeAnimation,
-                      child: SlideTransition(
-                        position: _slideAnimation,
-                        child: Column(
-                          children: [
-                            Text(
-                              AppText.continueAs,
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.headlineSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                // ── STEP 2: textPrimary → onBackground ──────
-                                color: colorScheme.onBackground,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Select your gender to continue',
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                // ── STEP 2: textSecondary → onSurfaceVariant ─
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 32),
-                            _GenderCard(
-                              label: 'Female',
-                              icon: Icons.female,
-                              isSelected: _selectedGender == 'female',
-                              onTap: () => _onGenderTap('female'),
-                            ),
-                            const SizedBox(height: 20),
-                            _GenderCard(
-                              label: 'Male',
-                              icon: Icons.male,
-                              isSelected: _selectedGender == 'male',
-                              onTap: () => _onGenderTap('male'),
-                            ),
-                            const SizedBox(height: 32),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    // ── STEP 6: Premium bottom panel matching Interests screen ─
-                    ClipRect(
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                        child: Container(
-                          padding: const EdgeInsets.only(top: 12, bottom: 4),
-                          decoration: BoxDecoration(
-                            color: colorScheme.surface
-                                .withOpacity(isDark ? 0.85 : 0.95),
-                            border: Border(
-                              top: BorderSide(
-                                color: colorScheme.outlineVariant
-                                    .withOpacity(0.30),
-                                width: 1,
-                              ),
-                            ),
-                          ),
-                          child: AnimatedBuilder(
-                            animation: _buttonController,
-                            builder: (context, child) {
-                              final isDisabled =
-                                  _selectedGender == null || _isLoading;
-                              return Opacity(
-                                opacity: _buttonOpacityAnimation.value *
-                                    (isDisabled ? 0.6 : 1.0),
-                                child: Transform.scale(
-                                  scale: _buttonScaleAnimation.value,
-                                  child: AppButton(
-                                    label: _isLoading
-                                        ? 'Loading...'
-                                        : AppText.continueText,
-                                    expanded: true,
-                                    onPressed:
-                                        isDisabled ? null : _handleContinue,
-                                  ),
+      body: GlobalBackground(
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 24),
+                      FadeTransition(
+                        opacity: _fadeAnimation,
+                        child: SlideTransition(
+                          position: _slideAnimation,
+                          child: Column(
+                            children: [
+                              Text(
+                                AppText.continueAs,
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  // ── STEP 2: textPrimary → onBackground ──────
+                                  color: colorScheme.onBackground,
                                 ),
-                              );
-                            },
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Select your gender to continue',
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  // ── STEP 2: textSecondary → onSurfaceVariant ─
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 32),
+                              _GenderCard(
+                                label: 'Female',
+                                icon: Icons.female,
+                                isSelected: _selectedGender == 'female',
+                                onTap: () => _onGenderTap('female'),
+                              ),
+                              const SizedBox(height: 20),
+                              _GenderCard(
+                                label: 'Male',
+                                icon: Icons.male,
+                                isSelected: _selectedGender == 'male',
+                                onTap: () => _onGenderTap('male'),
+                              ),
+                              const SizedBox(height: 32),
+                            ],
                           ),
                         ),
                       ),
-                    ),
 
-                    const SizedBox(height: 16),
-                    FadeTransition(
-                      opacity: _fadeAnimation,
-                      child: Text(
-                        'You can always update this later in your profile.',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          // ── STEP 2: textSecondary → onSurfaceVariant ────────
-                          color: colorScheme.onSurfaceVariant,
+                      // ── STEP 6: Premium bottom panel matching Interests screen ─
+                      ClipRect(
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                          child: Container(
+                            padding: const EdgeInsets.only(top: 12, bottom: 4),
+                            decoration: BoxDecoration(
+                              color: colorScheme.surface
+                                  .withOpacity(isDark ? 0.85 : 0.95),
+                              border: Border(
+                                top: BorderSide(
+                                  color: colorScheme.outlineVariant
+                                      .withOpacity(0.30),
+                                  width: 1,
+                                ),
+                              ),
+                            ),
+                            child: AnimatedBuilder(
+                              animation: _buttonController,
+                              builder: (context, child) {
+                                final isDisabled =
+                                    _selectedGender == null || _isLoading;
+                                return Opacity(
+                                  opacity: _buttonOpacityAnimation.value *
+                                      (isDisabled ? 0.6 : 1.0),
+                                  child: Transform.scale(
+                                    scale: _buttonScaleAnimation.value,
+                                    child: AppButton(
+                                      label: _isLoading
+                                          ? 'Loading...'
+                                          : AppText.continueText,
+                                      expanded: true,
+                                      onPressed:
+                                          isDisabled ? null : _handleContinue,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
+
+                      const SizedBox(height: 16),
+                      FadeTransition(
+                        opacity: _fadeAnimation,
+                        child: Text(
+                          'You can always update this later in your profile.',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            // ── STEP 2: textSecondary → onSurfaceVariant ────────
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );

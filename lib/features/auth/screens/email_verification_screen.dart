@@ -3,6 +3,7 @@ import 'package:love_battle/core/navigation/app_navigator.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/ui/global_background.dart';
 import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/buttons.dart';
@@ -146,114 +147,116 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> with 
         title: const Text('Verify Email'),
         backgroundColor: Colors.transparent,
       ),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: AppThemeKit.spacingXL),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 24),
-                    // Mail icon with subtle radial glow
-                    Container(
-                      width: screenWidth * 0.28, // Slightly reduced from 30%
-                      height: screenWidth * 0.28,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppThemeKit.rosePink.withOpacity(0.15),
-                            blurRadius: 40,
-                            spreadRadius: 10,
-                          ),
-                        ],
-                      ),
-                      child: Icon(
-                        Icons.email_outlined,
-                        size: screenWidth * 0.28,
-                        color: AppThemeKit.rosePink,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    // Tighter text block max 3 lines
-                    Text(
-                      'Verify Your Amity Email',
-                      textAlign: TextAlign.center,
-                      style: AppThemeKit.headlineSmall(context).copyWith(
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.7,
-                      ),
-                      maxLines: 1,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'We need to verify that you\'re an Amity University student.',
-                      textAlign: TextAlign.center,
-                      style: AppThemeKit.bodyMedium(context).copyWith(
-                        color: AppThemeKit.textSecondary,
-                      ),
-                      maxLines: 2,
-                    ),
-                    const SizedBox(height: 32),
-                    // Input field with radius 16, border 1.2
-                    AppTextField(
-                      controller: _emailController,
-                      labelText: 'Amity Email',
-                      hintText: 'student@amity.edu',
-                      keyboardType: TextInputType.emailAddress,
-                      textCapitalization: TextCapitalization.none,
-                      validator: _errorMessage != null
-                          ? (_) => _errorMessage
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-                    if (_errorMessage != null)
+      body: GlobalBackground(
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: AppThemeKit.spacingXL),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 24),
+                      // Mail icon with subtle radial glow
                       Container(
-                        padding: const EdgeInsets.all(12),
+                        width: screenWidth * 0.28, // Slightly reduced from 30%
+                        height: screenWidth * 0.28,
                         decoration: BoxDecoration(
-                          color: AppThemeKit.error.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(AppThemeKit.radius16),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.error_outline,
-                              color: AppThemeKit.error,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                _errorMessage!,
-                                style: AppThemeKit.errorText(context),
-                              ),
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppThemeKit.rosePink.withOpacity(0.15),
+                              blurRadius: 40,
+                              spreadRadius: 10,
                             ),
                           ],
                         ),
+                        child: Icon(
+                          Icons.email_outlined,
+                          size: screenWidth * 0.28,
+                          color: AppThemeKit.rosePink,
+                        ),
                       ),
-                    const SizedBox(height: 24),
-                    PremiumCTAButton(
-                      label: _isLoading ? 'Verifying...' : AppText.continueText,
-                      expanded: true,
-                      onPressed: _isLoading ? null : _verifyEmail,
-                    ),
-                    const SizedBox(height: 16),
-                    SecondaryTextButton(
-                      label: AppText.cancel,
-                      onPressed: () {
-                        AppNavigator.pop(context);
-                      },
-                    ),
-                    const SizedBox(height: 24),
-                  ],
+                      const SizedBox(height: 24),
+                      // Tighter text block max 3 lines
+                      Text(
+                        'Verify Your Amity Email',
+                        textAlign: TextAlign.center,
+                        style: AppThemeKit.headlineSmall(context).copyWith(
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.7,
+                        ),
+                        maxLines: 1,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'We need to verify that you\'re an Amity University student.',
+                        textAlign: TextAlign.center,
+                        style: AppThemeKit.bodyMedium(context).copyWith(
+                          color: AppThemeKit.textSecondary,
+                        ),
+                        maxLines: 2,
+                      ),
+                      const SizedBox(height: 32),
+                      // Input field with radius 16, border 1.2
+                      AppTextField(
+                        controller: _emailController,
+                        labelText: 'Amity Email',
+                        hintText: 'student@amity.edu',
+                        keyboardType: TextInputType.emailAddress,
+                        textCapitalization: TextCapitalization.none,
+                        validator: _errorMessage != null
+                            ? (_) => _errorMessage
+                            : null,
+                      ),
+                      const SizedBox(height: 16),
+                      if (_errorMessage != null)
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppThemeKit.error.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(AppThemeKit.radius16),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.error_outline,
+                                color: AppThemeKit.error,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _errorMessage!,
+                                  style: AppThemeKit.errorText(context),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 24),
+                      PremiumCTAButton(
+                        label: _isLoading ? 'Verifying...' : AppText.continueText,
+                        expanded: true,
+                        onPressed: _isLoading ? null : _verifyEmail,
+                      ),
+                      const SizedBox(height: 16),
+                      SecondaryTextButton(
+                        label: AppText.cancel,
+                        onPressed: () {
+                          AppNavigator.pop(context);
+                        },
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
