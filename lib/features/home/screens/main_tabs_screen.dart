@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -177,7 +178,7 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
                             _PremiumNavItem(
-                              icon: CupertinoIcons.sparkles,
+                              customIcon: 'assets/icons/meu_icon.svg',
                               isSelected: _currentIndex == 0,
                               onTap: () => _handleNavTap(0),
                             ),
@@ -209,12 +210,14 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
 /// Premium navigation item with glow effect and tap animation
 class _PremiumNavItem extends StatefulWidget {
   const _PremiumNavItem({
-    required this.icon,
+    this.icon,
+    this.customIcon,
     required this.isSelected,
     required this.onTap,
   });
 
-  final IconData icon;
+  final IconData? icon;
+  final String? customIcon;
   final bool isSelected;
   final VoidCallback onTap;
 
@@ -321,11 +324,24 @@ class _PremiumNavItemState extends State<_PremiumNavItem>
                             : const [],
                       ),
                     ),
-                    Icon(
-                      widget.icon,
-                      size: 24,
-                      color: widget.isSelected ? pinkColor : unselectedColor,
-                    ),
+                    widget.customIcon != null
+                        ? ColorFiltered(
+                            colorFilter: ColorFilter.mode(
+                              widget.isSelected ? pinkColor : unselectedColor,
+                              BlendMode.srcIn,
+                            ),
+                            child: SvgPicture.asset(
+                              widget.customIcon!,
+                              width: 21,
+                              height: 21,
+                            ),
+                          )
+                        : Icon(
+                            widget.icon,
+                            size: 24,
+                            color:
+                                widget.isSelected ? pinkColor : unselectedColor,
+                          ),
                   ],
                 ),
               ),
