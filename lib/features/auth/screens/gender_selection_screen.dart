@@ -1,8 +1,9 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_text.dart';
 import '../../../core/constants/app_ui.dart';
@@ -35,6 +36,7 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
       _isLoading = false;
     });
   }
+
   late AnimationController _entranceController;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
@@ -99,7 +101,6 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
       _selectedGender = gender;
     });
     setSelectedGender(gender);
-    // Trigger button animation
     if (_selectedGender != null) {
       _buttonController.forward();
     }
@@ -117,7 +118,6 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
     try {
       final user = _authService.currentUser;
 
-      // 🔒 Hard guard: if no user, reset loading
       if (user == null) {
         if (mounted) {
           setState(() => _isLoading = false);
@@ -125,7 +125,6 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
         return;
       }
 
-      // 🔒 Save gender but DO NOT block navigation forever
       try {
         await _userService.createOrUpdateUser(
           uid: user.uid,
@@ -133,12 +132,11 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
           email: user.email,
           gender: _selectedGender!,
         ).timeout(const Duration(seconds: 8));
-        
-        // Update onboarding step to profile
+
         await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .set({'onboardingStep': 'profile'}, SetOptions(merge: true));
+            .collection('users')
+            .doc(user.uid)
+            .set({'onboardingStep': 'profile'}, SetOptions(merge: true));
       } catch (_) {
         // Even if Firestore slow/fails → continue navigation
       }
@@ -147,7 +145,6 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
 
       setSelectedGender(_selectedGender!);
 
-      // 🚀 Navigate safely
       AppNavigator.pushReplacementNamed(
         context,
         AppRoutes.profileSetup,
@@ -156,7 +153,7 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
       if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Connection issue. Try again.')),
+          const SnackBar(content: Text('Connection issue. Try again.')),
         );
       }
     }
@@ -165,12 +162,18 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      // ── STEP 1: Scaffold background from colorScheme ──────────────────────
+      backgroundColor: colorScheme.background,
+      extendBody: true,
+      // ── STEP 7: AppBar uses colorScheme.background ────────────────────────
       appBar: AppBar(
         elevation: 0,
         centerTitle: true,
+        backgroundColor: colorScheme.background,
         title: const Text(AppText.appName),
       ),
       body: SafeArea(
@@ -196,7 +199,8 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
                               textAlign: TextAlign.center,
                               style: theme.textTheme.headlineSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
+                                // ── STEP 2: textPrimary → onBackground ──────
+                                color: colorScheme.onBackground,
                               ),
                             ),
                             const SizedBox(height: 8),
@@ -204,7 +208,8 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
                               'Select your gender to continue',
                               textAlign: TextAlign.center,
                               style: theme.textTheme.bodyMedium?.copyWith(
-                                color: AppColors.textSecondary,
+                                // ── STEP 2: textSecondary → onSurfaceVariant ─
+                                color: colorScheme.onSurfaceVariant,
                               ),
                             ),
                             const SizedBox(height: 32),
@@ -226,25 +231,50 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
                         ),
                       ),
                     ),
-                    AnimatedBuilder(
-                      animation: _buttonController,
-                      builder: (context, child) {
-                        final isDisabled = _selectedGender == null || _isLoading;
-                        return Opacity(
-                          opacity: _buttonOpacityAnimation.value * (isDisabled ? 0.6 : 1.0),
-                          child: Transform.scale(
-                            scale: _buttonScaleAnimation.value,
-                            child: AppButton(
-                              label: _isLoading ? 'Loading...' : AppText.continueText,
-                              expanded: true,
-                              onPressed: isDisabled
-                                  ? null
-                                  : _handleContinue,
+
+                    // ── STEP 6: Premium bottom panel matching Interests screen ─
+                    ClipRect(
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                        child: Container(
+                          padding: const EdgeInsets.only(top: 12, bottom: 4),
+                          decoration: BoxDecoration(
+                            color: colorScheme.surface
+                                .withOpacity(isDark ? 0.85 : 0.95),
+                            border: Border(
+                              top: BorderSide(
+                                color: colorScheme.outlineVariant
+                                    .withOpacity(0.30),
+                                width: 1,
+                              ),
                             ),
                           ),
-                        );
-                      },
+                          child: AnimatedBuilder(
+                            animation: _buttonController,
+                            builder: (context, child) {
+                              final isDisabled =
+                                  _selectedGender == null || _isLoading;
+                              return Opacity(
+                                opacity: _buttonOpacityAnimation.value *
+                                    (isDisabled ? 0.6 : 1.0),
+                                child: Transform.scale(
+                                  scale: _buttonScaleAnimation.value,
+                                  child: AppButton(
+                                    label: _isLoading
+                                        ? 'Loading...'
+                                        : AppText.continueText,
+                                    expanded: true,
+                                    onPressed:
+                                        isDisabled ? null : _handleContinue,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
                     ),
+
                     const SizedBox(height: 16),
                     FadeTransition(
                       opacity: _fadeAnimation,
@@ -252,7 +282,8 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
                         'You can always update this later in your profile.',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
+                          // ── STEP 2: textSecondary → onSurfaceVariant ────────
+                          color: colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),
@@ -268,6 +299,9 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
   }
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// _GenderCard — STEP 3–5 applied
+// ─────────────────────────────────────────────────────────────────────────────
 class _GenderCard extends StatefulWidget {
   const _GenderCard({
     required this.label,
@@ -330,7 +364,7 @@ class _GenderCardState extends State<_GenderCard>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final primaryColor = AppColors.primary;
+    final colorScheme = theme.colorScheme;
 
     return InkWell(
       onTap: widget.onTap,
@@ -339,30 +373,42 @@ class _GenderCardState extends State<_GenderCard>
         animation: _selectionController,
         builder: (context, child) {
           final isSelected = _selectionController.value > 0.5;
-          // Scale effect: 0.98 → 1.0 during first 120ms (half of 240ms duration)
-          // Only animate scale when selecting (value increasing from 0)
-          final scaleProgress = (_selectionController.value * 2).clamp(0.0, 1.0);
+
+          // ── Scale pop (unchanged logic) ──────────────────────────────────
+          final scaleProgress =
+              (_selectionController.value * 2).clamp(0.0, 1.0);
           final scale = isSelected
               ? (scaleProgress < 1.0
-                  ? 0.98 + (0.02 * Curves.easeOut.transform(scaleProgress))
+                  ? 0.98 +
+                      (0.02 * Curves.easeOut.transform(scaleProgress))
                   : 1.0)
               : 1.0;
+
+          // ── STEP 3: Background surface ───────────────────────────────────
           final backgroundTint = isSelected
-              ? primaryColor.withValues(alpha: 0.11)
-              : AppColors.surface;
+              ? colorScheme.primary.withOpacity(0.12)
+              : colorScheme.surfaceVariant;
+
+          // ── STEP 3: Border ───────────────────────────────────────────────
           final borderColor = Color.lerp(
-            AppColors.border.withValues(alpha: 0.9),
-            primaryColor,
+            colorScheme.outlineVariant,
+            colorScheme.primary.withOpacity(0.30),
             _selectionController.value,
           )!;
           final borderWidth = 1.0 + (0.5 * _selectionController.value);
+
+          // ── STEP 3: Icon color ───────────────────────────────────────────
           final iconColor = isSelected
-              ? primaryColor
-              : AppColors.textSecondary;
-          final textWeight = isSelected
-              ? FontWeight.w600
-              : FontWeight.w500;
-          final elevation = isSelected ? 0.09 : 0.0;
+              ? colorScheme.primary
+              : colorScheme.onSurfaceVariant;
+
+          final textWeight =
+              isSelected ? FontWeight.w600 : FontWeight.w500;
+
+          // ── STEP 4: Premium depth shadow ─────────────────────────────────
+          final shadowOpacity =
+              isSelected ? 0.12 : 0.04;
+          final blurRadius = isSelected ? 14.0 : 10.0;
 
           return Transform.scale(
             scale: scale,
@@ -375,15 +421,14 @@ class _GenderCardState extends State<_GenderCard>
                   color: borderColor,
                   width: borderWidth,
                 ),
-                boxShadow: elevation > 0
-                    ? [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: elevation),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ]
-                    : null,
+                // ── STEP 4: shadow uses colorScheme.shadow ───────────────
+                boxShadow: [
+                  BoxShadow(
+                    color: colorScheme.shadow.withOpacity(shadowOpacity),
+                    blurRadius: blurRadius,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
               child: Row(
                 children: [
@@ -398,7 +443,8 @@ class _GenderCardState extends State<_GenderCard>
                       widget.label,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: textWeight,
-                        color: AppColors.textPrimary,
+                        // ── STEP 3: text uses onSurface ──────────────────
+                        color: colorScheme.onSurface,
                       ),
                     ),
                   ),
@@ -407,7 +453,7 @@ class _GenderCardState extends State<_GenderCard>
                     child: Icon(
                       Icons.check_circle,
                       size: 20,
-                      color: primaryColor,
+                      color: colorScheme.primary,
                     ),
                   ),
                 ],

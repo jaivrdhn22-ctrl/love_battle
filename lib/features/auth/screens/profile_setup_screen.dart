@@ -201,23 +201,26 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Container(
-        decoration: BoxDecoration(
-          // Discover theme: Soft romantic pink gradient
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              context.colors.background,
-              Theme.of(context).brightness == Brightness.dark
-                  ? context.colors.background.withOpacity(0.96)
-                  : const Color(0xFFFDEFF3),
-            ],
+      backgroundColor: Theme.of(context).colorScheme.background,
+      extendBody: true,
+      extendBodyBehindAppBar: true,
+      body: SafeArea(
+        child: Container(
+          decoration: BoxDecoration(
+            // Discover theme: Soft romantic pink gradient
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                context.colors.background,
+                Theme.of(context).brightness == Brightness.dark
+                    ? context.colors.background.withOpacity(0.96)
+                    : const Color(0xFFFDEFF3),
+              ],
+            ),
           ),
-        ),
-        child: Stack(
-          children: [
+          child: Stack(
+            children: [
             // Floating light blobs for depth (matching Discover theme)
             Positioned(
               top: -50,
@@ -253,8 +256,7 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
                 ),
               ),
             ),
-            SafeArea(
-              child: Form(
+            Form(
                 key: _formKey,
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
@@ -267,26 +269,26 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
                         children: [
                           const SizedBox(height: 20),
 
-                          // Premium heading - Cinematic typography with luxury spacing
+                          // STEP 6: Fixed heading text color — adaptive onBackground
                           Text(
                             'Create your AMOR profile ✨',
                             style: TextStyle(
                               fontSize: 36,
                               fontWeight: FontWeight.w700,
-                              color: AppThemeKit.textPrimary,
+                              color: Theme.of(context).colorScheme.onBackground,
                               letterSpacing: -0.8,
                               height: 1.1,
                             ),
                           ),
                           const SizedBox(height: 12),
 
-                          // Subtitle - Premium wording with human tone
+                          // STEP 5: Fixed subtitle text color — adaptive onSurfaceVariant
                           Text(
                             'This is how your soulmate will see you first',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w400,
-                              color: AppThemeKit.textSecondary,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                               letterSpacing: 0.3,
                               height: 1.5,
                             ),
@@ -405,7 +407,8 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w400,
-                            color: AppThemeKit.textSecondary,
+                            // STEP 5: Adaptive secondary text color
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                             letterSpacing: 0.2,
                             ),
                           ),
@@ -417,14 +420,17 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildGlassInputCard({required Widget child}) {
+    // Resolve brightness once for the whole card build
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.0, end: 1.0),
       duration: const Duration(milliseconds: 600),
@@ -436,8 +442,12 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
             opacity: value,
             child: Container(
               decoration: BoxDecoration(
-                // Premium glassmorphism matching Discover theme
-                color: Colors.white.withOpacity(0.7),
+                // STEP 1: Adaptive glass background
+                // Dark  → translucent surface (no white bleed)
+                // Light → classic frosted white
+                color: isDark
+                    ? Theme.of(context).colorScheme.surface.withOpacity(0.35)
+                    : Colors.white.withOpacity(0.7),
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(
                   color: AppThemeKit.rosePink.withOpacity(0.2),
@@ -451,7 +461,10 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
                     offset: const Offset(0, 6),
                   ),
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    // STEP 3: Deeper shadow in dark mode for perceptible depth
+                    color: isDark
+                        ? Colors.black.withOpacity(0.4)
+                        : Colors.black.withOpacity(0.05),
                     blurRadius: 16,
                     spreadRadius: 0,
                     offset: const Offset(0, 4),
@@ -464,9 +477,11 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
                   filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
                   child: Container(
                     decoration: BoxDecoration(
-                      // Subtle inner glow when active
+                      // STEP 2: Subtler inner edge in dark mode
                       border: Border.all(
-                        color: Colors.white.withOpacity(0.12),
+                        color: isDark
+                            ? Colors.white.withOpacity(0.06)
+                            : Colors.white.withOpacity(0.12),
                         width: 1,
                       ),
                     ),
@@ -475,17 +490,23 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
                       child: Theme(
                         data: Theme.of(context).copyWith(
                           inputDecorationTheme: InputDecorationTheme(
+                            // STEP 5: Adaptive label color
                             labelStyle: TextStyle(
-                              color: AppThemeKit.textSecondary,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                               fontSize: 15,
                               fontWeight: FontWeight.w500,
                             ),
+                            // STEP 5: Adaptive hint color
                             hintStyle: TextStyle(
-                              color: AppThemeKit.textSecondary.withOpacity(0.6),
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant
+                                  .withOpacity(0.6),
                               fontSize: 15,
                             ),
                             fillColor: Colors.transparent,
-                            filled: true,
+                            // STEP 4: Remove filled:true — prevents opaque fill
+                            // that breaks glass transparency in dark mode
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(20),
                               borderSide: BorderSide(
@@ -539,7 +560,8 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
                         ),
                         child: DefaultTextStyle(
                           style: TextStyle(
-                            color: AppThemeKit.textPrimary,
+                            // STEP 5: Adaptive primary text color
+                            color: Theme.of(context).colorScheme.onSurface,
                             fontSize: 16,
                             fontWeight: FontWeight.w400,
                           ),
@@ -559,4 +581,3 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
   }
 
 }
-
