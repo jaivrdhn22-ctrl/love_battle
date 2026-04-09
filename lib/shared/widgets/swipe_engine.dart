@@ -630,10 +630,40 @@ class _SwipeCard extends StatelessWidget {
   final AmityProfile profile;
   final VoidCallback onProfileTap;
 
+  static Widget _profileHeroFlightShuttleBuilder(
+    BuildContext flightContext,
+    Animation<double> animation,
+    HeroFlightDirection flightDirection,
+    BuildContext fromHeroContext,
+    BuildContext toHeroContext,
+  ) {
+    final toHero = toHeroContext.widget as Hero;
+    final fromHero = fromHeroContext.widget as Hero;
+    final child =
+        flightDirection == HeroFlightDirection.push ? toHero.child : fromHero.child;
+
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeInOutCubicEmphasized,
+      reverseCurve: Curves.easeInOutCubic,
+    );
+
+    return Material(
+      color: Colors.transparent,
+      child: FadeTransition(
+        opacity: Tween<double>(begin: 0.92, end: 1.0).animate(curved),
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.985, end: 1.0).animate(curved),
+          child: child,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final heroTag = 'profile-photo-${profile.id}';
+    final heroTag = 'profile-${profile.id}';
 
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0.0, end: 1.0),
@@ -688,6 +718,7 @@ class _SwipeCard extends StatelessWidget {
                 Positioned.fill(
                   child: Hero(
                     tag: heroTag,
+                    flightShuttleBuilder: _profileHeroFlightShuttleBuilder,
                     child: Image.network(
                       profile.primaryPhotoUrl,
                       fit: BoxFit.cover,

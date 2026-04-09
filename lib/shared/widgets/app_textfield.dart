@@ -44,7 +44,7 @@ class AppTextField extends StatelessWidget {
         if (labelText != null) ...[
           Text(
             labelText!,
-            style: AppThemeKit.labelMedium(context),
+            style: Theme.of(context).textTheme.labelMedium,
           ),
           const SizedBox(height: AppThemeKit.spacingSM),
         ],
@@ -61,55 +61,19 @@ class AppTextField extends StatelessWidget {
           inputFormatters: maxLength != null
               ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(maxLength)]
               : null,
-          style: AppThemeKit.bodyMedium(context),
+          style: Theme.of(context).textTheme.bodyMedium,
           decoration: InputDecoration(
             hintText: hintText,
-            hintStyle: AppThemeKit.placeholderText(context),
+            hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
             prefixText: prefixText,
             prefixIcon: prefixIcon,
             counterText: maxLength != null ? '' : null,
-            filled: true,
-            fillColor: AppThemeKit.surface,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppThemeKit.radius16),
-              borderSide: BorderSide(
-                color: AppThemeKit.border,
-                width: AppThemeKit.borderWidth,
-              ),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppThemeKit.radius16),
-              borderSide: BorderSide(
-                color: AppThemeKit.border,
-                width: AppThemeKit.borderWidth,
-              ),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppThemeKit.radius16),
-              borderSide: BorderSide(
-                color: AppThemeKit.rosePink.withOpacity(0.6),
-                width: AppThemeKit.borderWidth,
-              ),
-            ),
-            errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppThemeKit.radius16),
-              borderSide: BorderSide(
-                color: AppThemeKit.error,
-                width: AppThemeKit.borderWidth,
-              ),
-            ),
-            focusedErrorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppThemeKit.radius16),
-              borderSide: BorderSide(
-                color: AppThemeKit.error,
-                width: AppThemeKit.borderWidth,
-              ),
-            ),
             contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppThemeKit.spacingMD,
-              vertical: AppThemeKit.spacingMD,
+              horizontal: 16,
+              vertical: 16,
             ),
-            errorStyle: AppThemeKit.errorText(context),
           ),
         ),
       ],

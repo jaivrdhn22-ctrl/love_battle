@@ -57,19 +57,39 @@ class AppTransitions {
           curve: _forwardCurve,
           reverseCurve: _reverseCurve,
         );
+        final secondaryCurved = CurvedAnimation(
+          parent: secondaryAnimation,
+          curve: _forwardCurve,
+          reverseCurve: _reverseCurve,
+        );
 
         final position = Tween<Offset>(
           begin: const Offset(1.0, 0),
           end: Offset.zero,
         ).animate(curved);
         final fade = Tween<double>(begin: 0.92, end: 1.0).animate(curved);
+        final backgroundDim = Tween<double>(
+          begin: 0.0,
+          end: 0.05,
+        ).animate(secondaryCurved);
 
-        return FadeTransition(
-          opacity: fade,
-          child: SlideTransition(
-            position: position,
-            child: child,
-          ),
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            FadeTransition(
+              opacity: fade,
+              child: SlideTransition(
+                position: position,
+                child: child,
+              ),
+            ),
+            IgnorePointer(
+              child: FadeTransition(
+                opacity: backgroundDim,
+                child: const ColoredBox(color: Colors.black),
+              ),
+            ),
+          ],
         );
       },
     );
