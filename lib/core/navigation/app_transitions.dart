@@ -3,31 +3,71 @@ import 'package:flutter/material.dart';
 class AppTransitions {
   AppTransitions._();
 
-  static PageRouteBuilder<T> fadeSlide<T>(Widget page) {
-    return PageRouteBuilder<T>(
-      transitionDuration: const Duration(milliseconds: 320),
-      reverseTransitionDuration: const Duration(milliseconds: 260),
-      pageBuilder: (context, animation, secondaryAnimation) => page,
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        final fade = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-        );
+  static const Duration _softDuration = Duration(milliseconds: 250);
+  static const Duration _slideDuration = Duration(milliseconds: 300);
+  static const Duration _modalDuration = Duration(milliseconds: 230);
 
-        final slide = Tween<Offset>(
-          begin: const Offset(0, 0.04),
-          end: Offset.zero,
-        ).animate(
-          CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
+  static const Curve _forwardCurve = Curves.easeOutCubic;
+  static const Curve _reverseCurve = Curves.easeInCubic;
+
+  static PageRouteBuilder<T> soft<T>(Widget page) {
+    return PageRouteBuilder<T>(
+      transitionDuration: _softDuration,
+      reverseTransitionDuration: _softDuration,
+      pageBuilder: (context, animation, secondaryAnimation) {
+        return FadeTransition(
+          opacity: animation,
+          child: RepaintBoundary(
+            child: page,
           ),
         );
+      },
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: _forwardCurve,
+          reverseCurve: _reverseCurve,
+        );
+
+        final scale = Tween<double>(begin: 0.985, end: 1.0).animate(curved);
+
+        return ScaleTransition(
+          scale: scale,
+          child: child,
+        );
+      },
+    );
+  }
+
+  static PageRouteBuilder<T> slide<T>(Widget page) {
+    return PageRouteBuilder<T>(
+      transitionDuration: _slideDuration,
+      reverseTransitionDuration: _slideDuration,
+      pageBuilder: (context, animation, secondaryAnimation) {
+        return FadeTransition(
+          opacity: animation,
+          child: RepaintBoundary(
+            child: page,
+          ),
+        );
+      },
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: _forwardCurve,
+          reverseCurve: _reverseCurve,
+        );
+
+        final position = Tween<Offset>(
+          begin: const Offset(1.0, 0),
+          end: Offset.zero,
+        ).animate(curved);
+        final fade = Tween<double>(begin: 0.92, end: 1.0).animate(curved);
 
         return FadeTransition(
           opacity: fade,
           child: SlideTransition(
-            position: slide,
+            position: position,
             child: child,
           ),
         );
@@ -35,35 +75,45 @@ class AppTransitions {
     );
   }
 
-  static PageRouteBuilder<T> transparentModal<T>(Widget page) {
+  static PageRouteBuilder<T> modal<T>(Widget page) {
     return PageRouteBuilder<T>(
       opaque: false,
       barrierDismissible: false,
       barrierColor: Colors.black.withOpacity(0.25),
-      transitionDuration: const Duration(milliseconds: 200),
-      reverseTransitionDuration: const Duration(milliseconds: 160),
-      pageBuilder: (context, animation, secondaryAnimation) => page,
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        final fade = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-        );
-
-        final scale = Tween<double>(begin: 0.97, end: 1.0).animate(
-          CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
+      transitionDuration: _modalDuration,
+      reverseTransitionDuration: _modalDuration,
+      pageBuilder: (context, animation, secondaryAnimation) {
+        return FadeTransition(
+          opacity: animation,
+          child: RepaintBoundary(
+            child: page,
           ),
         );
+      },
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: _forwardCurve,
+          reverseCurve: _reverseCurve,
+        );
+
+        final position = Tween<Offset>(
+          begin: const Offset(0, 0.08),
+          end: Offset.zero,
+        ).animate(curved);
 
         return FadeTransition(
-          opacity: fade,
-          child: ScaleTransition(
-            scale: scale,
+          opacity: curved,
+          child: SlideTransition(
+            position: position,
             child: child,
           ),
         );
       },
     );
   }
+
+  static PageRouteBuilder<T> fadeSlide<T>(Widget page) => soft(page);
+
+  static PageRouteBuilder<T> transparentModal<T>(Widget page) => modal(page);
 }

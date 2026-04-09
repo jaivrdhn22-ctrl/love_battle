@@ -68,34 +68,34 @@ class AppRoutes {
     // Navigation guard: Prevent iOS Firebase PhoneAuth from resetting navigation
     // during OTP verification by redirecting to VerificationScreen if OTP flow is active
     if (name == root && AuthService().isHandlingOtpFlow == true) {
-      return AppTransitions.fadeSlide(const VerificationScreen());
+      return AppTransitions.soft(const VerificationScreen());
     }
 
     switch (name) {
       case root: // ✅ ADDED: root route now points to BrandPrimingScreen
-        return AppTransitions.fadeSlide(const BrandPrimingScreen());
+        return AppTransitions.soft(const BrandPrimingScreen());
       case brandPriming:
-        return AppTransitions.fadeSlide(const BrandPrimingScreen());
+        return AppTransitions.soft(const BrandPrimingScreen());
       case welcome: // ✅ UPDATED: Now separate route
-        return AppTransitions.fadeSlide(const WelcomeScreen());
+        return AppTransitions.soft(const WelcomeScreen());
       case amorAutoPass: // ✅ ADDED: Auto-pass route for returning users
-        return AppTransitions.fadeSlide(const WelcomeScreen(autoPass: true));
+        return AppTransitions.soft(const WelcomeScreen(autoPass: true));
       case verification:
-        return AppTransitions.fadeSlide(const VerificationScreen());
+        return AppTransitions.soft(const VerificationScreen());
       case emailVerification:
-        return AppTransitions.fadeSlide(const EmailVerificationScreen());
+        return AppTransitions.soft(const EmailVerificationScreen());
       case genderSelection:
-        return AppTransitions.fadeSlide(const GenderSelectionScreen());
+        return AppTransitions.soft(const GenderSelectionScreen());
       case profileSetup:
-        return AppTransitions.fadeSlide(const ProfileBasicsScreen());
+        return AppTransitions.soft(const ProfileBasicsScreen());
       case photoUploadPremium:
-        return AppTransitions.fadeSlide(const PhotoUploadPremiumScreen());
+        return AppTransitions.soft(const PhotoUploadPremiumScreen());
       case interests:
-        return AppTransitions.fadeSlide(const InterestsScreen());
+        return AppTransitions.soft(const InterestsScreen());
       case universe:
-        return AppTransitions.fadeSlide(const UniverseScreen());
+        return AppTransitions.soft(const UniverseScreen());
       case honestPriming:
-        return AppTransitions.fadeSlide(const HonestPrimingScreen());
+        return AppTransitions.soft(const HonestPrimingScreen());
       case login:
         final gender = (args as String?) ?? 'female';
         return AppTransitions.fadeSlide(LoginScreen(gender: gender));
@@ -103,13 +103,13 @@ class AppRoutes {
         final gender = (args as String?) ?? 'female';
         return AppTransitions.fadeSlide(MainTabsScreen(gender: gender));
       case myProfile:
-        return AppTransitions.fadeSlide(const MyProfileScreen());
+        return AppTransitions.slide(const MyProfileScreen());
       case accountSettings:
-        return AppTransitions.fadeSlide(const AccountSettingsScreen());
+        return AppTransitions.soft(const AccountSettingsScreen());
       case privacyVisibility:
         return AppTransitions.fadeSlide(const PrivacyVisibilityScreen());
       case AppRoutes.settings:
-        return AppTransitions.fadeSlide(const SettingsScreen());
+        return AppTransitions.soft(const SettingsScreen());
       case profile:
         final FullProfileArgs resolvedArgs = args is FullProfileArgs
             ? args
@@ -127,12 +127,12 @@ class AppRoutes {
                       interests: ['Campus', 'Clubs', 'Sports'],
                     ),
                   );
-        return AppTransitions.fadeSlide(FullProfileScreen(args: resolvedArgs));
+        return AppTransitions.slide(FullProfileScreen(args: resolvedArgs));
       case photoViewer:
         final PhotoViewerArgs photoViewerArgs = args is PhotoViewerArgs
             ? args
             : const PhotoViewerArgs(photos: [], initialIndex: 0);
-        return AppTransitions.fadeSlide(PhotoViewerScreen(args: photoViewerArgs));
+        return AppTransitions.slide(PhotoViewerScreen(args: photoViewerArgs));
       case chatDetail:
         final AmityProfile profile = args is ChatDetailArgs
             ? args.profile
@@ -149,13 +149,13 @@ class AppRoutes {
                     interests: [],
                   );
         final resolvedArgs = ChatDetailArgs(profile: profile);
-        return AppTransitions.fadeSlide(ChatDetailScreen(args: resolvedArgs));
+        return AppTransitions.slide(ChatDetailScreen(args: resolvedArgs));
       case profilePreview:
         return AppTransitions.fadeSlide(const ProfilePreviewScreen());
       case faceVerification:
-        return AppTransitions.fadeSlide(const FaceVerificationScreen());
+        return AppTransitions.soft(const FaceVerificationScreen());
       case faceVerificationTransition:
-        return AppTransitions.fadeSlide(const FaceVerificationTransitionScreen());
+        return AppTransitions.soft(const FaceVerificationTransitionScreen());
       case soulmateQuestions:
         return AppTransitions.fadeSlide(const SoulmateQuestionsScreen());
       case soulmateGuessGame:
@@ -164,7 +164,7 @@ class AppRoutes {
           SoulmateGuessGameScreen(destinyProfileId: profileId),
         );
       case profileMusicOnboarding:
-        return AppTransitions.fadeSlide(const ProfileMusicOnboardingScreen());
+        return AppTransitions.soft(const ProfileMusicOnboardingScreen());
       default:
         // Fallback to brand priming for any unknown route.
         return AppTransitions.fadeSlide(const BrandPrimingScreen());

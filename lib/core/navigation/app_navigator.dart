@@ -10,7 +10,7 @@ class AppNavigator {
   static Future<T?> push<T>(BuildContext context, Widget page) {
     return AppNavigator.pushRoute<T>(
       context,
-      AppTransitions.fadeSlide(page),
+      AppTransitions.soft(page),
     );
   }
 
