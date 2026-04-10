@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../core/config/dev_flags.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/navigation/app_transitions.dart';
@@ -179,14 +180,14 @@ class _ProfileMusicOnboardingScreenState
       }, SetOptions(merge: true));
 
       if (mounted) {
-        final userData = await _userService.getCurrentUserData();
-        final gender = userData?['gender']?.toString() ?? 'female';
-        
-        AppNavigator.pushReplacementNamed(
-          context,
-          AppRoutes.home,
-          arguments: gender,
-        );
+        if (DevFlags.disableFaceVerification) {
+          AppNavigator.pushReplacementNamed(context, AppRoutes.interests);
+        } else {
+          AppNavigator.pushReplacementNamed(
+            context,
+            AppRoutes.faceVerificationTransition,
+          );
+        }
       }
     } catch (e) {
       if (mounted) {

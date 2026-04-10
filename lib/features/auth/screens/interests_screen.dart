@@ -204,7 +204,7 @@ class _InterestsScreenState extends State<InterestsScreen>
         if (!mounted) return;
         AppNavigator.pushReplacementNamed(
           context,
-          AppRoutes.soulmateQuestions,
+          AppRoutes.universe,
         );
       }
     } catch (e) {

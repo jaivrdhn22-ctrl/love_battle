@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/constants/app_routes.dart';
-import '../../../core/config/dev_flags.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/ui/global_background.dart';
@@ -279,14 +278,10 @@ class _PhotoUploadPremiumScreenState extends State<PhotoUploadPremiumScreen>
       }
 
       if (mounted) {
-        if (DevFlags.disableFaceVerification) {
-          AppNavigator.pushReplacementNamed(context, AppRoutes.interests);
-        } else {
-          AppNavigator.pushReplacementNamed(
-            context,
-            AppRoutes.faceVerificationTransition,
-          );
-        }
+        AppNavigator.pushReplacementNamed(
+          context,
+          AppRoutes.profileMusicOnboarding,
+        );
       }
     } catch (e) {
       if (mounted) {
