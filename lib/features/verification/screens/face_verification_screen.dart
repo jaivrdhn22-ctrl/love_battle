@@ -1694,7 +1694,6 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
                           onPressed: (_autoVerificationRunning || _isVerifying || _isCapturing || _isDetecting || _isMatching)
                               ? null
                               : _startFaceVerification,
-                          showGradient: true,
                         ),
                         const SizedBox(height: 24),
 

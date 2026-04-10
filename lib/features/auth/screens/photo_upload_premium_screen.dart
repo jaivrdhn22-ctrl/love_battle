@@ -410,7 +410,6 @@ class _PhotoUploadPremiumScreenState extends State<PhotoUploadPremiumScreen>
                                   : 'Continue',
                               onPressed:
                                   (_isLoading || _isUploading) ? null : _savePhotosAndContinue,
-                              showGradient: true,
                             ),
                           ],
                         ),

@@ -8,6 +8,7 @@ import '../../../core/theme/theme.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
+import '../../../shared/widgets/buttons.dart';
 import '../../../shared/widgets/profile_music_card.dart';
 import '../../../features/music/screens/music_picker_screen.dart';
 import '../../../features/profile/models/profile_model.dart';
@@ -292,19 +293,15 @@ class _ProfileMusicOnboardingScreenState
                     child: Column(
                       children: [
                         // Continue button
-                        _PremiumButton(
-                          label: 'Continue',
-                          onTap: _handleContinue,
-                          isLoading: _isLoading,
-                          isPrimary: true,
+                        PremiumCTAButton(
+                          label: _isLoading ? 'Loading...' : 'Continue',
+                          onPressed: _isLoading ? null : _handleContinue,
                         ),
                         const SizedBox(height: 12),
                         // Skip button
-                        _PremiumButton(
+                        SecondaryTextButton(
                           label: 'Skip for now',
-                          onTap: _handleSkip,
-                          isLoading: false,
-                          isPrimary: false,
+                          onPressed: _isLoading ? null : _handleSkip,
                         ),
                       ],
                     ),
@@ -312,127 +309,6 @@ class _ProfileMusicOnboardingScreenState
                 ],
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Premium button with gradient and shadow
-class _PremiumButton extends StatefulWidget {
-  const _PremiumButton({
-    required this.label,
-    required this.onTap,
-    required this.isLoading,
-    required this.isPrimary,
-  });
-
-  final String label;
-  final VoidCallback onTap;
-  final bool isLoading;
-  final bool isPrimary;
-
-  @override
-  State<_PremiumButton> createState() => _PremiumButtonState();
-}
-
-class _PremiumButtonState extends State<_PremiumButton>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _scaleAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      duration: const Duration(milliseconds: 150),
-      vsync: this,
-    );
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.96).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Curves.easeOutCubic,
-      ),
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _handleTapDown(TapDownDetails details) {
-    _controller.forward();
-  }
-
-  void _handleTapUp(TapUpDetails details) {
-    _controller.reverse();
-    if (!widget.isLoading) {
-      widget.onTap();
-    }
-  }
-
-  void _handleTapCancel() {
-    _controller.reverse();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ScaleTransition(
-      scale: _scaleAnimation,
-      child: GestureDetector(
-        onTapDown: _handleTapDown,
-        onTapUp: _handleTapUp,
-        onTapCancel: _handleTapCancel,
-        child: Container(
-          width: double.infinity,
-          height: 56,
-          decoration: BoxDecoration(
-            gradient: widget.isPrimary
-                ? const LinearGradient(
-                    colors: [Color(0xFFF6C1CC), Color(0xFFE88FA3)],
-                  )
-                : null,
-            color: widget.isPrimary ? null : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppUI.r28),
-            border: widget.isPrimary
-                ? null
-                : Border.all(
-                    color: AppThemeKit.border,
-                    width: 1.2,
-                  ),
-            boxShadow: widget.isPrimary
-                ? [
-                    BoxShadow(
-                      color: AppThemeKit.rosePink.withOpacity(0.25),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Center(
-            child: widget.isLoading
-                ? const SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    ),
-                  )
-                : Text(
-                    widget.label,
-                    style: AppThemeKit.bodyLarge(context).copyWith(
-                      color: widget.isPrimary
-                          ? Colors.white
-                          : AppThemeKit.textSecondary,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.3,
-                    ),
-                  ),
           ),
         ),
       ),

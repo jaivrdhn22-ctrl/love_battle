@@ -346,7 +346,6 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
                       PremiumCTAButton(
                         label: _isLoading ? 'Saving...' : 'Continue',
                         onPressed: _isLoading ? null : _saveProfile,
-                        showGradient: true,
                       ),
                       const SizedBox(height: AppUI.md),
 

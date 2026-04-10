@@ -8,7 +8,7 @@ import '../../../core/theme/theme.dart';
 import '../../../core/state/user_state.dart';
 import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/user_service.dart';
-import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/buttons.dart';
 import '../../../shared/widgets/app_textfield.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -173,7 +173,7 @@ class _LoginScreenState extends State<LoginScreen> with SafeStateResetMixin {
                       maxLength: 10,
                     ),
                     const SizedBox(height: 24),
-                    AppButton(
+                    PremiumCTAButton(
                       label: _isLoading ? 'Loading...' : AppText.continueText,
                       onPressed: _isLoading
                           ? null

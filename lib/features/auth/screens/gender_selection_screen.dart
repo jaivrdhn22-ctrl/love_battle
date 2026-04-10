@@ -12,7 +12,7 @@ import '../../../core/ui/global_background.dart';
 import '../../../core/utils/safe_state_reset_mixin.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
-import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/buttons.dart';
 
 class GenderSelectionScreen extends StatefulWidget {
   const GenderSelectionScreen({super.key});
@@ -259,7 +259,7 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
                                       (isDisabled ? 0.6 : 1.0),
                                   child: Transform.scale(
                                     scale: _buttonScaleAnimation.value,
-                                    child: AppButton(
+                                    child: PremiumCTAButton(
                                       label: _isLoading
                                           ? 'Loading...'
                                           : AppText.continueText,

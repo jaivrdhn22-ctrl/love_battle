@@ -11,13 +11,11 @@ class PremiumCTAButton extends StatefulWidget {
     required this.label,
     required this.onPressed,
     this.expanded = true,
-    this.showGradient = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool expanded;
-  final bool showGradient; // For main CTA only
 
   @override
   State<PremiumCTAButton> createState() => _PremiumCTAButtonState();
@@ -27,8 +25,6 @@ class _PremiumCTAButtonState extends State<PremiumCTAButton>
     with TickerProviderStateMixin {
   late AnimationController _pressController;
   late Animation<double> _scaleAnimation;
-  late AnimationController _idleController;
-  late Animation<double> _shadowOpacityAnimation;
 
   @override
   void initState() {
@@ -43,42 +39,11 @@ class _PremiumCTAButtonState extends State<PremiumCTAButton>
       CurvedAnimation(parent: _pressController, curve: Curves.easeOut), // Ease-out only, no bounce
     );
     
-    // Idle breathing animation controller: subtle shadow highlight
-    // Total cycle: 14000ms (14 seconds) for calm, mature feel
-    // 7 second pause → 1 second breathe → 6 second pause (approximately)
-    _idleController = AnimationController(
-      duration: const Duration(milliseconds: 14000), // 14 second cycle with long pauses
-      vsync: this,
-    );
-    
-    // Very subtle shadow opacity breathing: 0.05 → 0.07 → 0.05
-    // Breathing happens in a small window (50%-57% of cycle = ~1 second)
-    // Long pauses before and after (50% of cycle = 7 seconds) for calm, mature feel
-    _shadowOpacityAnimation = Tween<double>(begin: 0.05, end: 0.07).animate(
-      CurvedAnimation(
-        parent: _idleController,
-        curve: const Interval(
-          0.50, // Start breathing after 50% of cycle (7 second pause)
-          0.57, // End breathing at 57% of cycle (~1 second breath)
-          curve: Curves.easeInOut, // Smooth, natural breathing curve
-        ),
-      ),
-    );
-    
-    // Start idle animation with initial delay, then repeat
-    // First pause: 7 seconds, then breathe in/out (~1s), then pause and repeat
-    // Using reverse: true so it breathes in and out naturally
-    Future.delayed(const Duration(milliseconds: 7000), () {
-      if (mounted) {
-        _idleController.repeat(reverse: true);
-      }
-    });
   }
 
   @override
   void dispose() {
     _pressController.dispose();
-    _idleController.dispose();
     super.dispose();
   }
 
@@ -101,49 +66,24 @@ class _PremiumCTAButtonState extends State<PremiumCTAButton>
 
   @override
   Widget build(BuildContext context) {
-    // Premium pink shade: further reduced saturation for calm, confident presence
-    // Not attention-seeking, feels heavy and confident
-    final premiumPink = const Color(0xFFF18BA0); // Further desaturated for restraint
-    
     final button = ScaleTransition(
       scale: _scaleAnimation,
-      child: AnimatedBuilder(
-        animation: _idleController,
-        builder: (context, child) {
-          return Container(
+      child: Container(
             decoration: BoxDecoration(
-              gradient: widget.showGradient
-                  ? LinearGradient(
-                      colors: [
-                        AppThemeKit.rosePink, // 60%
-                        AppThemeKit.lavender, // 40%
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    )
-                  : null,
-              color: widget.showGradient ? null : premiumPink,
+              gradient: const LinearGradient(
+                colors: [
+                  Color(0xFFFF6B9D), // pink
+                  Color(0xFFB06BFF), // lavender
+                ],
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+              ),
+              color: null,
               borderRadius: BorderRadius.circular(32), // Larger pill shape
               boxShadow: [
-                // Enhanced premium shadow with multiple layers
                 BoxShadow(
-                  color: premiumPink.withOpacity(_shadowOpacityAnimation.value * 1.2),
-                  blurRadius: 50, // Wider blur for softer feel
-                  spreadRadius: 3, // Slight spread for wider presence
-                  offset: const Offset(0, 6),
-                ),
-                // Inner glow effect
-                BoxShadow(
-                  color: Colors.white.withOpacity(0.15),
+                  color: const Color(0xFFFF6B9D).withOpacity(0.25),
                   blurRadius: 20,
-                  spreadRadius: -5,
-                  offset: const Offset(0, 2),
-                ),
-                // Deeper shadow for depth
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.2),
-                  blurRadius: 30,
-                  spreadRadius: 0,
                   offset: const Offset(0, 8),
                 ),
               ],
@@ -189,9 +129,7 @@ class _PremiumCTAButtonState extends State<PremiumCTAButton>
                 ),
               ),
             ),
-          );
-        },
-      ),
+          ),
     );
 
     if (widget.expanded) {

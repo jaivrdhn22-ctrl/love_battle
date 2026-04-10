@@ -574,7 +574,6 @@ class _InterestsScreenState extends State<InterestsScreen>
                                       : 'Select at least 3',
                               onPressed:
                                   (_isLoading || !_canComplete) ? null : _completeProfile,
-                              showGradient: false,
                             ),
                           ),
                         ),

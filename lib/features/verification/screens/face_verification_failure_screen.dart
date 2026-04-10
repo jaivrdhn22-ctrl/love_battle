@@ -141,7 +141,6 @@ class FaceVerificationFailureScreen extends StatelessWidget {
                 PremiumCTAButton(
                   label: "Try again",
                   onPressed: onRetakeSelfie,
-                  showGradient: true,
                 ),
                 const SizedBox(height: AppUI.md),
                 
