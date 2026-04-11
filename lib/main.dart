@@ -105,7 +105,7 @@ class _AmorAppState extends State<AmorApp> {
   /// Determine initial route based on auth state and onboarding step
   /// Face verification is mandatory before soulmate questions
   Future<void> _determineInitialRoute() async {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = await FirebaseAuth.instance.authStateChanges().first;
     
     if (user == null) {
       _initialRoute = AppRoutes.welcome;
@@ -262,11 +262,10 @@ class _AppStartGateState extends State<AppStartGate> {
   }
 
   void _maybeNavigate() {
-    if (_hasScheduledNavigation) return;
+    if (_hasScheduledNavigation || widget.hasNavigated) return;
     if (widget.isDetermining || widget.resolvedRoute == null) return;
 
     _hasScheduledNavigation = true;
-    widget.onNavigated();
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
@@ -286,6 +285,8 @@ class _AppStartGateState extends State<AppStartGate> {
         widget.resolvedRoute!,
         arguments: widget.routeArguments,
       );
+
+      widget.onNavigated();
     });
   }
 
