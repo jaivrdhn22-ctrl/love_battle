@@ -7,6 +7,7 @@ import '../../../core/theme/theme.dart';
 import '../controllers/global_audio_controller.dart';
 import '../data/services/music_api_service.dart';
 import '../data/models/profile_music_model.dart' as audio_model;
+import '../widgets/music_loading_experience.dart';
 import 'music_trim_screen.dart';
 
 /// Premium music picker screen for profile setup.
@@ -288,11 +289,7 @@ class _MusicPickerScreenState extends State<MusicPickerScreen> {
           // Results list
           Expanded(
             child: _isSearching
-                ? Center(
-                    child: CircularProgressIndicator(
-                      color: AppThemeKit.rosePink,
-                    ),
-                  )
+                ? const MusicLoadingExperience()
                 : _searchResults.isEmpty
                     ? Center(
                         child: Column(

@@ -5,6 +5,7 @@ import 'package:love_battle/core/navigation/app_navigator.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../core/theme/theme.dart';
 import '../controllers/trim_audio_controller.dart';
+import '../widgets/music_loading_experience.dart';
 import '../widgets/segment_timeline_selector.dart';
 import '../data/services/music_api_service.dart';
 import '../data/models/music_package_model.dart';
@@ -213,7 +214,7 @@ class _MusicTrimScreenState extends State<MusicTrimScreen> {
         body: Container(
           decoration: BoxDecoration(gradient: backgroundGradient),
           child: const Center(
-            child: CircularProgressIndicator(),
+            child: MusicLoadingExperience(),
           ),
         ),
       );
