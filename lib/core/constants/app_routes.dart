@@ -78,8 +78,7 @@ class AppRoutes {
         return AppTransitions.soft(const BrandPrimingScreen());
       case welcome: // ✅ UPDATED: Now separate route
         return AppTransitions.soft(const WelcomeScreen());
-      case amorAutoPass: // ✅ ADDED: Auto-pass route for returning users
-        return AppTransitions.soft(const WelcomeScreen(autoPass: true));
+      
       case verification:
         return AppTransitions.soft(const VerificationScreen());
       case emailVerification:

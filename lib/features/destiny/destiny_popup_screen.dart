@@ -350,18 +350,18 @@ class _DestinyPopupScreenState extends State<DestinyPopupScreen>
   // ── Center radial spotlight ────────────────────────────────────────────────
 
   Widget _buildCenterSpotlight(Size size) {
-    return AnimatedBuilder(
-      animation: _entryController,
-      builder: (context, child) {
-        final controllerValue = _entryController.value;
-        return Opacity(
-          opacity: controllerValue < 0.05 ? 1.0 : _spotlightFade.value,
-          child: child,
-        );
-      },
-      child: Positioned(
-        top: size.height * 0.10,
-        left: size.width * 0.5 - size.width * 0.72,
+    return Positioned(
+      top: size.height * 0.10,
+      left: size.width * 0.5 - size.width * 0.72,
+      child: AnimatedBuilder(
+        animation: _entryController,
+        builder: (context, child) {
+          final controllerValue = _entryController.value;
+          return Opacity(
+            opacity: controllerValue < 0.05 ? 1.0 : _spotlightFade.value,
+            child: child,
+          );
+        },
         child: IgnorePointer(
           child: Container(
             width: size.width * 1.44,

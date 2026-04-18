@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
-
+import 'package:shared_preferences/shared_preferences.dart';
 /// Service for handling Firebase Authentication
 /// 
 /// Handles:
@@ -74,7 +74,14 @@ class AuthService {
         verificationId: verificationId,
         smsCode: otp,
       );
-      return await _auth.signInWithCredential(credential);
+      final userCredential = await _auth.signInWithCredential(credential);
+
+      // 🔥 STEP 2: save login state locally
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('isLoggedIn', true);
+
+    // 🔥 STEP 3: return result
+    return userCredential;
     } catch (e) {
       if (e is FirebaseAuthException) {
         throw _handleAuthException(e);
@@ -133,6 +140,9 @@ class AuthService {
   /// Sign out current user
   Future<void> signOut() async {
     await _auth.signOut();
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('isLoggedIn', false);
   }
 
   /// Handle Firebase auth exceptions with user-friendly messages

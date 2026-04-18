@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 import 'firebase_options.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide User;
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/constants/app_routes.dart';
 import 'core/config/dev_flags.dart';
@@ -25,12 +27,15 @@ Future<void> main() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
-  } catch (_) {}
+  } catch (e) {
+    if (kDebugMode) debugPrint("Firebase init error: $e");
+  }
 
   // Supabase
   await Supabase.initialize(
     url: 'https://lxhagvduohgcmgtdoyoh.supabase.co',
-    anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx4aGFndmR1b2hnY21ndGRveW9oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY3Mzg0NTgsImV4cCI6MjA4MjMxNDQ1OH0.oz0CushLv_gsGq_rWHADGl49j1k9mErYlCMQoF0N3z4',
+    anonKey:
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx4aGFndmR1b2hnY21ndGRveW9oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY3Mzg0NTgsImV4cCI6MjA4MjMxNDQ1OH0.oz0CushLv_gsGq_rWHADGl49j1k9mErYlCMQoF0N3z4',
   );
 
   final themeController = ThemeController();
@@ -64,83 +69,144 @@ class _AmorAppState extends State<AmorApp> {
   void initState() {
     super.initState();
 
-    // 🔧 ONE-TIME CHAT MIGRATION (MANDATORY)
-    // Fixes old chat documents missing lastMessageAt
-    // Prevents "Error loading chats"
-    ChatService().migrateOldChats();
+    // 🔧 ONE-TIME CHAT MIGRATION
+    // Runs only once per install using a SharedPreferences flag
+    Future.microtask(() => _runMigrationIfNeeded());
 
-    // Determine initial route based on auth state and profile existence
-    _determineInitialRoute();
+    // Determine initial route based on auth state and onboarding step
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _determineInitialRoute();
+    });
 
     // ✅ PRODUCTION-SAFE AUTH LISTENER
-    // Listen for auth changes AFTER initial route is determined
-    // Only handles logout scenarios, not initial routing
+    //
+    // Two jobs:
+    //  1. Handle logout → navigate to /welcome
+    //  2. LATE RESOLVE SAFETY NET: If Firebase auth restored the session
+    //     slightly AFTER authStateChanges().first already emitted null
+    //     (extremely rare but possible on some devices under heavy load),
+    //     and we incorrectly landed on /welcome — this catches that and
+    //     re-runs routing to send the user home.
     _authStateSubscription = _authService.authStateChanges.listen((user) {
-      // 🚫 Ignore auth changes during cold start route determination
+      // 🚫 During cold-start determination, _determineInitialRoute() owns
+      // all routing decisions. Skip stream events until it finishes.
       if (_isDeterminingRoute) return;
 
       if (user == null) {
+        // ── LOGOUT ──────────────────────────────────────────────────────────
         if (_hasHandledLogoutRedirect) return;
         _hasHandledLogoutRedirect = true;
-        // ✅ Handle logout: Stop presence tracking and navigate to welcome
         PresenceService().dispose();
         _navigatorKey.currentState?.pushNamedAndRemoveUntil(
           AppRoutes.welcome,
           (_) => false,
         );
       } else {
+        // ── LOGIN / SESSION RESTORE ──────────────────────────────────────────
         _hasHandledLogoutRedirect = false;
-        // ✅ Handle login (or session restore): Start presence tracking
         PresenceService().initialize();
+
+        // 🚀 LATE RESOLVE SAFETY NET
+        //
+        // Guards the edge case where authStateChanges().first resolved null
+        // (Firebase was still loading from Keystore), routing sent the user
+        // to /welcome, but NOW the stream emits a real user — meaning we
+        // routed wrong. Re-run _determineInitialRoute() to correct it.
+        //
+        // The !_hasHandledInitialNavigation guard ensures this only fires
+        // before the user has actually seen and interacted with /welcome,
+        // not during a fresh login after a real logout.
+        if (_initialRoute == AppRoutes.welcome && !_hasHandledInitialNavigation) {
+          if (kDebugMode) {
+            debugPrint("[Auth] Late resolve detected — re-routing from /welcome to correct screen");
+          }
+          if (mounted) {
+            setState(() {
+              _isDeterminingRoute = true;
+              // Reset navigation gate so AppStartGate will navigate again
+              _hasHandledInitialNavigation = false;
+            });
+          }
+          _determineInitialRoute();
+        }
       }
     });
+  }
 
-    // ✅ Initialize PresenceService if user is logged in at startup
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      PresenceService().initialize();
+  // Only runs migration once per install
+  Future<void> _runMigrationIfNeeded() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final alreadyMigrated = prefs.getBool('chat_migration_done') ?? false;
+      if (!alreadyMigrated) {
+        await ChatService().migrateOldChats();
+        await prefs.setBool('chat_migration_done', true);
+      }
+    } catch (e) {
+      if (kDebugMode) debugPrint("Migration error: $e");
     }
   }
 
-  /// Determine initial route based on auth state and onboarding step
-  /// Face verification is mandatory before soulmate questions
+  /// Determine initial route based on auth state and onboarding step.
+  ///
+  /// PRIMARY FIX: Uses authStateChanges().first instead of .currentUser.
+  /// On real devices, Firebase restores the persisted session asynchronously
+  /// from device Keystore/Keychain (300–800ms). .currentUser returns null
+  /// if called before that completes. authStateChanges().first awaits it.
   Future<void> _determineInitialRoute() async {
-    final user = FirebaseAuth.instance.currentUser;
-    
-    if (user == null) {
+    final prefs = await SharedPreferences.getInstance();
+    final isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
+
+// ⚡ FAST PATH
+    if (!isLoggedIn) {
       _initialRoute = AppRoutes.welcome;
       _isDeterminingRoute = false;
       if (mounted) setState(() {});
       return;
     }
 
+    // 🔒 Firebase check
+    User? user = await FirebaseAuth.instance.authStateChanges().first;
+
+    if (user == null) {
+      await prefs.setBool('isLoggedIn', false);
+      _initialRoute = AppRoutes.welcome;
+      _isDeterminingRoute = false;
+      if (mounted) setState(() {});
+      return;
+    }
+
+    // ✅ User confirmed logged in — safe to initialize presence now
+    PresenceService().initialize();
+
     final userService = UserService();
     final userData = await userService.getCurrentUserData();
-    
+
     if (userData == null) {
-      // Fail-safe: user is authenticated but Firestore data not loaded yet
+      // Fail-safe: authenticated but Firestore data not yet available
       _initialRoute = AppRoutes.home;
     } else {
       final gender = userData['gender'] ?? 'female';
       final faceVerified = userData['faceVerified'] == true;
       final qCompleted = userData['q_completed'] == true;
       final interestsCompleted = userData['interestsCompleted'] == true;
-      
-      // Get profile photo - check both photoUrls and profilePhotoUrl
+
+      // Check profile photo — both photoUrls list and profilePhotoUrl field
       final photoUrls = (userData['photoUrls'] as List<dynamic>?)
           ?.map((e) => e.toString())
           .where((e) => e.isNotEmpty)
           .toList();
       final profilePhotoUrl = userData['profilePhotoUrl']?.toString();
-      final hasProfilePhoto = (photoUrls != null && photoUrls.isNotEmpty) || 
-                             (profilePhotoUrl != null && profilePhotoUrl.isNotEmpty);
+      final hasProfilePhoto = (photoUrls != null && photoUrls.isNotEmpty) ||
+          (profilePhotoUrl != null && profilePhotoUrl.isNotEmpty);
 
-      // 🚨 FACE VERIFICATION FIRST
-      // TEMPORARY BYPASS: If DevFlags.disableFaceVerification is true, skip face verification
-      final shouldRequireFaceVerification = !DevFlags.disableFaceVerification && (!faceVerified || !hasProfilePhoto);
-      if (shouldRequireFaceVerification) {
-        _initialRoute = AppRoutes.faceVerification;
-      }
+      
+      // 🚫 Face verification temporarily disabled
+      // final shouldRequireFaceVerification = false;
+
+      if (false) {
+  _initialRoute = AppRoutes.faceVerification;
+}
       // 🚨 AFTER FACE VERIFY → INTERESTS
       else if (!interestsCompleted) {
         _initialRoute = AppRoutes.interests;
@@ -154,29 +220,24 @@ class _AmorAppState extends State<AmorApp> {
         _initialRoute = AppRoutes.home;
         _routeArguments = gender;
 
-        // 💎 SAFE SOULMATE COUNT CALCULATION ON APP ENTRY
-        // Runs only after onboarding + face verification complete
-        // Does NOT block UI or navigation
+        // 💎 SAFE SOULMATE COUNT — non-blocking, runs after full onboarding
         Future.microtask(() async {
           try {
             await UserService().updateSoulmateLinkedCount();
-          } catch (_) {
-            // Silent fail-safe (never crash app)
+          } catch (e) {
+            if (kDebugMode) debugPrint("Soulmate count error: $e");
           }
         });
       }
     }
-    
+
     _isDeterminingRoute = false;
     if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    // ✅ Clean up PresenceService
     PresenceService().dispose();
-    
-    // Ensure subscription is cancelled on dispose
     _authStateSubscription?.cancel();
     super.dispose();
   }
@@ -185,7 +246,6 @@ class _AmorAppState extends State<AmorApp> {
   Widget build(BuildContext context) {
     final controller = context.watch<ThemeController>();
 
-    // ✅ SINGLE MaterialApp - NO FLICKER
     return MaterialApp(
       navigatorKey: _navigatorKey,
       title: 'Amor',
@@ -196,7 +256,6 @@ class _AmorAppState extends State<AmorApp> {
       home: BootShellScreen(),
       onGenerateRoute: AppRoutes.onGenerateRoute,
       builder: (context, child) {
-        // AppStartGate handles navigation invisibly in the background
         return GlobalBackground(
           child: AppStartGate(
             navigatorKey: _navigatorKey,
@@ -205,7 +264,12 @@ class _AmorAppState extends State<AmorApp> {
             routeArguments: _routeArguments,
             hasNavigated: _hasHandledInitialNavigation,
             onNavigated: () {
-              _hasHandledInitialNavigation = true;
+              if (mounted) {
+                setState(() {
+                  _hasHandledInitialNavigation = true;
+                  _isDeterminingRoute = false;
+                });
+              }
             },
             child: child!,
           ),
@@ -216,9 +280,15 @@ class _AmorAppState extends State<AmorApp> {
 }
 
 /// 🔒 ROCK-SOLID GATE WIDGET WITH ONE-TIME NAVIGATION GUARD
-/// Prevents any route from building before decision is made
-/// Ensures navigation happens exactly once
-/// Invisibly handles navigation while BootShellScreen is displayed
+///
+/// Prevents any route from building before the auth decision is made.
+/// Ensures navigation happens exactly once per determination cycle.
+/// Invisibly handles navigation while BootShellScreen is displayed.
+///
+/// RE-ARM SUPPORT: When the late-resolve safety net in initState resets
+/// _hasHandledInitialNavigation → false, didUpdateWidget detects the change
+/// and clears _hasScheduledNavigation so the gate can fire a second time
+/// with the corrected route.
 class AppStartGate extends StatefulWidget {
   final GlobalKey<NavigatorState> navigatorKey;
   final bool isDetermining;
@@ -244,7 +314,7 @@ class AppStartGate extends StatefulWidget {
 }
 
 class _AppStartGateState extends State<AppStartGate> {
-  static const Duration _minimumSplashDuration = Duration(milliseconds: 3000);
+  static const Duration _minimumSplashDuration = Duration(milliseconds: 1500);
   late final DateTime _enteredAt;
   bool _hasScheduledNavigation = false;
 
@@ -258,15 +328,22 @@ class _AppStartGateState extends State<AppStartGate> {
   @override
   void didUpdateWidget(covariant AppStartGate oldWidget) {
     super.didUpdateWidget(oldWidget);
+
+    // ✅ RE-ARM: If the parent reset hasNavigated back to false
+    // (late-resolve safety net fired a second determination cycle),
+    // clear our local guard so we can navigate again with the new route.
+    if (!widget.hasNavigated && oldWidget.hasNavigated) {
+      _hasScheduledNavigation = false;
+    }
+
     _maybeNavigate();
   }
 
   void _maybeNavigate() {
-    if (_hasScheduledNavigation) return;
+    if (_hasScheduledNavigation || widget.hasNavigated) return;
     if (widget.isDetermining || widget.resolvedRoute == null) return;
 
     _hasScheduledNavigation = true;
-    widget.onNavigated();
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
@@ -274,6 +351,7 @@ class _AppStartGateState extends State<AppStartGate> {
       final navigator = widget.navigatorKey.currentState;
       if (navigator == null) return;
 
+      // Respect minimum splash duration for branding
       final elapsed = DateTime.now().difference(_enteredAt);
       final remaining = elapsed >= _minimumSplashDuration
           ? Duration.zero
@@ -286,6 +364,8 @@ class _AppStartGateState extends State<AppStartGate> {
         widget.resolvedRoute!,
         arguments: widget.routeArguments,
       );
+
+      widget.onNavigated();
     });
   }
 

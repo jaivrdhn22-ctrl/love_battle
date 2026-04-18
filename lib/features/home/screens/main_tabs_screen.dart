@@ -68,17 +68,8 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
 
     // 🔒 HARD BLOCK: NO AUTH → NO HOME
     if (user == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || _hasScheduledAuthRedirect) return;
-        _hasScheduledAuthRedirect = true;
-        AppNavigator.pushNamedAndRemoveUntil(
-          context,
-          AppRoutes.welcome,
-          (_) => false,
-        );
-      });
-
       return const SizedBox.shrink();
+      
     }
 
     _hasScheduledAuthRedirect = false;

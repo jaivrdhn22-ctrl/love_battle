@@ -24,7 +24,7 @@ class _LoginScreenState extends State<LoginScreen> with SafeStateResetMixin {
   late final TextEditingController _phoneController;
   final UserService _userService = UserService();
   bool _isLoading = false;
-  bool _hasScheduledAuthRedirect = false;
+  
 
   @override
   bool get isLoadingActive => _isLoading;
@@ -80,22 +80,10 @@ class _LoginScreenState extends State<LoginScreen> with SafeStateResetMixin {
 
   @override
   Widget build(BuildContext context) {
-    // 🔒 HARD GUARD: Redirect to welcome if not authenticated
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || _hasScheduledAuthRedirect) return;
-        _hasScheduledAuthRedirect = true;
-        AppNavigator.pushNamedAndRemoveUntil(
-          context,
-          AppRoutes.welcome,
-          (_) => false,
-        );
-      });
-      return const SizedBox.shrink();
-    }
+   
 
-    _hasScheduledAuthRedirect = false;
+
+ 
 
     final theme = Theme.of(context);
 
@@ -180,8 +168,7 @@ class _LoginScreenState extends State<LoginScreen> with SafeStateResetMixin {
                           : () {
                               AppNavigator.pushNamed(
                                 context,
-                                AppRoutes.home,
-                                arguments: selectedGenderNotifier.value,
+                                AppRoutes.verification,
                               );
                             },
                     ),
