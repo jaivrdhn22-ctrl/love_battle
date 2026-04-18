@@ -100,10 +100,14 @@ class _SegmentTimelineSelectorState extends State<SegmentTimelineSelector>
     if (maxStart <= 0) return;
 
     final dragDelta = details.localPosition.dx - _dragStartX;
-    final pixelsPerMs = _widgetWidth / totalMs;
-    final msDelta = (dragDelta / pixelsPerMs).round();
-    
-    final newStart = (_dragStartMs + msDelta).clamp(0, maxStart);
+
+    // 🔥 Convert drag to time using TOTAL width properly
+    final deltaRatio = dragDelta / _widgetWidth;
+    final msDelta = (deltaRatio * totalMs).round();
+
+    final newStart = (_dragStartMs + msDelta)
+        .clamp(0, maxStart)
+        .toInt();
     
     if (newStart != widget.startMs) {
       widget.onChanged(newStart);

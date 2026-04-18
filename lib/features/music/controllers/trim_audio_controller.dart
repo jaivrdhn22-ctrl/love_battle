@@ -12,8 +12,16 @@ class TrimAudioController {
 
   Future<void> load(MusicPackage package) async {
     _package = package;
-    await _player.setUrl(package.streamUrl);
+
+   await _player.setUrl(package.streamUrl);
+
+   // 🔥 Ensure player is READY before any seek/play
+   if (_player.processingState != ProcessingState.ready) {
+    await _player.playerStateStream.firstWhere(
+      (state) => state.processingState == ProcessingState.ready,
+    );
   }
+}
 
   Duration? get duration {
     if (_package == null) return null;
@@ -40,10 +48,16 @@ class TrimAudioController {
     }
 
     // After ready state is confirmed, perform seek and playback operations
-    await _player.seek(Duration(milliseconds: startMs));
     await _player.setLoopMode(LoopMode.off);
     await _player.setVolume(1.0);
+
+    // 🔥 Start playing FIRST
     await _player.play();
+
+    // 🔥 THEN force seek (this is the key fix)
+    await _player.seek(Duration(milliseconds: startMs));
+
+    
 
     // Attach position subscription AFTER calling play()
     _positionSubscription = _player.positionStream.listen((position) {
