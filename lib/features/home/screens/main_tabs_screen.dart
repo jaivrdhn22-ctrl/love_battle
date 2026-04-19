@@ -28,6 +28,7 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
   late List<Widget> _tabs;
   late final PageController _controller;
   bool _hasScheduledAuthRedirect = false;
+  DateTime? _lastBackPress;
 
   @override
   void initState() {
@@ -69,7 +70,6 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
     // 🔒 HARD BLOCK: NO AUTH → NO HOME
     if (user == null) {
       return const SizedBox.shrink();
-      
     }
 
     _hasScheduledAuthRedirect = false;
@@ -89,105 +89,133 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
       ),
     ];
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: PageView(
-        controller: _controller,
-        physics: const NeverScrollableScrollPhysics(),
-        children: _tabs,
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(32),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-              child: Container(
-                height: 52,
-                decoration: BoxDecoration(
-                  color: context.colors.surface.withOpacity(0.75),
-                  borderRadius: BorderRadius.circular(32),
-                  boxShadow: [
-                    BoxShadow(
-                      color: context.colors.surface.withOpacity(0.26),
-                      blurRadius: 8,
-                      spreadRadius: -4,
-                      offset: const Offset(0, -2),
-                    ),
-                    BoxShadow(
-                      color: context.colors.textPrimary.withOpacity(0.18),
-                      blurRadius: 18,
-                      spreadRadius: -2,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final indicatorX = -1.0 + _currentIndex.toDouble();
+    return WillPopScope(
+      onWillPop: () async {
+        if (_currentIndex != 0) {
+          setState(() => _currentIndex = 0);
+          _controller.animateToPage(
+            0,
+            duration: AppUI.med,
+            curve: AppUI.curve,
+          );
+          return false;
+        }
 
-                    return Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        AnimatedAlign(
-                          duration: const Duration(milliseconds: 320),
-                          curve: Curves.easeOutCubic,
-                          alignment: Alignment(indicatorX, 0),
-                          child: Container(
-                            width: 58,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: context.colors.surface.withOpacity(0.25),
-                              borderRadius: BorderRadius.circular(22),
+        final now = DateTime.now();
+        if (_lastBackPress == null ||
+            now.difference(_lastBackPress!) > const Duration(seconds: 2)) {
+          _lastBackPress = now;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Press back again to exit'),
+              duration: Duration(seconds: 2),
+            ),
+          );
+          return false;
+        }
+
+        return true;
+      },
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: PageView(
+          controller: _controller,
+          physics: const NeverScrollableScrollPhysics(),
+          children: _tabs,
+        ),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(32),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                child: Container(
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: context.colors.surface.withOpacity(0.75),
+                    borderRadius: BorderRadius.circular(32),
+                    boxShadow: [
+                      BoxShadow(
+                        color: context.colors.surface.withOpacity(0.26),
+                        blurRadius: 8,
+                        spreadRadius: -4,
+                        offset: const Offset(0, -2),
+                      ),
+                      BoxShadow(
+                        color: context.colors.textPrimary.withOpacity(0.18),
+                        blurRadius: 18,
+                        spreadRadius: -2,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
+                  ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final indicatorX = -1.0 + _currentIndex.toDouble();
+
+                      return Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          AnimatedAlign(
+                            duration: const Duration(milliseconds: 320),
+                            curve: Curves.easeOutCubic,
+                            alignment: Alignment(indicatorX, 0),
+                            child: Container(
+                              width: 58,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: context.colors.surface.withOpacity(0.25),
+                                borderRadius: BorderRadius.circular(22),
+                              ),
                             ),
                           ),
-                        ),
-                        Positioned(
-                          top: 0,
-                          left: 10,
-                          right: 10,
-                          child: IgnorePointer(
-                            child: Container(
-                              height: 14,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(24),
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    context.colors.surface.withOpacity(0.20),
-                                    context.colors.surface.withOpacity(0.0),
-                                  ],
+                          Positioned(
+                            top: 0,
+                            left: 10,
+                            right: 10,
+                            child: IgnorePointer(
+                              child: Container(
+                                height: 14,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(24),
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      context.colors.surface.withOpacity(0.20),
+                                      context.colors.surface.withOpacity(0.0),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
-                          children: [
-                            _PremiumNavItem(
-                              customIcon: 'assets/icons/meu_icon.svg',
-                              isSelected: _currentIndex == 0,
-                              onTap: () => _handleNavTap(0),
-                            ),
-                            _PremiumNavItem(
-                              icon: CupertinoIcons.heart,
-                              isSelected: _currentIndex == 1,
-                              onTap: () => _handleNavTap(1),
-                            ),
-                            _PremiumNavItem(
-                              icon: CupertinoIcons.chat_bubble,
-                              isSelected: _currentIndex == 2,
-                              onTap: () => _handleNavTap(2),
-                            ),
-                          ],
-                        ),
-                      ],
-                    );
-                  },
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceAround,
+                            children: [
+                              _PremiumNavItem(
+                                customIcon: 'assets/icons/meu_icon.svg',
+                                isSelected: _currentIndex == 0,
+                                onTap: () => _handleNavTap(0),
+                              ),
+                              _PremiumNavItem(
+                                icon: CupertinoIcons.heart,
+                                isSelected: _currentIndex == 1,
+                                onTap: () => _handleNavTap(1),
+                              ),
+                              _PremiumNavItem(
+                                icon: CupertinoIcons.chat_bubble,
+                                isSelected: _currentIndex == 2,
+                                onTap: () => _handleNavTap(2),
+                              ),
+                            ],
+                          ),
+                        ],
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
