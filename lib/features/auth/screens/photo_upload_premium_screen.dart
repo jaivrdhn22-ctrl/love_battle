@@ -271,7 +271,7 @@ class _PhotoUploadPremiumScreenState extends State<PhotoUploadPremiumScreen>
       if (userDoc.exists) {
         await userDoc.reference.update({
           'photos': allPhotoUrls,
-          'photoUrls': allPhotoUrls,
+          
           'profilePhotoUrl': allPhotoUrls.isNotEmpty ? allPhotoUrls.first : '',
           'updatedAt': FieldValue.serverTimestamp(),
         });

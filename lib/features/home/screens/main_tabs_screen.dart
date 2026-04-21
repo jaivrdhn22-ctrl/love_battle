@@ -15,9 +15,9 @@ import '../../interests/screens/interests_screen.dart';
 import 'home_screen.dart';
 
 class MainTabsScreen extends StatefulWidget {
-  const MainTabsScreen({super.key, required this.gender});
+  const MainTabsScreen({super.key});
 
-  final String gender;
+  
 
   @override
   State<MainTabsScreen> createState() => _MainTabsScreenState();
@@ -77,7 +77,7 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
     _tabs = <Widget>[
       Container(
         color: Colors.transparent,
-        child: HomeScreen(gender: widget.gender),
+        child: HomeScreen(),
       ),
       Container(
         color: Colors.transparent,

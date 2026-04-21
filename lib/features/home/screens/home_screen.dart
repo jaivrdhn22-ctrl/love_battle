@@ -32,9 +32,9 @@ import '../../../shared/widgets/amor_loader.dart';
 import '../../../features/music/widgets/expandable_music_button.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.gender});
+  const HomeScreen({super.key});
 
-  final String gender;
+  
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -48,13 +48,14 @@ class _HomeScreenState extends State<HomeScreen> {
   List<AmityProfile> _profiles = [];
   List<AmityProfile> _recommendedProfiles = [];
   bool _isLoading = true;
+  bool _isFemale = false;
   String? _errorMessage;
   bool _gameAvailable = false;
   bool? _canSwipe; // null = checking, true = can swipe, false = blocked
   bool _eligibilityChecked = false; // Guard flag to prevent repeated eligibility checks
   bool _isPopupShowing = false; // Global popup lock to prevent overlap
 
-  bool get _isFemale => widget.gender.toLowerCase() == 'female';
+  
 
   @override
   void initState() {
@@ -182,7 +183,14 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     try {
-      if (_isFemale) {
+      final userData = await _userService.getCurrentUserData();
+      final gender = userData?['gender']?.toString().toLowerCase() ?? '';
+
+      final isFemale = gender == 'female';
+      setState(() {
+        _isFemale = isFemale;
+      });
+      if (isFemale) {
         final recommended = await _recommendationService.getRecommendedForFemale(limit: 6);
         final allProfiles = await _recommendationService.getAllVerifiedMales();
         

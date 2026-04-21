@@ -190,23 +190,29 @@ class _AmorAppState extends State<AmorApp> {
       final faceVerified = userData['faceVerified'] == true;
       final qCompleted = userData['q_completed'] == true;
       final interestsCompleted = userData['interestsCompleted'] == true;
+      final onboardingCompleted = userData['onboardingStep'] == 'completed';
 
       // Check profile photo — both photoUrls list and profilePhotoUrl field
-      final photoUrls = (userData['photoUrls'] as List<dynamic>?)
+      final photos = (userData['photos'] as List<dynamic>?)
           ?.map((e) => e.toString())
           .where((e) => e.isNotEmpty)
           .toList();
+
       final profilePhotoUrl = userData['profilePhotoUrl']?.toString();
-      final hasProfilePhoto = (photoUrls != null && photoUrls.isNotEmpty) ||
+
+      final hasProfilePhoto = (photos != null && photos.isNotEmpty) ||
           (profilePhotoUrl != null && profilePhotoUrl.isNotEmpty);
 
       
       // 🚫 Face verification temporarily disabled
       // final shouldRequireFaceVerification = false;
 
-      if (false) {
-  _initialRoute = AppRoutes.faceVerification;
-}
+      if (onboardingCompleted) {
+        _initialRoute = AppRoutes.home;
+        _routeArguments = gender;
+      } else if (false) {
+        _initialRoute = AppRoutes.faceVerification;
+      }
       // 🚨 AFTER FACE VERIFY → INTERESTS
       else if (!interestsCompleted) {
         _initialRoute = AppRoutes.interests;

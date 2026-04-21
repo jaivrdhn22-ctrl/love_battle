@@ -230,50 +230,55 @@ class UserService {
     final data = doc.data();
     if (data == null) return null;
 
-    final photoUrls = (data['photoUrls'] as List<dynamic>?)
-            ?.map((e) => e.toString())
-            .where((e) => e.isNotEmpty)
-            .toList() ??
-        [];
-    
-    // Use only photoUrls as the source of truth
-    final imageUrl = photoUrls.isNotEmpty ? photoUrls.first : '';
-
-    // Handle both 'branch' and 'course' fields (course is from saveUserProfile)
-    final branch = data['course']?.toString() ?? 
-                  data['branch']?.toString() ?? '';
-
-    // Handle both 'about' and 'bio' fields (about is from saveProfileSetup)
-    final bio = (data['about'] ?? data['bio'])?.toString().trim() ?? '';
-
-    // Extract music if available - safe parsing for legacy data
-    ProfileMusic? music;
-    final rawMusic = data['profileMusic'];
-
-    if (rawMusic is Map<String, dynamic>) {
-      try {
-        music = ProfileMusic.fromMap(rawMusic);
-      } catch (_) {
-        music = null;
-      }
-    }
-
-    return AmityProfile(
-      id: doc.id,
-      name: data['name']?.toString() ?? 'Amity Student',
-      branch: branch,
-      year: data['year']?.toString() ?? '',
-      imageUrl: imageUrl,
-      photoUrls: photoUrls,
-      bio: bio,
-      interests: (data['interests'] as List<dynamic>?)
+    try {
+      // ✅ SINGLE SOURCE OF TRUTH → photos ONLY
+      final photos = (data['photos'] as List<dynamic>?)
               ?.map((e) => e.toString())
+              .where((e) => e.isNotEmpty)
               .toList() ??
-          [],
-      isRecommended: data['isRecommended'] == true,
-      isSelf: false,
-      music: music,
-    );
+          [];
+
+      if (photos.isEmpty) return null; // filter broken users
+
+      final imageUrl = photos.first;
+
+      // ✅ STRICT FIELDS (NO FALLBACK CONFUSION)
+      final name = data['name']?.toString() ?? 'User';
+      final bio = data['bio']?.toString() ?? '';
+      final branch = data['branch']?.toString() ?? '';
+
+      // ✅ SAFE MUSIC PARSING
+      ProfileMusic? music;
+      final rawMusic = data['profileMusic'];
+
+      if (rawMusic is Map<String, dynamic>) {
+        try {
+          music = ProfileMusic.fromMap(rawMusic);
+        } catch (_) {
+          music = null;
+        }
+      }
+
+      return AmityProfile(
+        id: doc.id,
+        name: name,
+        branch: branch,
+        year: data['year']?.toString() ?? '',
+        imageUrl: imageUrl,
+        photoUrls: photos,
+        bio: bio,
+        interests: (data['interests'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            [],
+        isRecommended: data['isRecommended'] == true,
+        isSelf: false,
+        music: music,
+      );
+    } catch (e) {
+      debugPrint("PROFILE PARSE ERROR: $e");
+      return null;
+    }
   }
 
   /// Update profile photo URLs
@@ -285,7 +290,7 @@ class UserService {
 
     try {
       await userDoc.update({
-        'photoUrls': photoUrls,
+        'photos': photoUrls,
         'profilePhotoUrl': photoUrls.isNotEmpty ? photoUrls.first : '',
         'updatedAt': FieldValue.serverTimestamp(),
       });
@@ -417,14 +422,12 @@ class UserService {
         'interestedIn': interestedIn,
         'campus': 'Amity', // Always set to "Amity" as default
         'photos': photos,
-        'photoUrls': photos, // Also store in photoUrls for compatibility
         'profilePhotoUrl': photos.isNotEmpty ? photos.first : '',
         'course': course, // Legacy field - maintain for backward compatibility
         'branch': branch.isNotEmpty ? branch : course, // Standardized field
         'year': year,
         'age': age,
-        'about': about, // Legacy field - maintain for backward compatibility
-        'bio': about.isNotEmpty ? about : '', // Standardized field
+        'bio': about,
         'interests': interests,
         'amityVerified': true, // Always set to true for Phase-1 testing
         'updatedAt': FieldValue.serverTimestamp(),
@@ -655,12 +658,7 @@ class UserService {
       };
 
       await userDoc.set({
-        // NEW global system
-        'music': musicMap,
-
-        // legacy fallback (safe)
         'profileMusic': musicMap,
-
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 

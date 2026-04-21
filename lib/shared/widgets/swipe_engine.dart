@@ -570,7 +570,7 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
                             debugPrint('🔥 onDismissed CALLED');
 
                             // Stop audio immediately on swipe
-                            await _audioController.stopForSwipe();
+                            await _audioController.stop();
 
                             debugPrint(
                               '🎯 Dismissible triggered: '

@@ -99,8 +99,8 @@ class AppRoutes {
         final gender = (args as String?) ?? 'female';
         return AppTransitions.fadeSlide(LoginScreen(gender: gender));
       case home:
-        final gender = (args as String?) ?? 'female';
-        return AppTransitions.fadeSlide(MainTabsScreen(gender: gender));
+        
+        return AppTransitions.fadeSlide(MainTabsScreen());
       case myProfile:
         return AppTransitions.slide(const MyProfileScreen());
       case accountSettings:
