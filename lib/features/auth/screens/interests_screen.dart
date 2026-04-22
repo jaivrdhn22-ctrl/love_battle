@@ -190,21 +190,20 @@ class _InterestsScreenState extends State<InterestsScreen>
       if (userDoc != null) {
         await userDoc.set({
           'interests': _selectedInterests.toList(),
+          'interestsCompleted': true,
+
+  
           'onboardingStep': 'questions',
+
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
-
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(user.uid)
-            .update({'interestsCompleted': true});
       }
 
       if (mounted) {
         if (!mounted) return;
         AppNavigator.pushReplacementNamed(
           context,
-          AppRoutes.universe,
+          AppRoutes.soulmateQuestions,
         );
       }
     } catch (e) {

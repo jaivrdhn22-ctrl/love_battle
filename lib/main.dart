@@ -188,7 +188,9 @@ class _AmorAppState extends State<AmorApp> {
     } else {
       final gender = userData['gender'] ?? 'female';
       final faceVerified = userData['faceVerified'] == true;
-      final qCompleted = userData['q_completed'] == true;
+      final qCompleted = userData['q_completed'] == true ||
+          userData['onboardingStep'] == 'music' ||
+          userData['onboardingStep'] == 'completed';
       final interestsCompleted = userData['interestsCompleted'] == true;
       final onboardingCompleted = userData['onboardingStep'] == 'completed';
 
@@ -218,7 +220,7 @@ class _AmorAppState extends State<AmorApp> {
         _initialRoute = AppRoutes.interests;
       }
       // 🚨 AFTER INTERESTS → 12 QUESTIONS
-      else if (!qCompleted) {
+      else if (userData['onboardingStep'] == 'questions') {
         _initialRoute = AppRoutes.soulmateQuestions;
       }
       // 🚨 ALL COMPLETE → HOME

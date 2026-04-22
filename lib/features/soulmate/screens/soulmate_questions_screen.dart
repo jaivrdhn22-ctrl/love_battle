@@ -273,11 +273,7 @@ class _SoulmateQuestionsScreenState extends State<SoulmateQuestionsScreen>
     try {
       final userData = await _userService.getCurrentUserData();
       if (userData != null) {
-        final step = userData['onboardingStep'] ?? 'gender';
-        if (step != 'questions' &&
-            step != 'gender' &&
-            step != 'profile' &&
-            step != 'interests') {
+        if (userData['q_completed'] == true) {
           if (mounted) {
             final gender = userData['gender']?.toString() ?? 'female';
             AppNavigator.pushReplacementNamed(
@@ -343,6 +339,10 @@ class _SoulmateQuestionsScreenState extends State<SoulmateQuestionsScreen>
         await userDoc.set({
           'home_seen': false,
           'game_unlocked': false,
+          // ✅ FIX: mark soulmate questions completed
+          'q_completed': true,
+          // ✅ ensure onboarding progresses forward
+          'onboardingStep': 'music',
         }, SetOptions(merge: true));
       }
 
