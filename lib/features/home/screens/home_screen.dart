@@ -21,6 +21,7 @@ import '../../../features/profile/screens/full_profile_screen.dart';
 import '../../../features/soulmate/services/soulmate_guess_service.dart';
 import '../../../features/soulmate/services/soulmate_service.dart';
 import '../../../shared/services/auth_service.dart';
+import '../../../shared/services/chat_service.dart';
 import '../../../shared/services/like_service.dart';
 import '../../../shared/services/match_service.dart';
 import '../../../shared/services/recommendation_service.dart';
@@ -45,6 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final SoulmateGuessService _guessService = SoulmateGuessService();
   final UserService _userService = UserService();
   final GlobalKey<ExpandableMusicButtonState> _musicButtonKey = GlobalKey();
+  final GlobalKey<_FullScreenSwipeViewState> _swipeKey = GlobalKey();
   List<AmityProfile> _profiles = [];
   List<AmityProfile> _recommendedProfiles = [];
   bool _isLoading = true;
@@ -54,7 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool? _canSwipe; // null = checking, true = can swipe, false = blocked
   bool _eligibilityChecked = false; // Guard flag to prevent repeated eligibility checks
   bool _isPopupShowing = false; // Global popup lock to prevent overlap
-
+  AmityProfile? _activeProfile;
   
 
   @override
@@ -305,6 +307,70 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _openSparkFromTop() async {
+    if (_profiles.isEmpty) return;
+
+    final profile = _activeProfile;
+    if (profile == null) return;
+
+    final controller = TextEditingController();
+
+    final message = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Send Spark 🔥'),
+          content: TextField(
+            controller: controller,
+            maxLength: 120,
+            decoration: const InputDecoration(
+              hintText: 'Say something special...',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(context, controller.text.trim());
+              },
+              child: const Text('Send'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (message == null || message.isEmpty) return;
+
+    final alreadySent = await ChatService().hasSparkAlreadySent(profile.id);
+    if (alreadySent) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Spark already sent')),
+      );
+      return;
+    }
+
+    final success = await ChatService().sendMessage(
+      profile.id,
+      message,
+      isSpark: true,
+    );
+
+    if (!success) return;
+
+    _swipeKey.currentState?.triggerLikeFromOutside();
+    
+
+    AppNavigator.pushNamed(
+      context,
+      AppRoutes.chatDetail,
+      arguments: ChatDetailArgs(profile: profile),
+    );
+  }
+
   Widget _buildPremiumMyProfileAvatar({required VoidCallback onTap}) {
     return FutureBuilder<Map<String, dynamic>?>(
       future: _userService.getCurrentUserData(),
@@ -389,6 +455,7 @@ class _HomeScreenState extends State<HomeScreen> {
           else
             Positioned.fill(
               child: _FullScreenSwipeView(
+                key: _swipeKey,
                 profiles: _isFemale
                     ? [..._recommendedProfiles, ..._profiles]
                     : _profiles,
@@ -400,6 +467,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 musicButtonKey: _musicButtonKey,
                 isPopupShowing: () => _isPopupShowing,
                 setPopupShowing: (value) => _isPopupShowing = value,
+                onProfileChanged: (profile) {
+                  _activeProfile = profile;
+                },
               ),
             ),
 
@@ -466,8 +536,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                       ),
-                      _buildPremiumMyProfileAvatar(
-                        onTap: () => _openMyProfile(context),
+                      _SparkTopButton(
+                        onTap: _openSparkFromTop,
                       ),
                     ],
                   ),
@@ -527,12 +597,14 @@ class _PressScaleState extends State<_PressScale> {
 /// Full-screen swipe card view with Bumble-like design
 class _FullScreenSwipeView extends StatefulWidget {
   const _FullScreenSwipeView({
+    super.key,
     required this.profiles,
     required this.onProfileTap,
     required this.onSwipe,
     required this.musicButtonKey,
     required this.isPopupShowing,
     required this.setPopupShowing,
+    this.onProfileChanged,
   });
 
   final List<AmityProfile> profiles;
@@ -541,7 +613,7 @@ class _FullScreenSwipeView extends StatefulWidget {
   final GlobalKey<ExpandableMusicButtonState> musicButtonKey;
   final bool Function() isPopupShowing;
   final ValueChanged<bool> setPopupShowing;
-
+  final ValueChanged<AmityProfile>? onProfileChanged;
   @override
   State<_FullScreenSwipeView> createState() => _FullScreenSwipeViewState();
 }
@@ -574,6 +646,13 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
     return widget.profiles[index];
   }
 
+  void triggerLikeFromOutside() {
+    final profile = _currentProfile;
+    if (profile == null) return;
+
+    _triggerButtonSwipe(true, profile);
+  }
+
   void _syncProfileWindow() {
     if (widget.profiles.isEmpty || _currentIndex >= widget.profiles.length) {
       _currentProfile = null;
@@ -582,6 +661,9 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
     }
 
     _currentProfile = _profileAt(_currentIndex);
+    if (_currentProfile != null) {
+      widget.onProfileChanged?.call(_currentProfile!);
+    }
     _nextProfile = _profileAt(_currentIndex + 1);
   }
 
@@ -1389,6 +1471,44 @@ class _AmorButtonState extends State<_AmorButton>
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SparkTopButton extends StatelessWidget {
+  const _SparkTopButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const LinearGradient(
+            colors: [
+              Colors.pink,
+              Colors.purple,
+            ],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.pink.withOpacity(0.4),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: const Icon(
+          Icons.flash_on,
+          color: Colors.white,
+          size: 22,
         ),
       ),
     );

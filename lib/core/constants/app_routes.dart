@@ -22,6 +22,7 @@ import '../../features/profile/screens/my_profile_screen.dart';
 import '../../features/profile/screens/privacy_visibility_screen.dart';
 import '../../features/profile/screens/profile_preview_screen.dart';
 import '../../features/profile/screens/settings_screen.dart';
+import '../../features/premium/presentation/screens/premium_paywall_screen.dart';
 import '../../features/soulmate/screens/soulmate_questions_screen.dart';
 import '../../features/soulmate/screens/soulmate_guess_game_screen.dart';
 import '../../features/verification/screens/face_verification_screen.dart';
@@ -59,6 +60,7 @@ class AppRoutes {
   static const String soulmateQuestions = '/soulmate-questions';
   static const String soulmateGuessGame = '/soulmate-guess-game';
   static const String profileMusicOnboarding = '/profile-music-onboarding';
+  static const String premiumPaywall = '/premium-paywall';
 
   /// Centralized route generator for the app.
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
@@ -164,6 +166,8 @@ class AppRoutes {
         );
       case profileMusicOnboarding:
         return AppTransitions.soft(const ProfileMusicOnboardingScreen());
+      case premiumPaywall:
+        return AppTransitions.soft(const PremiumPaywallScreen());
       default:
         // Fallback to brand priming for any unknown route.
         return AppTransitions.fadeSlide(const BrandPrimingScreen());

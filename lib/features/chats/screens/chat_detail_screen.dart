@@ -12,6 +12,7 @@ import '../../../core/theme/theme.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../shared/services/chat_service.dart';
 import '../../../shared/services/auth_service.dart';
+import '../../../shared/services/match_service.dart';
 import '../../../shared/services/presence_service.dart';
 import '../../../shared/services/typing_service.dart';
 import '../../../shared/widgets/amor_loader.dart';
@@ -370,12 +371,16 @@ class _StableInputBar extends StatefulWidget {
     required this.onSend,
     required this.isSending,
     required this.onTypingChanged,
+    required this.hintText,
+    this.isLocked = false, // true = spark sent, awaiting match response
   });
 
   final TextEditingController controller;
   final VoidCallback onSend;
   final bool isSending;
   final Function(bool) onTypingChanged;
+  final String hintText;
+  final bool isLocked;
 
   @override
   State<_StableInputBar> createState() => _StableInputBarState();
@@ -476,15 +481,17 @@ class _StableInputBarState extends State<_StableInputBar>
                   child: TextField(
                     controller: widget.controller,
                     focusNode: _focusNode,
+                    readOnly: widget.isLocked, // Prevents keyboard from opening when locked
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) {
-                      if (widget.controller.text.trim().isNotEmpty &&
+                      if (!widget.isLocked &&
+                          widget.controller.text.trim().isNotEmpty &&
                           !widget.isSending) {
                         _handleSendTap();
                       }
                     },
                     onChanged: (text) {
-                      widget.onTypingChanged(text.isNotEmpty);
+                      if (!widget.isLocked) widget.onTypingChanged(text.isNotEmpty);
                     },
                     minLines: 1,
                     maxLines: 4,
@@ -494,13 +501,19 @@ class _StableInputBarState extends State<_StableInputBar>
                       color: context.colors.textPrimary,
                     ),
                     decoration: InputDecoration(
-                      hintText: 'Message…',
+                      hintText: widget.isLocked
+                          ? '⏳  Waiting for response…'
+                          : widget.hintText,
                       hintStyle: AppThemeKit.placeholderText(context).copyWith(
                         fontSize: 15,
-                        color: context.colors.textSecondary.withOpacity(0.45),
+                        color: widget.isLocked
+                            ? context.colors.textSecondary.withOpacity(0.30)
+                            : context.colors.textSecondary.withOpacity(0.45),
                       ),
                       filled: true,
-                      fillColor: context.colors.surface,
+                      fillColor: widget.isLocked
+                          ? context.colors.surface.withOpacity(0.55)
+                          : context.colors.surface,
                       border: InputBorder.none,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 18,
@@ -516,7 +529,9 @@ class _StableInputBarState extends State<_StableInputBar>
                 valueListenable: widget.controller,
                 builder: (context, value, _) {
                   final canSend =
-                      value.text.trim().isNotEmpty && !widget.isSending;
+                      value.text.trim().isNotEmpty &&
+                      !widget.isSending &&
+                      !widget.isLocked;
                   return ScaleTransition(
                     scale: _sendScale,
                     child: AnimatedContainer(
@@ -774,6 +789,151 @@ class _AnimatedMessageBubbleState extends State<_AnimatedMessageBubble>
 }
 
 // ─────────────────────────────────────────────
+// SPARK BANNER — Premium request header
+// ─────────────────────────────────────────────
+class _SparkBanner extends StatelessWidget {
+  const _SparkBanner({
+    required this.onAccept,
+    required this.onIgnore,
+  });
+
+  final VoidCallback onAccept;
+  final VoidCallback onIgnore;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            AppThemeKit.rosePink.withOpacity(0.13),
+            AppThemeKit.lavender.withOpacity(0.13),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: AppThemeKit.rosePink.withOpacity(0.22),
+          width: 0.9,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppThemeKit.rosePink.withOpacity(0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text(
+                '🔥',
+                style: TextStyle(fontSize: 16),
+              ),
+              const SizedBox(width: 7),
+              Text(
+                'Spark Request',
+                style: AppThemeKit.bodyMedium(context).copyWith(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                  color: context.colors.textPrimary.withOpacity(0.9),
+                  letterSpacing: -0.2,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Text(
+            'This person used a Spark to message you.',
+            style: AppThemeKit.caption(context).copyWith(
+              fontSize: 12.5,
+              color: context.colors.textSecondary.withOpacity(0.7),
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _SparkActionButton(
+                  label: '✅  Accept',
+                  isPrimary: true,
+                  onTap: onAccept,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _SparkActionButton(
+                  label: '❌  Ignore',
+                  isPrimary: false,
+                  onTap: onIgnore,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SparkActionButton extends StatelessWidget {
+  const _SparkActionButton({
+    required this.label,
+    required this.isPrimary,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool isPrimary;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOut,
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          gradient: isPrimary ? AppColors.primaryActionGradient : null,
+          color: isPrimary ? null : context.colors.border.withOpacity(0.55),
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: isPrimary
+              ? [
+                  BoxShadow(
+                    color: const Color(0xFFFF4D6D).withOpacity(0.25),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ]
+              : null,
+        ),
+        child: Center(
+          child: Text(
+            label,
+            style: AppThemeKit.caption(context).copyWith(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: isPrimary
+                  ? Colors.white
+                  : context.colors.textSecondary.withOpacity(0.75),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
 // MAIN SCREEN
 // ─────────────────────────────────────────────
 class ChatDetailScreen extends StatefulWidget {
@@ -797,12 +957,14 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
   bool _isLoadingPrefs = true;
   bool _isNearBottom = true;
   bool _wasTypingBefore = false;
+  bool _isMatched = false;
   String? _lastMessageId;
   String? _lastIncomingNotifyMessageId;
   late final TextEditingController _inputController;
   String? _currentChatId;
   bool _hasInitializedMessageBaseline = false;
   bool _isAppResumed = true;
+  int _messageCount = 0;
 
   // Track which message IDs have already been rendered (no re-animate)
   final Set<String> _renderedMessageIds = {};
@@ -823,6 +985,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     _loadOnlineStatusPref();
     _scroll.addListener(_onScroll);
     _markChatAsRead();
+    _checkMatchStatus();
   }
 
   void _onScroll() {
@@ -848,6 +1011,62 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
         _showOnlineStatus = prefs.getBool('showOnlineStatus') ?? true;
         _isLoadingPrefs = false;
       });
+    }
+  }
+
+  Future<void> _checkMatchStatus() async {
+    final currentUid = _authService.currentUser?.uid;
+    final otherId = widget.args.profile.id;
+
+    if (currentUid == null) return;
+
+    final matched = await MatchService().areMatched(currentUid, otherId);
+
+    if (mounted) {
+      setState(() {
+        _isMatched = matched;
+      });
+    }
+  }
+
+  // ── Spark: accept → create match, update state in-place ──
+  Future<void> _acceptSpark() async {
+    if (_isMatched) return;
+    final currentUid = _authService.currentUser?.uid;
+    if (currentUid == null) return;
+    try {
+      await MatchService().createMatch(currentUid, widget.args.profile.id);
+      if (mounted) setState(() => _isMatched = true);
+    } catch (e) {
+      if (mounted) {
+        HapticFeedback.heavyImpact();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Could not accept Spark. Try again.'),
+            backgroundColor: AppThemeKit.error,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  // ── Spark: ignore → delete chat entry, pop screen ──
+  Future<void> _ignoreSpark() async {
+    final currentUid = _authService.currentUser?.uid;
+    if (currentUid == null) return;
+    try {
+      await FirebaseFirestore.instance
+          .collection('userChats')
+          .doc(currentUid)
+          .collection('chats')
+          .doc(widget.args.profile.id)
+          .delete();
+    } finally {
+      if (mounted) AppNavigator.pop(context);
     }
   }
 
@@ -934,8 +1153,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     }
   }
 
+  // ── Computed: input is locked when a spark has been sent but not yet ────
+  // accepted. Prevents any further typing or sending until matched.
+  bool get _isInputLocked => !_isMatched && _messageCount > 0;
+
   Future<void> _send() async {
-    if (_isSending) return;
+    if (_isSending || _isInputLocked) return; // Deterministic double-send guard
 
     final text = _inputController.text.trim();
     if (text.isEmpty) return;
@@ -992,8 +1215,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
   @override
   Widget build(BuildContext context) {
     final profile = widget.args.profile;
-    final currentUid = _authService.currentUser?.uid ?? '';
-
+    final currentUid = _authService.currentUser?.uid;
+    
     return Scaffold(
       backgroundColor: Colors.transparent,
       extendBodyBehindAppBar: false,
@@ -1007,6 +1230,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
           SafeArea(
             child: Column(
               children: [
+                // ── Spark banner: shown only when not yet matched ──
                 Expanded(
                   child: StreamBuilder<List<ChatMessage>>(
                   stream: _chatService.getMessages(profile.id),
@@ -1053,6 +1277,15 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                     }
 
                     final messages = snapshot.data ?? [];
+                    _messageCount = messages.length;
+
+                    // Sender/receiver identity is derived solely from the FIRST message.
+                    // Never inferred from a later message, local state, or the isSpark param
+                    // passed by the caller — only what Firestore says about message[0].
+                    final firstMessage = messages.isNotEmpty ? messages.first : null;
+                    final isSparkChat = firstMessage?.isSpark == true;
+                    final isSender = firstMessage?.from == currentUid;
+                    final isReceiver = firstMessage != null && !isSender;
 
                     if (messages.isEmpty) {
                       return _EmptyConversationState(name: profile.name);
@@ -1161,7 +1394,28 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
 
                     if (_currentChatId == null) {
                       _wasTypingBefore = false;
-                      return messageList(isTyping: false);
+                      return Column(
+                        children: [
+                          if (isSparkChat && !_isMatched && isReceiver)
+                            _SparkBanner(
+                              onAccept: _acceptSpark,
+                              onIgnore: _ignoreSpark,
+                            ),
+                          if (isSparkChat && !_isMatched && !isReceiver)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                              child: Text(
+                                'Spark sent 🔥 Waiting for response...',
+                                style: AppThemeKit.caption(context).copyWith(
+                                  color: context.colors.textSecondary.withOpacity(
+                                    0.6,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          Expanded(child: messageList(isTyping: false)),
+                        ],
+                      );
                     }
 
                     return StreamBuilder<bool>(
@@ -1185,7 +1439,27 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                         }
 
                         _wasTypingBefore = isTyping;
-                        return messageList(isTyping: isTyping);
+                        return Column(
+                          children: [
+                            if (isSparkChat && !_isMatched && isReceiver)
+                              _SparkBanner(
+                                onAccept: _acceptSpark,
+                                onIgnore: _ignoreSpark,
+                              ),
+                            if (isSparkChat && !_isMatched && !isReceiver)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                                child: Text(
+                                  'Spark sent 🔥 Waiting for response...',
+                                  style: AppThemeKit.caption(context).copyWith(
+                                    color: context.colors.textSecondary
+                                        .withOpacity(0.6),
+                                  ),
+                                ),
+                              ),
+                            Expanded(child: messageList(isTyping: isTyping)),
+                          ],
+                        );
                       },
                     );
                   },
@@ -1193,18 +1467,20 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
               ),
 
                 _StableInputBar(
-                controller: _inputController,
-                onSend: _send,
-                isSending: _isSending,
-                onTypingChanged: (isTyping) {
-                  if (_currentChatId != null && currentUid.isNotEmpty) {
-                    _typingService.setTyping(
-                      chatId: _currentChatId!,
-                      userId: currentUid,
-                      isTyping: isTyping,
-                    );
-                  }
-                },
+                  controller: _inputController,
+                  onSend: _send,
+                  isSending: _isSending,
+                  isLocked: _isInputLocked, // ← locks input after spark is sent
+                  hintText: _isMatched ? 'Message…' : 'Send a spark ✨',
+                  onTypingChanged: (isTyping) {
+                    if (_currentChatId != null && currentUid != null && !_isInputLocked) {
+                      _typingService.setTyping(
+                        chatId: _currentChatId!,
+                        userId: currentUid,
+                        isTyping: isTyping,
+                      );
+                    }
+                  },
                 ),
               ],
             ),
@@ -1276,6 +1552,7 @@ class _EmptyConversationStateState extends State<_EmptyConversationState>
 
   @override
   Widget build(BuildContext context) {
+    
     return FadeTransition(
       opacity: _opacity,
       child: SlideTransition(

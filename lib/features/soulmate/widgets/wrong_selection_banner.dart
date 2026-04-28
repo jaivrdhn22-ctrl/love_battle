@@ -2,6 +2,9 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/constants/app_ui.dart';
+import '../../premium/presentation/widgets/premium_popup.dart';
+import '../../premium/services/paywall_service.dart';
+import '../../premium/services/premium_service.dart';
 import '../../../features/profile/models/profile_model.dart';
 
 /// Premium Wrong Banner
@@ -93,15 +96,13 @@ class _PremiumWrongBannerState extends State<PremiumWrongBanner>
   }
 
   void _handleUnlock() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Premium coming soon'),
-      ),
-    );
+    PaywallService.instance.showForSoulmate(context);
   }
 
   @override
   Widget build(BuildContext context) {
+    // ALWAYS show UI — no premium check here
+
     return AnimatedBuilder(
       animation: Listenable.merge([
         _glowController,

@@ -165,7 +165,8 @@ class _ChatsScreenState extends State<ChatsScreen> {
             }
 
             final chats = snapshot.data ?? [];
-
+            final sparkChats = chats.where((c) => c['isSpark'] == true).toList();
+            final normalChats = chats.where((c) => c['isSpark'] != true).toList();
             if (chats.isEmpty) {
               return const AppEmptyState(
                 icon: Icons.chat_bubble_rounded,
@@ -175,33 +176,63 @@ class _ChatsScreenState extends State<ChatsScreen> {
               );
             }
 
-            return ListView.separated(
+            return ListView(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 140),
-              itemCount: chats.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 24),
-              itemBuilder: (context, index) {
-                final chat = chats[index];
-                final otherUserId = chat['otherUserId'] as String;
-                final lastMessage = chat['lastMessage'] as String? ?? '';
-                final unreadCount = chat['unreadCount'] as int? ?? 0;
-                final lastMessageAt = (chat['lastMessageAt'] as Timestamp?)?.toDate();
+              children: [
 
-                return _ChatListItem(
-                  otherUserId: otherUserId,
-                  lastMessage: lastMessage,
-                  currentUserId: currentUserId,
-                  unreadCount: unreadCount,
-                  lastMessageAt: lastMessageAt,
-                  userService: userService,
-                  matchService: matchService,
-                  formatTimestamp: _formatTimestamp,
-                  // ✅ PASS REAL PRIVACY VALUE - NOT HARCODED TRUE
-                  currentUserShowOnlineStatus: _currentUserShowOnlineStatus,
-                  onTap: () {
-                    _markChatAsRead(currentUserId, otherUserId);
-                  },
-                );
-              },
+  
+                if (sparkChats.isNotEmpty) ...[
+                  Text(
+                    '🔥 Spark Requests',
+                    style: AppThemeKit.bodyMedium(context).copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  ...sparkChats.map((chat) => _ChatListItem(
+                    otherUserId: chat['otherUserId'],
+                    lastMessage: chat['lastMessage'],
+                    currentUserId: currentUserId,
+                    unreadCount: chat['unreadCount'],
+                    lastMessageAt: (chat['lastMessageAt'] as Timestamp?)?.toDate(),
+                    userService: userService,
+                    matchService: matchService,
+                    formatTimestamp: _formatTimestamp,
+                    currentUserShowOnlineStatus: _currentUserShowOnlineStatus,
+                    onTap: () {
+                      _markChatAsRead(currentUserId, chat['otherUserId']);
+                    },
+                  )),
+                  const SizedBox(height: 24),
+                ],
+
+                // 💬 NORMAL CHATS
+                if (normalChats.isNotEmpty) ...[
+                  Text(
+                    'Chats',
+                    style: AppThemeKit.bodyMedium(context).copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  ...normalChats.map((chat) => _ChatListItem(
+                    otherUserId: chat['otherUserId'],
+                    lastMessage: chat['lastMessage'],
+                    currentUserId: currentUserId,
+                    unreadCount: chat['unreadCount'],
+                    lastMessageAt: (chat['lastMessageAt'] as Timestamp?)?.toDate(),
+                    userService: userService,
+                    matchService: matchService,
+                    formatTimestamp: _formatTimestamp,
+                    currentUserShowOnlineStatus: _currentUserShowOnlineStatus,
+                    onTap: () {
+                      _markChatAsRead(currentUserId, chat['otherUserId']);
+                    },
+                  )),
+                ],
+              ],
             );
           },
         ),

@@ -2,7 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:love_battle/core/navigation/app_navigator.dart';
-
+import '../../../premium/services/paywall_service.dart';
 import '../../../../core/theme/theme_extensions.dart';
 import '../../../../features/profile/models/profile_model.dart';
 import '../../data/liked_you_repository.dart';
@@ -134,7 +134,7 @@ class LikedYouSection extends StatelessWidget {
           if (index == visibleUsers.length && overflow > 0) {
             return _OverflowBadge(
               count: overflow,
-              onTap: () => _showPremiumDialog(context),
+              onTap: () => PaywallService.instance.showForLikes(context),
             );
           }
           final imageUrl = visibleUsers[index].photoUrls.isNotEmpty
@@ -142,7 +142,7 @@ class LikedYouSection extends StatelessWidget {
               : '';
           return _BlurredAvatar(
             imageUrl: imageUrl,
-            onTap: () => _showPremiumDialog(context),
+            onTap: () => PaywallService.instance.showForLikes(context),
           );
         },
       ),
@@ -179,81 +179,8 @@ class LikedYouSection extends StatelessWidget {
       ),
     );
   }
-
-  static Future<void> _showPremiumDialog(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return showDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      builder: (dialogContext) {
-        return AlertDialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          backgroundColor: context.colors.surface,
-          title: Text(
-            'AMOR Premium',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: context.colors.textPrimary,
-            ),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'See who liked you and unlock more powerful matching features. Premium is coming soon ✨',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: context.colors.textSecondary,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => AppNavigator.pop(dialogContext),
-                        style: OutlinedButton.styleFrom(
-                          side: BorderSide(color: _premiumPink.withOpacity(0.6)),
-                          foregroundColor: _premiumPink,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(18)),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          textStyle: theme.textTheme.labelLarge
-                              ?.copyWith(fontWeight: FontWeight.w600),
-                        ),
-                        child: const Text('Notify Me'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextButton(
-                        onPressed: () => AppNavigator.pop(dialogContext),
-                        style: TextButton.styleFrom(
-                          foregroundColor: context.colors.textSecondary,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(18)),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          textStyle: theme.textTheme.labelLarge
-                              ?.copyWith(fontWeight: FontWeight.w500),
-                        ),
-                        child: const Text('Close'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
 }
+
 
 // ─── Shimmer Loading Row ───────────────────────────────────────────────────────
 

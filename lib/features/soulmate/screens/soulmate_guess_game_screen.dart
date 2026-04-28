@@ -20,7 +20,7 @@ import '../services/soulmate_guess_service.dart';
 import '../services/soulmate_service.dart';
 import '../widgets/wrong_selection_banner.dart';
 import '../widgets/success_selection_banner.dart';
-
+import '../../premium/services/premium_service.dart';
 class SoulmateGuessGameScreen extends StatefulWidget {
   const SoulmateGuessGameScreen({
     super.key,
@@ -593,10 +593,13 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
                               _buildCircularLayout(),
                               if (_hasGuessed && !_isCorrectGuess) ...[
                                 const SizedBox(height: 12),
-                                PremiumWrongBanner(
-                                  onKeepSwiping: _navigateToHome,
-                                  missedProfile: _soulmateCandidate,
+                                if (!PremiumService.instance.isPremium)
+                                  PremiumWrongBanner(
+                                    onKeepSwiping: _navigateToHome,
+                                    missedProfile: _soulmateCandidate,
                                 ),
+                                
+                                  
                               ],
                               if (_hasGuessed && _isCorrectGuess && _soulmateCandidate != null) ...[
                                 const SizedBox(height: 24),

@@ -12,6 +12,7 @@ import '../../../core/theme/theme_extensions.dart';
 import '../../../shared/services/user_service.dart';
 import '../../chats/screens/chats_screen.dart';
 import '../../interests/screens/interests_screen.dart';
+import '../../profile/screens/my_profile_screen.dart';
 import 'home_screen.dart';
 
 class MainTabsScreen extends StatefulWidget {
@@ -87,6 +88,10 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
         color: Colors.transparent,
         child: const ChatsScreen(),
       ),
+      Container(
+        color: Colors.transparent,
+        child: const MyProfileScreen(),
+      ),
     ];
 
     return WillPopScope(
@@ -153,7 +158,9 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
                   ),
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      final indicatorX = -1.0 + _currentIndex.toDouble();
+                      const totalTabs = 4;
+                      final indicatorX =
+                          -1.0 + (_currentIndex * (2.0 / (totalTabs - 1)));
 
                       return Stack(
                         alignment: Alignment.center,
@@ -209,6 +216,11 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
                                 icon: CupertinoIcons.chat_bubble,
                                 isSelected: _currentIndex == 2,
                                 onTap: () => _handleNavTap(2),
+                              ),
+                              _PremiumNavItem(
+                                icon: CupertinoIcons.person,
+                                isSelected: _currentIndex == 3,
+                                onTap: () => _handleNavTap(3),
                               ),
                             ],
                           ),

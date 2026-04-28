@@ -1,7 +1,10 @@
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import '../../profile/models/profile_model.dart';
+import '../../premium/services/paywall_service.dart';
+import '../../premium/services/premium_service.dart';
 import 'soulmate_service.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
@@ -851,12 +854,20 @@ class SoulmateGuessService {
   }
 
   /// Handle wrong guess - save state and lock game
-  Future<void> handleWrongGuess() async {
+  Future<void> handleWrongGuess({BuildContext? context}) async {
     try {
       final currentUid = _authService.currentUser?.uid;
       if (currentUid == null || _cachedSoulmateCandidate == null) {
         return;
       }
+
+      final canUseExtraGuess = PremiumService.instance.canUseExtraSoulmateGuess();
+      if (!canUseExtraGuess) {
+        
+        return; // 🔥 CRITICAL: stop execution
+      }
+
+      PremiumService.instance.consumeSoulmateGuess();
 
       final now = DateTime.now();
       final soulmateHash = await calculateSoulmateHash();

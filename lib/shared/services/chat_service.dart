@@ -1,5 +1,8 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import '../../features/premium/services/paywall_service.dart';
+import '../../features/premium/services/premium_service.dart';
 import 'auth_service.dart';
 import 'match_service.dart';
 
@@ -10,12 +13,14 @@ class ChatMessage {
     required this.text,
     required this.from,
     required this.createdAt,
+    required this.isSpark,
   });
 
   final String id;
   final String text;
   final String from;
   final DateTime createdAt;
+  final bool isSpark;
 }
 
 /// Service for managing chats and messages in Firestore
@@ -34,7 +39,12 @@ class ChatService {
   /// Send a message to a user
   /// Safe: handles errors gracefully, prevents crashes, retries on failure
   /// Phase-2: Enhanced with retry logic for better reliability
-  Future<bool> sendMessage(String otherUserId, String text) async {
+  Future<bool> sendMessage(
+    String otherUserId,
+    String text, {
+    BuildContext? context,
+    bool isSpark = false,
+  }) async {
     final currentUser = _authService.currentUser;
     if (currentUser == null) {
       return false; // Silently fail if no user
@@ -59,8 +69,42 @@ class ChatService {
     final clientNow = Timestamp.fromDate(now); // Client timestamp for instant UI
     final serverNow = FieldValue.serverTimestamp(); // Server timestamp for consistency
 
-    // Get match status once
+    // ── Step 1: Match status ────────────────────────────────────────────────
     final isMatched = await MatchService().areMatched(currentUid, otherUserId);
+
+    // ── Step 2: Determine spark status from Firestore (source of truth) ─────
+    // isSpark is NEVER set by the caller — it is derived strictly from message
+    // position. First message in a chat = spark; all subsequent = false.
+    final existingMessages = await _messagesCollection
+        .where('chatId', isEqualTo: chatId)
+        .limit(1)
+        .get();
+
+    final isFirstMessage = existingMessages.docs.isEmpty;
+    isSpark = isFirstMessage; // override whatever caller passed
+
+    // ── Step 3: Guard – unmatched users may only send the first message ──────
+    if (!isMatched && !isFirstMessage) {
+      return false; // Spark already sent; waiting for match
+    }
+
+    // ── Step 4: Quota / paywall checks ──────────────────────────────────────
+    if (isSpark) {
+      // Race-condition guard: check if a spark was already written to this
+      // specific pair (handles rapid double-tap or multi-device edge case).
+      final alreadySent = await hasSparkAlreadySent(otherUserId);
+      if (alreadySent) return false;
+
+      // Quota check: free users get exactly 1 total spark.
+      final canSend = await canSendSpark();
+      if (!canSend) {
+        await PaywallService.instance.showForDirectMessage();
+        return false;
+      }
+    }
+    // Note: direct-message credits (non-spark paid DMs) are not applicable
+    // here because unmatched users can only reach this point on the first
+    // message, which is always a spark. The block is preserved for future use.
 
     // Retry logic: attempt up to 3 times with exponential backoff
     int attempts = 0;
@@ -78,7 +122,7 @@ class ChatService {
           'from': currentUid,
           'to': otherUserId,
           'text': trimmedText,
-          
+          'isSpark': isSpark,
           // Optimistic timestamp for instant UI updates
           'createdAt': clientNow, // Client-side timestamp (instant)
           'serverCreatedAt': serverNow, // Server-side timestamp (consistency)
@@ -94,7 +138,7 @@ class ChatService {
           {
             'otherUserId': otherUserId,
             'lastMessage': trimmedText,
-
+            'isSpark': isSpark,
             // 🔥 THIS IS THE KEY: Both timestamps for instant UI + consistency
             'lastMessageAt': clientNow,        // instant UI (optimistic)
             'serverLastMessageAt': serverNow,  // eventual consistency
@@ -115,7 +159,7 @@ class ChatService {
           {
             'otherUserId': currentUid,
             'lastMessage': trimmedText,
-
+            'isSpark': isSpark,
             // 🔥 SAME HERE: Both timestamps for instant UI + consistency
             'lastMessageAt': clientNow,        // instant UI (optimistic)
             'serverLastMessageAt': serverNow,  // eventual consistency
@@ -127,6 +171,13 @@ class ChatService {
         );
 
         await batch.commit();
+        // Sparks do NOT consume direct-message credits. Spark quota is self-
+        // enforced: canSendSpark() queries whether a spark document exists, so
+        // the act of writing one is the consumption — no explicit call needed.
+        // Only future explicit paid DMs (non-spark, non-matched) consume credits.
+        if (!isMatched && !isSpark) {
+          PremiumService.instance.consumeDirectMessage();
+        }
         return true; // Success
       } catch (e) {
         attempts++;
@@ -289,6 +340,7 @@ class ChatService {
               text: data['text'] as String? ?? '',
               from: data['from'] as String? ?? '',
               createdAt: timestamp?.toDate() ?? DateTime.now(),
+              isSpark: data['isSpark'] as bool? ?? false,
             );
           } catch (e) {
             // Skip invalid messages
@@ -350,6 +402,40 @@ class ChatService {
     return getLastMessage(otherUserId).map((message) => message != null && message.isNotEmpty);
   }
 
+  Future<bool> canSendSpark() async {
+    final currentUser = _authService.currentUser;
+    if (currentUser == null) return false;
+
+    // Premium users → unlimited sparks
+    if (PremiumService.instance.isPremium) return true;
+
+    // Free users → exactly 1 spark lifetime across ALL chats
+    final snapshot = await _messagesCollection
+        .where('from', isEqualTo: currentUser.uid)
+        .where('isSpark', isEqualTo: true)
+        .limit(2) // Fetch 2 so we can distinguish 0 / 1 / 1+ without count()
+        .get();
+
+    // Allow if no spark has ever been sent by this user
+    return snapshot.docs.isEmpty;
+  }
+
+  Future<bool> hasSparkAlreadySent(String otherUserId) async {
+    final currentUser = _authService.currentUser;
+    if (currentUser == null) return false;
+
+    final currentUid = currentUser.uid;
+
+    final snapshot = await _messagesCollection
+        .where('from', isEqualTo: currentUid)
+        .where('to', isEqualTo: otherUserId)
+        .where('isSpark', isEqualTo: true)
+        .limit(1)
+        .get();
+
+    return snapshot.docs.isNotEmpty;
+  }
+
   /// Get all chats for the current user
   /// ✅ TEMPORARY WORKAROUND: Manual sorting while fixing Firestore index issue
   Stream<List<Map<String, dynamic>>> getChats() {
@@ -381,6 +467,7 @@ class ChatService {
               'lastMessageAt': lastMessageAt,
               'serverLastMessageAt': data['serverLastMessageAt'],
               'unreadCount': data['unreadCount'] ?? 0,
+              'isSpark': data['isSpark'] ?? false,
               'isMatched': isMatched,
             });
           }
