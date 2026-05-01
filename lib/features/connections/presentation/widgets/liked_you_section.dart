@@ -3,8 +3,10 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:love_battle/core/navigation/app_navigator.dart';
 import '../../../premium/services/paywall_service.dart';
+import '../../../premium/services/premium_service.dart';
 import '../../../../core/theme/theme_extensions.dart';
 import '../../../../features/profile/models/profile_model.dart';
+import '../../../../features/profile/screens/profile_preview_screen.dart';
 import '../../data/liked_you_repository.dart';
 
 class LikedYouSection extends StatelessWidget {
@@ -120,6 +122,7 @@ class LikedYouSection extends StatelessWidget {
     final visibleUsers = users.take(_maxVisible).toList();
     final overflow = users.length - _maxVisible;
     final itemCount = visibleUsers.length + (overflow > 0 ? 1 : 0);
+    final isPremium = PremiumService.instance.isPremium;
 
     return SizedBox(
       height: 72,
@@ -137,9 +140,21 @@ class LikedYouSection extends StatelessWidget {
               onTap: () => PaywallService.instance.showForLikes(context),
             );
           }
-          final imageUrl = visibleUsers[index].photoUrls.isNotEmpty
-              ? visibleUsers[index].photoUrls.first
-              : '';
+          final user = visibleUsers[index];
+          final imageUrl =
+              user.photoUrls.isNotEmpty ? user.photoUrls.first : '';
+          if (isPremium) {
+            return _ClearAvatar(
+              imageUrl: imageUrl,
+              onTap: () => AppNavigator.push(
+                context,
+                ProfilePreviewScreen(
+                  profile: user,
+                  fromLikedYou: true,
+                ),
+              ),
+            );
+          }
           return _BlurredAvatar(
             imageUrl: imageUrl,
             onTap: () => PaywallService.instance.showForLikes(context),
@@ -344,6 +359,63 @@ class _OverflowBadgeState extends State<_OverflowBadge>
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+// ─── Clear Avatar (Premium) ────────────────────────────────────────────────────
+
+class _ClearAvatar extends StatelessWidget {
+  final VoidCallback onTap;
+  final String imageUrl;
+
+  const _ClearAvatar({required this.onTap, required this.imageUrl});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 60,
+      height: 60,
+      child: Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: LikedYouSection._premiumPink.withOpacity(0.16),
+              blurRadius: 10,
+              spreadRadius: 0,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: ClipOval(
+          child: _TappableScale(
+            onTap: onTap,
+            child: _buildImage(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildImage() {
+    if (imageUrl.isEmpty) {
+      return ColoredBox(
+        color: Colors.grey.shade300,
+        child: Icon(Icons.person, color: Colors.grey.shade500),
+      );
+    }
+    return Image.network(
+      imageUrl,
+      fit: BoxFit.cover,
+      filterQuality: FilterQuality.low,
+      gaplessPlayback: true,
+      loadingBuilder: (context, child, progress) =>
+          progress == null ? child : ColoredBox(color: Colors.grey.shade200),
+      errorBuilder: (context, error, _) => ColoredBox(
+        color: Colors.grey.shade300,
+        child: Icon(Icons.person, color: Colors.grey.shade500),
       ),
     );
   }

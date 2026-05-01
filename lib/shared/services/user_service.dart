@@ -111,6 +111,9 @@ class UserService {
         userData['createdAt'] = FieldValue.serverTimestamp();
         userData['lastActiveAt'] = FieldValue.serverTimestamp();
         userData['onboardingStep'] = 'gender';
+        userData['isPremium'] = false;
+        userData['plan'] = 'free';
+        userData['premiumExpiry'] = null;
         userData.addAll(_getDefaultFlags());
         // If gender wasn't provided, set defaults for new users
         if (gender == null) {

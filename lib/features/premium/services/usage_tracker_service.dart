@@ -1,4 +1,3 @@
-import '../data/models/premium_model.dart';
 import 'premium_service.dart';
 
 class UsageTrackerService {
@@ -8,17 +7,13 @@ class UsageTrackerService {
 
   final PremiumService _premiumService = PremiumService.instance;
 
+  // 🔒 Deprecated: handled by PremiumService now
   void resetDailyLimits() {
-    final current = _premiumService.isPremium
-        ? const PremiumModel.premiumDefaults()
-        : const PremiumModel.freeDefaults();
-    _premiumService.setPremiumState(current);
+    // intentionally empty
   }
 
+  // 🔒 Deprecated: handled by PremiumService now
   void resetGameLimits() {
-    final current = _premiumService.isPremium
-        ? const PremiumModel.premiumDefaults()
-        : const PremiumModel.freeDefaults();
-    _premiumService.setPremiumState(current);
+    // intentionally empty
   }
 }

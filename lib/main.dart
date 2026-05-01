@@ -14,6 +14,7 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
 import 'core/ui/global_background.dart';
 import 'screens/boot_shell_screen.dart';
+import 'features/premium/services/premium_service.dart';
 import 'shared/services/auth_service.dart';
 import 'shared/services/presence_service.dart';
 import 'shared/services/chat_service.dart';
@@ -106,6 +107,14 @@ class _AmorAppState extends State<AmorApp> {
         _hasHandledLogoutRedirect = false;
         PresenceService().initialize();
 
+        Future.microtask(() async {
+          try {
+            await PremiumService.instance.loadFromFirebase();
+          } catch (e) {
+            debugPrint("Premium sync error (auth): $e");
+          }
+        });
+
         // 🚀 LATE RESOLVE SAFETY NET
         //
         // Guards the edge case where authStateChanges().first resolved null
@@ -131,6 +140,8 @@ class _AmorAppState extends State<AmorApp> {
         }
       }
     });
+
+    
   }
 
   // Only runs migration once per install
@@ -175,6 +186,8 @@ class _AmorAppState extends State<AmorApp> {
       if (mounted) setState(() {});
       return;
     }
+
+    await PremiumService.instance.loadFromFirebase();
 
     // ✅ User confirmed logged in — safe to initialize presence now
     PresenceService().initialize();

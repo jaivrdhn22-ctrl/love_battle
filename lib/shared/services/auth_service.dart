@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:love_battle/features/premium/services/premium_service.dart';
 /// Service for handling Firebase Authentication
 /// 
 /// Handles:
@@ -79,6 +80,7 @@ class AuthService {
       // 🔥 STEP 2: save login state locally
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('isLoggedIn', true);
+      await PremiumService.instance.loadFromFirebase();
 
     // 🔥 STEP 3: return result
     return userCredential;

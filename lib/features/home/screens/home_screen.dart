@@ -16,6 +16,7 @@ import '../../../features/chats/screens/chat_detail_screen.dart';
 import '../../../features/destiny/destiny_queue_service.dart';
 import '../../../features/destiny/destiny_popup_screen.dart';
 import '../../../features/matches/widgets/soulmate_popup.dart';
+import '../../../features/premium/services/paywall_service.dart';
 import '../../../features/profile/models/profile_model.dart';
 import '../../../features/profile/screens/full_profile_screen.dart';
 import '../../../features/soulmate/services/soulmate_guess_service.dart';
@@ -308,12 +309,31 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openSparkFromTop() async {
-    if (_profiles.isEmpty) return;
+    final hasProfiles = _isFemale
+        ? (_recommendedProfiles.isNotEmpty || _profiles.isNotEmpty)
+        : _profiles.isNotEmpty;
+    if (!hasProfiles) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("No profile available")),
+      );
+      return;
+    }
 
     final profile = _activeProfile;
-    if (profile == null) return;
+    if (profile == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Please wait a moment")),
+      );
+      return;
+    }
 
     final controller = TextEditingController();
+
+    final canSend = await ChatService().canSendSpark();
+    if (!canSend) {
+      await PaywallService.instance.showForDirectMessage();
+      return;
+    }
 
     final message = await showDialog<String>(
       context: context,
@@ -345,13 +365,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (message == null || message.isEmpty) return;
 
-    final alreadySent = await ChatService().hasSparkAlreadySent(profile.id);
-    if (alreadySent) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Spark already sent')),
-      );
-      return;
-    }
+    
 
     final success = await ChatService().sendMessage(
       profile.id,
@@ -359,10 +373,14 @@ class _HomeScreenState extends State<HomeScreen> {
       isSpark: true,
     );
 
-    if (!success) return;
-
-    _swipeKey.currentState?.triggerLikeFromOutside();
-    
+    if (!success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("You can't send a Spark right now"),
+        ),
+      );
+      return;
+    }
 
     AppNavigator.pushNamed(
       context,
@@ -470,6 +488,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 onProfileChanged: (profile) {
                   _activeProfile = profile;
                 },
+                onSparkTap: _openSparkFromTop,
               ),
             ),
 
@@ -536,9 +555,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                       ),
-                      _SparkTopButton(
-                        onTap: _openSparkFromTop,
-                      ),
                     ],
                   ),
                 ),
@@ -604,6 +620,7 @@ class _FullScreenSwipeView extends StatefulWidget {
     required this.musicButtonKey,
     required this.isPopupShowing,
     required this.setPopupShowing,
+    required this.onSparkTap,
     this.onProfileChanged,
   });
 
@@ -613,7 +630,9 @@ class _FullScreenSwipeView extends StatefulWidget {
   final GlobalKey<ExpandableMusicButtonState> musicButtonKey;
   final bool Function() isPopupShowing;
   final ValueChanged<bool> setPopupShowing;
+  final Future Function()? onSparkTap;
   final ValueChanged<AmityProfile>? onProfileChanged;
+
   @override
   State<_FullScreenSwipeView> createState() => _FullScreenSwipeViewState();
 }
@@ -998,6 +1017,10 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
 
     final tilt = (_dragX / 380).clamp(-0.25, 0.25);
     final scale = (1 - (_dragX.abs() / 1000)).clamp(0.96, 1.0);
+    final sharedTransform = Matrix4.identity()
+      ..translate(_dragX)
+      ..rotateZ(tilt)
+      ..scale(scale);
     final screenWidth = MediaQuery.sizeOf(context).width;
     final dragPercent = (_dragX.abs() / screenWidth).clamp(0.0, 1.0);
     final nextCardScale = 0.95 + (0.05 * dragPercent);
@@ -1024,19 +1047,19 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
 
               // Swipeable profile card - content-driven, scrollable
               GestureDetector(
+                behavior: HitTestBehavior.translucent,
                 onPanUpdate: (details) {
                   if (_isAnimatingSwipe) return;
                   setState(() {
-                    _dragX += details.delta.dx * 0.85;
+                    if (details.delta.dx.abs() > 2) {
+                      _dragX += details.delta.dx * 0.85;
+                    }
                   });
                 },
                 onPanEnd: (details) => _onPanEnd(activeProfile, details),
                 child: Transform(
                   alignment: Alignment.center,
-                  transform: Matrix4.identity()
-                    ..translate(_dragX)
-                    ..rotateZ(tilt)
-                    ..scale(scale),
+                  transform: sharedTransform,
                   child: Container(
                     key: ValueKey(activeProfile.id),
                     child: AnimatedContainer(
@@ -1053,11 +1076,59 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
                           ),
                         ],
                       ),
-                      child: PremiumProfileCard(
-                        profile: activeProfile,
-                        onScrollProgress: (progress) {
-                          _scrollProgress.value = progress;
+                      child: Stack(
+                        children: [
+                          PremiumProfileCard(
+                            profile: activeProfile,
+                            onScrollProgress: (progress) {
+                              _scrollProgress.value = progress;
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
+              Transform(
+                alignment: Alignment.center,
+                transform: sharedTransform,
+                child: Align(
+                  alignment: Alignment.topRight,
+                  child: SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 80, right: 20),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          debugPrint("⚡ Spark tapped");
+                          if (!_isAnimatingSwipe && widget.onSparkTap != null) {
+                            widget.onSparkTap!();
+                          }
                         },
+                        child: Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              colors: [Colors.pink, Colors.purple],
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.pink.withOpacity(0.4),
+                                blurRadius: 16,
+                                offset: Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: Icon(
+                            Icons.flash_on,
+                            color: Colors.white,
+                            size: 24,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -1195,6 +1266,7 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
                   );
                 },
               ),
+
             ],
           )
         : Center(

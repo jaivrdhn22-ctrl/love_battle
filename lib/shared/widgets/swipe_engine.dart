@@ -33,6 +33,7 @@ class SwipeEngine extends StatefulWidget {
     required this.profiles,
     required this.onProfileTap,
     required this.onSwipe,
+    this.onSparkTap,
     this.title = 'Discover',
     this.subtitle = 'Swipe right to Like, left to Pass. Mutual matches unlock chat.',
   });
@@ -40,6 +41,7 @@ class SwipeEngine extends StatefulWidget {
   final List<AmityProfile> profiles;
   final ValueChanged<AmityProfile> onProfileTap;
   final VoidCallback onSwipe;
+  final VoidCallback? onSparkTap;
   final String title;
   final String subtitle;
 
@@ -550,6 +552,7 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
                         child: Dismissible(
                           key: ValueKey(activeProfile.id),
                           direction: DismissDirection.horizontal,
+                          behavior: HitTestBehavior.deferToChild,
                           background: _SwipeBackground(
                             icon: Icons.favorite_rounded,
                             label: 'Like',
@@ -593,10 +596,57 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
                               }
                             }
                           },
-                          child: _SwipeCard(
-                            profile: activeProfile,
-                            onProfileTap: () =>
-                                widget.onProfileTap(activeProfile),
+                          child: Stack(
+                            children: [
+                              // SWIPE CARD (gesture layer)
+                              Positioned.fill(
+                                child: _SwipeCard(
+                                  profile: activeProfile,
+                                  onProfileTap: () =>
+                                      widget.onProfileTap(activeProfile),
+                                ),
+                              ),
+
+                              // SPARK BUTTON (separate gesture layer ABOVE Dismissible)
+                              if (widget.onSparkTap != null)
+                                Positioned(
+                                  top: 64,
+                                  right: 16,
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(30),
+                                      onTap: () {
+                                        debugPrint("⚡ Spark tapped");
+                                        widget.onSparkTap!();
+                                      },
+                                      child: Container(
+                                        padding: const EdgeInsets.all(11),
+                                        decoration: BoxDecoration(
+                                          color: Colors.black.withOpacity(0.40),
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: Colors.white.withOpacity(0.20),
+                                            width: 0.6,
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black.withOpacity(0.25),
+                                              blurRadius: 12,
+                                              offset: Offset(0, 3),
+                                            ),
+                                          ],
+                                        ),
+                                        child: Icon(
+                                          Icons.auto_awesome_rounded,
+                                          color: Colors.white,
+                                          size: 18,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                       ),

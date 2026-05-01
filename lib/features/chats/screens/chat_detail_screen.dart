@@ -481,6 +481,7 @@ class _StableInputBarState extends State<_StableInputBar>
                   child: TextField(
                     controller: widget.controller,
                     focusNode: _focusNode,
+                    enabled: !widget.isLocked,
                     readOnly: widget.isLocked, // Prevents keyboard from opening when locked
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) {
@@ -502,7 +503,7 @@ class _StableInputBarState extends State<_StableInputBar>
                     ),
                     decoration: InputDecoration(
                       hintText: widget.isLocked
-                          ? '⏳  Waiting for response…'
+                          ? 'Waiting for response...'
                           : widget.hintText,
                       hintStyle: AppThemeKit.placeholderText(context).copyWith(
                         fontSize: 15,
@@ -953,18 +954,20 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
   final TypingService _typingService = TypingService();
 
   bool _isSending = false;
+  bool _isAcceptingSpark = false;
   bool _showOnlineStatus = true;
   bool _isLoadingPrefs = true;
   bool _isNearBottom = true;
   bool _wasTypingBefore = false;
   bool _isMatched = false;
+  bool _isSparkPending = false;
   String? _lastMessageId;
   String? _lastIncomingNotifyMessageId;
   late final TextEditingController _inputController;
   String? _currentChatId;
   bool _hasInitializedMessageBaseline = false;
   bool _isAppResumed = true;
-  int _messageCount = 0;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _chatMetaSub;
 
   // Track which message IDs have already been rendered (no re-animate)
   final Set<String> _renderedMessageIds = {};
@@ -986,6 +989,27 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     _scroll.addListener(_onScroll);
     _markChatAsRead();
     _checkMatchStatus();
+    _subscribeToChatMeta();
+  }
+
+  void _subscribeToChatMeta() {
+    final currentUid = _authService.currentUser?.uid;
+    if (currentUid == null) return;
+
+    final otherUserId = widget.args.profile.id;
+    _chatMetaSub?.cancel();
+    _chatMetaSub = FirebaseFirestore.instance
+        .collection('userChats')
+        .doc(currentUid)
+        .collection('chats')
+        .doc(otherUserId)
+        .snapshots()
+        .listen((snap) {
+      final data = snap.data();
+      final isSparkPending = data?['isSparkPending'] == true;
+      if (!mounted || isSparkPending == _isSparkPending) return;
+      setState(() => _isSparkPending = isSparkPending);
+    });
   }
 
   void _onScroll() {
@@ -1031,12 +1055,54 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
 
   // ── Spark: accept → create match, update state in-place ──
   Future<void> _acceptSpark() async {
-    if (_isMatched) return;
+    if (_isMatched || _isAcceptingSpark) return;
     final currentUid = _authService.currentUser?.uid;
     if (currentUid == null) return;
+    final otherUserId = widget.args.profile.id;
+    setState(() => _isAcceptingSpark = true);
     try {
-      await MatchService().createMatch(currentUid, widget.args.profile.id);
-      if (mounted) setState(() => _isMatched = true);
+      // Idempotent by design: MatchService uses a deterministic matchId + transaction.
+      await MatchService().createMatch(currentUid, otherUserId);
+
+      // Update both users' chat docs so chat lists & detail state stay consistent.
+      final firestore = FirebaseFirestore.instance;
+      final batch = firestore.batch();
+
+      final myChatRef = firestore
+          .collection('userChats')
+          .doc(currentUid)
+          .collection('chats')
+          .doc(otherUserId);
+      final theirChatRef = firestore
+          .collection('userChats')
+          .doc(otherUserId)
+          .collection('chats')
+          .doc(currentUid);
+
+      batch.set(
+        myChatRef,
+        {
+          'isMatched': true,
+          'isSparkPending': false,
+        },
+        SetOptions(merge: true),
+      );
+      batch.set(
+        theirChatRef,
+        {
+          'isMatched': true,
+          'isSparkPending': false,
+        },
+        SetOptions(merge: true),
+      );
+
+      await batch.commit();
+
+      if (mounted) {
+        setState(() {
+          _isMatched = true;
+        });
+      }
     } catch (e) {
       if (mounted) {
         HapticFeedback.heavyImpact();
@@ -1051,6 +1117,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
           ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _isAcceptingSpark = false);
     }
   }
 
@@ -1089,6 +1157,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _chatMetaSub?.cancel();
     if (_currentChatId != null) {
       final currentUid = _authService.currentUser?.uid;
       if (currentUid != null) {
@@ -1155,7 +1224,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
 
   // ── Computed: input is locked when a spark has been sent but not yet ────
   // accepted. Prevents any further typing or sending until matched.
-  bool get _isInputLocked => !_isMatched && _messageCount > 0;
+  bool get _isInputLocked => !_isMatched && _isSparkPending;
 
   Future<void> _send() async {
     if (_isSending || _isInputLocked) return; // Deterministic double-send guard
@@ -1277,7 +1346,6 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                     }
 
                     final messages = snapshot.data ?? [];
-                    _messageCount = messages.length;
 
                     // Sender/receiver identity is derived solely from the FIRST message.
                     // Never inferred from a later message, local state, or the isSpark param

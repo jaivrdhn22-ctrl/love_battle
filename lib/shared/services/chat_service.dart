@@ -81,7 +81,9 @@ class ChatService {
         .get();
 
     final isFirstMessage = existingMessages.docs.isEmpty;
-    isSpark = isFirstMessage; // override whatever caller passed
+    if (isSpark && !isFirstMessage) {
+      return false; // Prevent fake sparks after first message
+    }
 
     // ── Step 3: Guard – unmatched users may only send the first message ──────
     if (!isMatched && !isFirstMessage) {
@@ -96,7 +98,7 @@ class ChatService {
       if (alreadySent) return false;
 
       // Quota check: free users get exactly 1 total spark.
-      final canSend = await canSendSpark();
+      final canSend = await canSendSpark(otherUserId);
       if (!canSend) {
         await PaywallService.instance.showForDirectMessage();
         return false;
@@ -127,6 +129,17 @@ class ChatService {
           'createdAt': clientNow, // Client-side timestamp (instant)
           'serverCreatedAt': serverNow, // Server-side timestamp (consistency)
         });
+
+        // Also create/update a like document atomically with the message write
+        batch.set(
+          _firestore.collection('likes').doc('${currentUid}_$otherUserId'),
+          {
+            'fromUid': currentUid,
+            'toUid': otherUserId,
+            'createdAt': serverNow,
+          },
+          SetOptions(merge: true),
+        );
         
         // 2. Update sender's chat list with optimistic timestamp and match status
         batch.set(
@@ -139,6 +152,7 @@ class ChatService {
             'otherUserId': otherUserId,
             'lastMessage': trimmedText,
             'isSpark': isSpark,
+            'isSparkPending': isSpark && !isMatched,
             // 🔥 THIS IS THE KEY: Both timestamps for instant UI + consistency
             'lastMessageAt': clientNow,        // instant UI (optimistic)
             'serverLastMessageAt': serverNow,  // eventual consistency
@@ -160,6 +174,7 @@ class ChatService {
             'otherUserId': currentUid,
             'lastMessage': trimmedText,
             'isSpark': isSpark,
+            'isSparkPending': isSpark && !isMatched,
             // 🔥 SAME HERE: Both timestamps for instant UI + consistency
             'lastMessageAt': clientNow,        // instant UI (optimistic)
             'serverLastMessageAt': serverNow,  // eventual consistency
@@ -402,7 +417,7 @@ class ChatService {
     return getLastMessage(otherUserId).map((message) => message != null && message.isNotEmpty);
   }
 
-  Future<bool> canSendSpark() async {
+  Future<bool> canSendSpark([String? otherUserId]) async {
     final currentUser = _authService.currentUser;
     if (currentUser == null) return false;
 
@@ -413,7 +428,7 @@ class ChatService {
     final snapshot = await _messagesCollection
         .where('from', isEqualTo: currentUser.uid)
         .where('isSpark', isEqualTo: true)
-        .limit(2) // Fetch 2 so we can distinguish 0 / 1 / 1+ without count()
+        .limit(1)
         .get();
 
     // Allow if no spark has ever been sent by this user
@@ -434,6 +449,68 @@ class ChatService {
         .get();
 
     return snapshot.docs.isNotEmpty;
+  }
+
+  Future<void> ignoreSpark(String otherUserId) async {
+    final currentUser = _authService.currentUser;
+    if (currentUser == null) return;
+
+    final currentUid = currentUser.uid;
+    if (otherUserId.isEmpty || otherUserId == currentUid) return;
+
+    final sortedUids = [currentUid, otherUserId]..sort();
+    final chatId = '${sortedUids[0]}_${sortedUids[1]}';
+
+    final currentUserChatRef = _firestore
+        .collection('userChats')
+        .doc(currentUid)
+        .collection('chats')
+        .doc(otherUserId);
+    final otherUserChatRef = _firestore
+        .collection('userChats')
+        .doc(otherUserId)
+        .collection('chats')
+        .doc(currentUid);
+
+    const pageSize = 500;
+    DocumentSnapshot<Map<String, dynamic>>? lastDoc;
+    bool isFirstBatch = true;
+
+    while (true) {
+      Query<Map<String, dynamic>> query = _messagesCollection
+          .where('chatId', isEqualTo: chatId)
+          .orderBy(FieldPath.documentId)
+          .limit(pageSize);
+
+      if (lastDoc != null) {
+        query = query.startAfterDocument(lastDoc);
+      }
+
+      final snapshot = await query.get();
+      if (snapshot.docs.isEmpty) {
+        if (isFirstBatch) {
+          final batch = _firestore.batch();
+          batch.delete(currentUserChatRef);
+          batch.delete(otherUserChatRef);
+          await batch.commit();
+        }
+        break;
+      }
+
+      final batch = _firestore.batch();
+      for (final doc in snapshot.docs) {
+        batch.delete(doc.reference);
+      }
+
+      if (isFirstBatch) {
+        batch.delete(currentUserChatRef);
+        batch.delete(otherUserChatRef);
+        isFirstBatch = false;
+      }
+
+      await batch.commit();
+      lastDoc = snapshot.docs.last;
+    }
   }
 
   /// Get all chats for the current user
