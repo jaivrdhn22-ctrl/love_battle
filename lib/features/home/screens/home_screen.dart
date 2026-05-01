@@ -329,23 +329,40 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final controller = TextEditingController();
 
-    final canSend = await ChatService().canSendSpark();
-    if (!canSend) {
-      await PaywallService.instance.showForDirectMessage();
-      return;
-    }
-
     final message = await showDialog<String>(
       context: context,
       builder: (context) {
         return AlertDialog(
           title: const Text('Send Spark 🔥'),
-          content: TextField(
-            controller: controller,
-            maxLength: 120,
-            decoration: const InputDecoration(
-              hintText: 'Say something special...',
-            ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: controller,
+                maxLength: 120,
+                decoration: const InputDecoration(
+                  hintText: 'Say something special...',
+                ),
+              ),
+              const SizedBox(height: 8),
+              FutureBuilder<int>(
+                future: ChatService().getRemainingSparks(),
+                builder: (context, snapshot) {
+                  final remaining = snapshot.data ?? 0;
+
+                  return Text(
+                    remaining == 0
+                        ? 'No Sparks left. Upgrade to Premium 🔥'
+                        : '$remaining Sparks left this month',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: remaining == 0 ? Colors.red : Colors.grey.shade600,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
           actions: [
             TextButton(
@@ -354,7 +371,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             ElevatedButton(
               onPressed: () {
-                Navigator.pop(context, controller.text.trim());
+                _handleSparkSend(context, controller);
               },
               child: const Text('Send'),
             ),
@@ -387,6 +404,20 @@ class _HomeScreenState extends State<HomeScreen> {
       AppRoutes.chatDetail,
       arguments: ChatDetailArgs(profile: profile),
     );
+  }
+
+  Future<void> _handleSparkSend(
+    BuildContext context,
+    TextEditingController controller,
+  ) async {
+    final canSend = await ChatService().canSendSpark();
+
+    if (!canSend) {
+      await PaywallService.instance.showForDirectMessage();
+      return;
+    }
+
+    Navigator.pop(context, controller.text.trim());
   }
 
   Widget _buildPremiumMyProfileAvatar({required VoidCallback onTap}) {

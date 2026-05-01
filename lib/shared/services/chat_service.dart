@@ -421,18 +421,78 @@ class ChatService {
     final currentUser = _authService.currentUser;
     if (currentUser == null) return false;
 
-    // Premium users → unlimited sparks
-    if (PremiumService.instance.isPremium) return true;
+    final uid = currentUser.uid;
 
-    // Free users → exactly 1 spark lifetime across ALL chats
-    final snapshot = await _messagesCollection
-        .where('from', isEqualTo: currentUser.uid)
-        .where('isSpark', isEqualTo: true)
-        .limit(1)
-        .get();
+    final isPremium = PremiumService.instance.isPremium;
+    final monthlyLimit = isPremium ? 10 : 3;
 
-    // Allow if no spark has ever been sent by this user
-    return snapshot.docs.isEmpty;
+    final now = DateTime.now();
+    final startOfMonth = DateTime(now.year, now.month, 1);
+
+    try {
+      final snapshot = await _messagesCollection
+          .where('from', isEqualTo: uid)
+          .where('isSpark', isEqualTo: true)
+          .get();
+
+      int used = 0;
+      for (final doc in snapshot.docs) {
+        final data = doc.data();
+        final serverTs = data['serverCreatedAt'] as Timestamp?;
+        final clientTs = data['createdAt'] as Timestamp?;
+        final ts = serverTs ?? clientTs;
+        if (ts == null) continue;
+        if (ts.toDate().isAfter(startOfMonth)) {
+          used++;
+        }
+      }
+
+      return used < monthlyLimit;
+    } catch (e) {
+      // Fail-safe: allow spark if query fails (e.g., missing index / transient error)
+      // ignore: avoid_print
+      print("🔥 Spark query error: $e");
+      return true;
+    }
+  }
+
+  Future<int> getRemainingSparks() async {
+    final currentUser = _authService.currentUser;
+    if (currentUser == null) return 0;
+
+    final uid = currentUser.uid;
+
+    final isPremium = PremiumService.instance.isPremium;
+    final monthlyLimit = isPremium ? 10 : 3;
+
+    final now = DateTime.now();
+    final startOfMonth = DateTime(now.year, now.month, 1);
+
+    try {
+      final snapshot = await _messagesCollection
+          .where('from', isEqualTo: uid)
+          .where('isSpark', isEqualTo: true)
+          .get();
+
+      int used = 0;
+      for (final doc in snapshot.docs) {
+        final data = doc.data();
+        final serverTs = data['serverCreatedAt'] as Timestamp?;
+        final clientTs = data['createdAt'] as Timestamp?;
+        final ts = serverTs ?? clientTs;
+        if (ts == null) continue;
+        if (ts.toDate().isAfter(startOfMonth)) {
+          used++;
+        }
+      }
+
+      return (monthlyLimit - used).clamp(0, monthlyLimit).toInt();
+    } catch (e) {
+      // Fail-safe: if query fails, assume nothing used so user isn't blocked.
+      // ignore: avoid_print
+      print("🔥 Spark query error: $e");
+      return monthlyLimit;
+    }
   }
 
   Future<bool> hasSparkAlreadySent(String otherUserId) async {
