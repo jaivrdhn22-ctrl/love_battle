@@ -17,10 +17,12 @@ import '../../../shared/widgets/amor_loader.dart';
 import '../../matches/widgets/soulmate_popup.dart';
 import '../../chats/screens/chat_detail_screen.dart';
 import '../services/soulmate_guess_service.dart';
+import '../../premium/services/paywall_service.dart';
 import '../services/soulmate_service.dart';
 import '../widgets/wrong_selection_banner.dart';
 import '../widgets/success_selection_banner.dart';
 import '../../premium/services/premium_service.dart';
+
 class SoulmateGuessGameScreen extends StatefulWidget {
   const SoulmateGuessGameScreen({
     super.key,
@@ -47,6 +49,8 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
   bool _hasGuessed = false;
   bool _isCorrectGuess = false;
   int? _selectedIndex;
+  bool _isBottomSheetOpen = false;
+  bool _isProcessingGuess = false;
 
   late AnimationController _celebrationController;
   late AnimationController _revealController;
@@ -174,9 +178,10 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
   }
 
   Future<void> _handleGuess(int index) async {
-    if (_hasGuessed || _gameProfiles == null || index >= _gameProfiles!.length) {
+    if (_isProcessingGuess || _hasGuessed || _isLoading || _gameProfiles == null || index >= _gameProfiles!.length) {
       return;
     }
+    _isProcessingGuess = true;
 
     final selectedProfile = _gameProfiles![index];
     final isCorrect = _guessService.isCorrectGuess(selectedProfile);
@@ -192,24 +197,146 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
 
     if (isCorrect) {
       await _guessService.handleCorrectGuess();
+      if (!mounted) return;
       _backgroundGlowController.forward();
       _blurReductionController.forward();
       await Future.delayed(const Duration(milliseconds: 400));
+      if (!mounted) return;
       _celebrationController.forward();
       await Future.delayed(const Duration(milliseconds: 600));
+      if (!mounted) return;
       _revealController.forward();
+      _isProcessingGuess = false;
     } else {
+      final isPremium = PremiumService.instance.isPremium;
+      final canRetry = isPremium && PremiumService.instance.canUseExtraSoulmateGuess();
+
+      await Future.delayed(const Duration(milliseconds: 400));
+      if (!mounted) return;
+
+      if (!isPremium) {
+        _isProcessingGuess = false;
+        PaywallService.instance.showForSoulmate(context);
+        return;
+      }
+
+      if (!canRetry) {
+        _isProcessingGuess = false;
+        PaywallService.instance.showForSoulmate(context);
+        return;
+      }
+
       await _guessService.handleWrongGuess();
+      if (!mounted) return;
+
+      // Premium user with remaining guesses -> consume exactly once, then show retry UX
+      PremiumService.instance.consumeSoulmateGuess();
+      _showRetryBottomSheet();
     }
   }
 
+  void _showRetryBottomSheet() {
+    if (!mounted || _isBottomSheetOpen) return;
+
+    _isBottomSheetOpen = true;
+    final guessesLeft = PremiumService.instance.soulmateGuessesLeft;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (_) {
+        return Container(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Drag handle
+              Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 20),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+
+              // Title
+              Text(
+                "Not your soulmate 💔",
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+
+              const SizedBox(height: 10),
+
+              // Subtitle
+              Text(
+                guessesLeft > 0
+                    ? "You still have $guessesLeft chance${guessesLeft == 1 ? '' : 's'} to find your soulmate 💫"
+                    : "No guesses left this month",
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+
+              const SizedBox(height: 24),
+
+              // CTA
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    
+                    HapticFeedback.lightImpact();
+                    Navigator.pop(context);
+                    _retryGame();
+                  },
+                  child: const Text("Try Again"),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    ).whenComplete(() {
+      _isBottomSheetOpen = false;
+      _isProcessingGuess = false;    
+    });
+  }
+
+  void _retryGame() {
+    setState(() {
+      _hasGuessed = false;
+      _selectedIndex = null;
+      _isCorrectGuess = false;
+      _isProcessingGuess = false;
+    });
+
+    _selectionController.reset();
+    _centerFocusController.reset();
+    _celebrationController.reset();
+    _revealController.reset();
+    _blurReductionController.reset();
+    _backgroundGlowController.reset();
+  }
+
   Future<void> _navigateToHome() async {
+    _guessService.startSession();
+    
     if (!mounted) return;
 
     final userData = await _userService.getCurrentUserData();
+    if (!mounted) return;
+
     final gender = userData?['gender']?.toString() ?? 'female';
 
-    AppNavigator.pop(context);
+    if (!mounted) return;
     AppNavigator.pushReplacementNamed(
       context,
       AppRoutes.home,
@@ -220,9 +347,11 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
   Future<void> _handleLike(AmityProfile profile) async {
     try {
       await _likeService.handleLike(profile.id);
+      if (!mounted) return;
 
       final currentUid = _authService.currentUser?.uid ?? '';
       final matched = await _matchService.areMatched(currentUid, profile.id);
+      if (!mounted) return;
 
       socialState.like(profile);
       if (matched && !socialState.matchedIds.contains(profile.id)) {
@@ -233,6 +362,8 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
         if (matched) {
           try {
             final currentUserData = await _userService.getCurrentUserData();
+            if (!mounted) return;
+
             final currentUserPhotos = currentUserData?['photos'];
             final currentUserPhoto = currentUserPhotos is List &&
                     currentUserPhotos.isNotEmpty
@@ -249,6 +380,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
                 currentUid,
                 profile.id,
               );
+              if (!mounted) return;
               compatibility = compatValue;
 
               if (compatValue >= 90) {
@@ -257,6 +389,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
                   currentUid,
                   profile.id,
                 );
+                if (!mounted) return;
                 shouldShowSoulmatePopup = !alreadyShown;
               }
             } catch (e) {
@@ -265,8 +398,11 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
               shouldShowSoulmatePopup = false;
             }
 
+            if (!mounted) return;
+
             if (isSoulmate && shouldShowSoulmatePopup) {
               await SoulmateService.markSoulmatePopupAsShown(currentUid, profile.id);
+              if (!mounted) return;
 
               final soulmateCompatibility = compatibility ?? 90;
               await showDialog(
@@ -291,6 +427,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
                 ),
               );
             } else {
+              if (!mounted) return;
               await showDialog(
                 context: context,
                 barrierDismissible: false,
@@ -315,8 +452,11 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
               );
             }
           } catch (e) {
+            if (!mounted) return;
             try {
               final currentUserData = await _userService.getCurrentUserData();
+              if (!mounted) return;
+
               final currentUserPhotos = currentUserData?['photos'];
               final currentUserPhoto = currentUserPhotos is List &&
                       currentUserPhotos.isNotEmpty
@@ -429,7 +569,10 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
               ),
               const SizedBox(height: 24),
               FilledButton.icon(
-                onPressed: () => AppNavigator.pop(context),
+                onPressed: () {
+                  _guessService.startSession();
+                  AppNavigator.pop(context);
+                },
                 icon: const Icon(Icons.arrow_back_rounded),
                 label: const Text('Continue Browsing'),
                 style: FilledButton.styleFrom(
@@ -460,174 +603,189 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        title: const Text('Soulmate Game'),
-        centerTitle: true,
+    final isPremium = PremiumService.instance.isPremium;
+    final guessesLeft = PremiumService.instance.soulmateGuessesLeft;
+
+    return WillPopScope(
+      onWillPop: () async {
+       
+        final isPremiumUser = PremiumService.instance.isPremium;
+        if (isPremiumUser) {
+          await _navigateToHome();
+          return false;
+        }
+        return true;
+      },
+      child: Scaffold(
         backgroundColor: Colors.transparent,
-        elevation: 0,
-      ),
-      extendBodyBehindAppBar: true,
-      body: AnimatedBuilder(
-        animation: _breathing,
-        builder: (context, child) {
-          final isDark = Theme.of(context).brightness == Brightness.dark;
-          return Container(
-            decoration: BoxDecoration(
-              color: isDark ? context.colors.background : null,
-              gradient: isDark
-                  ? LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        context.colors.background,
-                        context.colors.accentGradient.colors.first.withOpacity(0.14),
-                        context.colors.background,
-                      ],
-                    )
-                  : LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color.lerp(
-                          const Color(0xFFFFF0F5),
-                          const Color(0xFFFDE8F0),
-                          _breathing.value * 0.4,
-                        )!,
-                        const Color(0xFFF3E5F5),
-                        Colors.white,
-                      ],
-                      stops: const [0.0, 0.45, 1.0],
-                    ),
-            ),
-            child: child,
-          );
-        },
-        child: Stack(
-          children: [
-            // Glow blob 1 — top right
-            Positioned(
-              top: -60,
-              right: -60,
-              width: 260,
-              height: 260,
-              child: AnimatedBuilder(
-                animation: _breathing,
-                builder: (context, _) => Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        AppThemeKit.rosePink.withOpacity(0.09 + 0.03 * _breathing.value),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
+        appBar: AppBar(
+          title: const Text('Soulmate Game'),
+          centerTitle: true,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+        ),
+        extendBodyBehindAppBar: true,
+        body: AnimatedBuilder(
+          animation: _breathing,
+          builder: (context, child) {
+            final isDark = Theme.of(context).brightness == Brightness.dark;
+            return Container(
+              decoration: BoxDecoration(
+                color: isDark ? context.colors.background : null,
+                gradient: isDark
+                    ? LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          context.colors.background,
+                          context.colors.accentGradient.colors.first.withOpacity(0.14),
+                          context.colors.background,
+                        ],
+                      )
+                    : LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color.lerp(
+                            const Color(0xFFFFF0F5),
+                            const Color(0xFFFDE8F0),
+                            _breathing.value * 0.4,
+                          )!,
+                          const Color(0xFFF3E5F5),
+                          Colors.white,
+                        ],
+                        stops: const [0.0, 0.45, 1.0],
+                      ),
               ),
-            ),
-            // Glow blob 2 — bottom left
-            Positioned(
-              bottom: -80,
-              left: -80,
-              width: 300,
-              height: 300,
-              child: AnimatedBuilder(
-                animation: _breathing,
-                builder: (context, _) => Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        AppThemeKit.rosePink.withOpacity(0.07 + 0.02 * _breathing.value),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            // Focus lock dim overlay (only when guessed)
-            if (_hasGuessed)
-              Positioned.fill(
+              child: child,
+            );
+          },
+          child: Stack(
+            children: [
+              // Glow blob 1 — top right
+              Positioned(
+                top: -60,
+                right: -60,
+                width: 260,
+                height: 260,
                 child: AnimatedBuilder(
-                  animation: _selectionController,
+                  animation: _breathing,
                   builder: (context, _) => Container(
-                    color: Colors.black.withOpacity(0.07 * _selectionController.value),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          AppThemeKit.rosePink.withOpacity(0.09 + 0.03 * _breathing.value),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
-            SafeArea(
-              child: _isLoading
-                  ? const Center(child: AmorLoader())
-                  : _gameProfiles == null
-                      ? _buildErrorCard()
-                      : SingleChildScrollView(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              const SizedBox(height: 20),
-                              Text(
-                                'Pick 1 among 5',
-                                style: AppThemeKit.headlineMedium(context).copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: context.colors.textPrimary,
-                                  letterSpacing: 0.3,
+              // Glow blob 2 — bottom left
+              Positioned(
+                bottom: -80,
+                left: -80,
+                width: 300,
+                height: 300,
+                child: AnimatedBuilder(
+                  animation: _breathing,
+                  builder: (context, _) => Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          AppThemeKit.rosePink.withOpacity(0.07 + 0.02 * _breathing.value),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              // Focus lock dim overlay (only when guessed)
+              if (_hasGuessed)
+                Positioned.fill(
+                  child: AnimatedBuilder(
+                    animation: _selectionController,
+                    builder: (context, _) => Container(
+                      color: Colors.black.withOpacity(0.07 * _selectionController.value),
+                    ),
+                  ),
+                ),
+              SafeArea(
+                child: _isLoading
+                    ? const Center(child: AmorLoader())
+                    : _gameProfiles == null
+                        ? _buildErrorCard()
+                        : SingleChildScrollView(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const SizedBox(height: 20),
+                                Text(
+                                  'Pick 1 among 5',
+                                  style: AppThemeKit.headlineMedium(context).copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: context.colors.textPrimary,
+                                    letterSpacing: 0.3,
+                                  ),
+                                  textAlign: TextAlign.center,
                                 ),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                'You have 1 free guess. Tap a profile to reveal your destiny.',
-                                style: AppThemeKit.bodyMedium(context).copyWith(
-                                  color: context.colors.textSecondary,
-                                  fontWeight: FontWeight.w400,
-                                  letterSpacing: 0.2,
-                                  height: 1.4,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 32),
-                              _buildCircularLayout(),
-                              if (_hasGuessed && !_isCorrectGuess) ...[
                                 const SizedBox(height: 12),
-                                if (!PremiumService.instance.isPremium)
+                                Text(
+                                  isPremium
+                                      ? (guessesLeft > 0
+                                          ? 'You have $guessesLeft chance${guessesLeft == 1 ? '' : 's'} this month'
+                                          : 'No guesses left this month')
+                                      : 'You have 1 free guess. Tap a profile to reveal your destiny.',
+                                  style: AppThemeKit.bodyMedium(context).copyWith(
+                                    color: context.colors.textSecondary,
+                                    fontWeight: FontWeight.w400,
+                                    letterSpacing: 0.2,
+                                    height: 1.4,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 32),
+                                _buildCircularLayout(),
+                                if (_hasGuessed && !_isCorrectGuess) ...[
+                                  const SizedBox(height: 12),
                                   PremiumWrongBanner(
                                     onKeepSwiping: _navigateToHome,
                                     missedProfile: _soulmateCandidate,
-                                ),
-                                
-                                  
-                              ],
-                              if (_hasGuessed && _isCorrectGuess && _soulmateCandidate != null) ...[
-                                const SizedBox(height: 24),
-                                FadeTransition(
-                                  opacity: _revealOpacity,
-                                  child: SuccessSelectionBanner(
-                                    profile: _soulmateCandidate!,
-                                    onLike: () => _handleLike(_soulmateCandidate!),
-                                    onPass: () => _handlePass(_soulmateCandidate!),
                                   ),
+                                ],
+                                if (_hasGuessed && _isCorrectGuess && _soulmateCandidate != null) ...[
+                                  const SizedBox(height: 24),
+                                  FadeTransition(
+                                    opacity: _revealOpacity,
+                                    child: SuccessSelectionBanner(
+                                      profile: _soulmateCandidate!,
+                                      onLike: () => _handleLike(_soulmateCandidate!),
+                                      onPass: () => _handlePass(_soulmateCandidate!),
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 24),
+                                Text(
+                                  'This game returns whenever a new soulmate joins your universe.',
+                                  style: AppThemeKit.bodySmall(context).copyWith(
+                                    color: context.colors.textSecondary,
+                                    letterSpacing: 0.1,
+                                    height: 1.4,
+                                  ),
+                                  textAlign: TextAlign.center,
                                 ),
+                                const SizedBox(height: 140),
                               ],
-                              const SizedBox(height: 24),
-                              Text(
-                                'This game returns whenever a new soulmate joins your universe.',
-                                style: AppThemeKit.bodySmall(context).copyWith(
-                                  color: context.colors.textSecondary,
-                                  letterSpacing: 0.1,
-                                  height: 1.4,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 140),
-                            ],
+                            ),
                           ),
-                        ),
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -636,13 +794,11 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
   Widget _buildCircularLayout() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Circular layout origin — kept identical to previous geometry
         final stackCenterX = constraints.maxWidth / 2;
         const stackCenterY = 200.0;
         const cardHalf = 55.0;
         const radius = 98.6;
 
-        // Pre-compute all 5 circular positions once
         final circularPositions = List.generate(5, (index) {
           final angle = (index * 2 * pi / 5) - (pi / 2);
           return Offset(
@@ -651,11 +807,9 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
           );
         });
 
-        // Center target: where the selected card flies to
         final targetLeft = stackCenterX - cardHalf;
         const targetTop = stackCenterY - cardHalf;
 
-        // Render order: non-selected first → selected card painted last (top z-index)
         final renderOrder = List<int>.generate(5, (i) => i);
         if (_selectedIndex != null) {
           renderOrder.remove(_selectedIndex!);
@@ -680,7 +834,6 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
                   final circularLeft = circularPositions[index].dx;
                   final circularTop = circularPositions[index].dy;
 
-                  // Selected card glides from circular position to center
                   final left = isSelected
                       ? circularLeft + (targetLeft - circularLeft) * t
                       : circularLeft;
@@ -688,15 +841,6 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
                       ? circularTop + (targetTop - circularTop) * t
                       : circularTop;
 
-                  // Outer wrapper scale — layered on top of _CircularProfileOption's
-                  // internal scale so the net result hits the target ranges.
-                  //
-                  // Selected (correct): internal peaks at 1.0+(0.15*celebScale) ≈ 1.15
-                  //   outer 1.0→1.07 → net ~1.22 max ✓
-                  // Selected (other):   internal peaks at 1.12
-                  //   outer 1.0→1.054 → net ~1.18 ✓
-                  // Non-selected:       internal drops scale to 0.92 via selectionOpacity path
-                  //   outer 1.0→0.93 → net ~0.85, feels distinctly behind ✓
                   final outerScale = isSelected
                       ? isRevealed
                           ? 1.0 + 0.07 * t
@@ -720,7 +864,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
                         blurReduction: _blurReduction,
                         selectionScale: _selectionScale,
                         selectionOpacity: _selectionOpacity,
-                        onTap: _hasGuessed ? null : () => _handleGuess(index),
+                        onTap: (_hasGuessed || _isProcessingGuess) ? null : () => _handleGuess(index),
                       ),
                     ),
                   );
@@ -847,17 +991,6 @@ class _CircularProfileOptionState extends State<_CircularProfileOption>
 
           final translateY = widget.isSelected ? 0.0 : _floatAnimation.value;
 
-          // Blur stays at 15 then drops sharply in the final 30% of the animation
-          final blurAmount = widget.isRevealed
-              ? 15.0 * (widget.blurReduction.value > 0.3
-                  ? 1.0
-                  : (widget.blurReduction.value / 0.3))
-              : widget.isBlurred
-                  ? 18.0
-                  : !widget.isSelected && widget.isBlurred
-                      ? 15.0
-                      : 15.0;
-
           final effectiveBlur = widget.isWrong
               ? 0.0
               : widget.isSelected && !widget.isRevealed
@@ -956,15 +1089,12 @@ class _ProfileCard extends StatefulWidget {
 }
 
 class _ProfileCardState extends State<_ProfileCard> with TickerProviderStateMixin {
-  // Heart: 0.8 → 1.4 → 1.0 (elasticOut on settle)
   late AnimationController _heartController;
   late Animation<double> _heartScale;
 
-  // Radial pulse: 0 → 0.25 → 0
   late AnimationController _pulseController;
   late Animation<double> _pulseOpacity;
 
-  // Micro shake: ±2px horizontal, once
   late AnimationController _shakeController;
   late Animation<double> _shakeOffset;
 
@@ -1030,7 +1160,6 @@ class _ProfileCardState extends State<_ProfileCard> with TickerProviderStateMixi
     HapticFeedback.mediumImpact();
     _shakeController.forward();
     _pulseController.forward();
-    // Slight delay so the pulse burst leads the heart entrance
     Future.delayed(const Duration(milliseconds: 40), () {
       if (mounted) _heartController.forward();
     });

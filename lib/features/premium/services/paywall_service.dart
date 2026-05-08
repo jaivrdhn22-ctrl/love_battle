@@ -17,6 +17,16 @@ class PaywallService {
       arguments: 'likes',
     );
   }
+  Future<void> showRetryPaywall(BuildContext context) async {
+    final resolvedContext = _resolveContext(context);
+    if (resolvedContext == null) return;
+
+    await AppNavigator.pushNamed(
+      resolvedContext,
+      AppRoutes.premiumPaywall,
+      arguments: 'soulmate_retry',
+    );
+  }
 
   Future<void> showForSoulmate([BuildContext? context]) async {
     final resolvedContext = _resolveContext(context);
