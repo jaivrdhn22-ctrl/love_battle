@@ -1129,7 +1129,7 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
                   alignment: Alignment.topRight,
                   child: SafeArea(
                     child: Padding(
-                      padding: const EdgeInsets.only(top: 80, right: 20),
+                      padding: const EdgeInsets.only(top: 60, right: 28),
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () {
@@ -1155,9 +1155,9 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
                             ],
                           ),
                           child: Icon(
-                            Icons.flash_on,
+                            Icons.bolt_rounded,
                             color: Colors.white,
-                            size: 24,
+                            size: 28,
                           ),
                         ),
                       ),
