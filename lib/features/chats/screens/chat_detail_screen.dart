@@ -790,9 +790,128 @@ class _AnimatedMessageBubbleState extends State<_AnimatedMessageBubble>
 }
 
 // ─────────────────────────────────────────────
-// SPARK BANNER — Premium request header
+// SPARK BANNER — Cinematic glass request
 // ─────────────────────────────────────────────
-class _SparkBanner extends StatelessWidget {
+
+class _SparkBannerStyle {
+  _SparkBannerStyle._();
+
+  static const double radius = 22;
+  static const double orbSize = 46;
+
+  static LinearGradient frameGradient(bool isDark) => LinearGradient(
+        colors: isDark
+            ? [
+                Colors.white.withOpacity(0.22),
+                AppThemeKit.lavender.withOpacity(0.35),
+                AppThemeKit.rosePink.withOpacity(0.28),
+              ]
+            : [
+                Colors.white.withOpacity(0.95),
+                AppThemeKit.lavender.withOpacity(0.55),
+                AppThemeKit.rosePink.withOpacity(0.45),
+              ],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      );
+
+  static const LinearGradient acceptGradient = LinearGradient(
+    colors: [
+      Color(0xFFFF5E78),
+      Color(0xFFF04FB8),
+      Color(0xFF9F7BFF),
+    ],
+    stops: [0.0, 0.45, 1.0],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  static final List<BoxShadow> acceptGlow = [
+    BoxShadow(
+      color: const Color(0xFFFF4D6D).withOpacity(0.38),
+      blurRadius: 18,
+      spreadRadius: -4,
+      offset: const Offset(0, 6),
+    ),
+    BoxShadow(
+      color: const Color(0xFF8B5CFF).withOpacity(0.22),
+      blurRadius: 22,
+      offset: const Offset(0, 10),
+    ),
+  ];
+}
+
+class _SparkOrb extends StatelessWidget {
+  const _SparkOrb({required this.pulseScale});
+
+  final Animation<double> pulseScale;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return ScaleTransition(
+      scale: pulseScale,
+      child: SizedBox(
+        width: _SparkBannerStyle.orbSize,
+        height: _SparkBannerStyle.orbSize,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: AppThemeKit.rosePink.withOpacity(isDark ? 0.45 : 0.32),
+                    blurRadius: 18,
+                    spreadRadius: 2,
+                  ),
+                  BoxShadow(
+                    color: AppThemeKit.lavender.withOpacity(isDark ? 0.35 : 0.22),
+                    blurRadius: 22,
+                    spreadRadius: -4,
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    Colors.white.withOpacity(isDark ? 0.95 : 1),
+                    AppThemeKit.rosePinkLight.withOpacity(isDark ? 0.35 : 0.85),
+                    AppThemeKit.lavender.withOpacity(isDark ? 0.5 : 0.65),
+                    AppThemeKit.lavenderDark.withOpacity(isDark ? 0.85 : 0.35),
+                  ],
+                  stops: const [0.0, 0.28, 0.62, 1.0],
+                ),
+                border: Border.all(
+                  color: Colors.white.withOpacity(isDark ? 0.35 : 0.65),
+                  width: 1.1,
+                ),
+              ),
+            ),
+            Icon(
+              Icons.auto_awesome_rounded,
+              size: 22,
+              color: Colors.white.withOpacity(isDark ? 0.92 : 0.98),
+              shadows: [
+                Shadow(
+                  color: AppThemeKit.rosePinkDark.withOpacity(0.55),
+                  blurRadius: 8,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SparkBanner extends StatefulWidget {
   const _SparkBanner({
     required this.onAccept,
     required this.onIgnore,
@@ -802,89 +921,269 @@ class _SparkBanner extends StatelessWidget {
   final VoidCallback onIgnore;
 
   @override
+  State<_SparkBanner> createState() => _SparkBannerState();
+}
+
+class _SparkBannerState extends State<_SparkBanner>
+    with TickerProviderStateMixin {
+  late final AnimationController _entrance;
+  late final AnimationController _pulse;
+  late final Animation<double> _entranceFade;
+  late final Animation<Offset> _entranceSlide;
+  late final Animation<double> _orbPulse;
+
+  @override
+  void initState() {
+    super.initState();
+    _entrance = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 540),
+    );
+    final curved = CurvedAnimation(
+      parent: _entrance,
+      curve: Curves.easeOutCubic,
+    );
+    _entranceFade = Tween<double>(begin: 0, end: 1).animate(curved);
+    _entranceSlide = Tween<Offset>(
+      begin: const Offset(0, 0.07),
+      end: Offset.zero,
+    ).animate(curved);
+
+    _pulse = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2600),
+    )..repeat(reverse: true);
+    _orbPulse = Tween<double>(begin: 0.94, end: 1.0).animate(
+      CurvedAnimation(parent: _pulse, curve: Curves.easeInOut),
+    );
+
+    _entrance.forward();
+  }
+
+  @override
+  void dispose() {
+    _entrance.dispose();
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppThemeKit.rosePink.withOpacity(0.13),
-            AppThemeKit.lavender.withOpacity(0.13),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: AppThemeKit.rosePink.withOpacity(0.22),
-          width: 0.9,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppThemeKit.rosePink.withOpacity(0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final glassFill = Color.lerp(
+      context.colors.surface,
+      const Color(0xFF1A1525),
+      isDark ? 0.88 : 0.04,
+    )!.withOpacity(isDark ? 0.38 : 0.82);
+
+    final innerGlow = BoxDecoration(
+      borderRadius: BorderRadius.circular(_SparkBannerStyle.radius - 1),
+      gradient: LinearGradient(
+        colors: [
+          AppThemeKit.lavender.withOpacity(isDark ? 0.12 : 0.08),
+          Colors.transparent,
+          AppThemeKit.rosePink.withOpacity(isDark ? 0.10 : 0.06),
         ],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    );
+
+    return FadeTransition(
+      opacity: _entranceFade,
+      child: SlideTransition(
+        position: _entranceSlide,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+          child: Stack(
+            clipBehavior: Clip.none,
             children: [
-              const Text(
-                '🔥',
-                style: TextStyle(fontSize: 16),
+              Positioned(
+                left: -18,
+                top: -28,
+                child: IgnorePointer(
+                  child: Transform.rotate(
+                    angle: -0.2,
+                    child: Container(
+                      width: 120,
+                      height: 120,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            AppThemeKit.lavender.withOpacity(isDark ? 0.22 : 0.14),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
-              const SizedBox(width: 7),
-              Text(
-                'Spark Request',
-                style: AppThemeKit.bodyMedium(context).copyWith(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15,
-                  color: context.colors.textPrimary.withOpacity(0.9),
-                  letterSpacing: -0.2,
+              Positioned(
+                right: -24,
+                bottom: -20,
+                child: IgnorePointer(
+                  child: Container(
+                    width: 100,
+                    height: 100,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          AppThemeKit.rosePink.withOpacity(isDark ? 0.18 : 0.10),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(_SparkBannerStyle.radius),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(isDark ? 0.45 : 0.12),
+                      blurRadius: 28,
+                      offset: const Offset(0, 14),
+                      spreadRadius: -6,
+                    ),
+                    BoxShadow(
+                      color: AppThemeKit.lavender.withOpacity(isDark ? 0.15 : 0.08),
+                      blurRadius: 40,
+                      offset: const Offset(0, 18),
+                      spreadRadius: -16,
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(_SparkBannerStyle.radius),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: _SparkBannerStyle.frameGradient(isDark),
+                        borderRadius:
+                            BorderRadius.circular(_SparkBannerStyle.radius),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(1.1),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(
+                            _SparkBannerStyle.radius - 1,
+                          ),
+                          child: Stack(
+                            children: [
+                              Positioned.fill(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(color: glassFill),
+                                ),
+                              ),
+                              Positioned.fill(
+                                child: DecoratedBox(decoration: innerGlow),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  16,
+                                  16,
+                                  14,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        _SparkOrb(pulseScale: _orbPulse),
+                                        const SizedBox(width: 14),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'A Spark for you',
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: AppThemeKit
+                                                    .headlineSmall(context)
+                                                    .copyWith(
+                                                      fontSize: 18,
+                                                      height: 1.15,
+                                                      letterSpacing: 0.2,
+                                                      color: context
+                                                          .colors.textPrimary
+                                                          .withOpacity(
+                                                            isDark ? 0.96 : 0.92,
+                                                          ),
+                                                    ),
+                                              ),
+                                              const SizedBox(height: 6),
+                                              Text(
+                                                'They made a bold move to reach you first.',
+                                                maxLines: 3,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: AppThemeKit.caption(
+                                                  context,
+                                                ).copyWith(
+                                                  fontSize: 12.5,
+                                                  height: 1.45,
+                                                  fontWeight: FontWeight.w400,
+                                                  color: context
+                                                      .colors.textSecondary
+                                                      .withOpacity(
+                                                        isDark ? 0.72 : 0.78,
+                                                      ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 16),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: _SparkActionButton(
+                                            label: 'Accept',
+                                            isPrimary: true,
+                                            onTap: widget.onAccept,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 11),
+                                        Expanded(
+                                          child: _SparkActionButton(
+                                            label: 'Ignore',
+                                            isPrimary: false,
+                                            onTap: widget.onIgnore,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 5),
-          Text(
-            'This person used a Spark to message you.',
-            style: AppThemeKit.caption(context).copyWith(
-              fontSize: 12.5,
-              color: context.colors.textSecondary.withOpacity(0.7),
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _SparkActionButton(
-                  label: '✅  Accept',
-                  isPrimary: true,
-                  onTap: onAccept,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _SparkActionButton(
-                  label: '❌  Ignore',
-                  isPrimary: false,
-                  onTap: onIgnore,
-                ),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _SparkActionButton extends StatelessWidget {
+class _SparkActionButton extends StatefulWidget {
   const _SparkActionButton({
     required this.label,
     required this.isPrimary,
@@ -896,36 +1195,90 @@ class _SparkActionButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_SparkActionButton> createState() => _SparkActionButtonState();
+}
+
+class _SparkActionButtonState extends State<_SparkActionButton> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOut,
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          gradient: isPrimary ? AppColors.primaryActionGradient : null,
-          color: isPrimary ? null : context.colors.border.withOpacity(0.55),
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: isPrimary
-              ? [
-                  BoxShadow(
-                    color: const Color(0xFFFF4D6D).withOpacity(0.25),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapUp: (_) => setState(() => _pressed = false),
+      onTapCancel: () => setState(() => _pressed = false),
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _pressed ? 0.97 : 1.0,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOutCubic,
+        child: AnimatedOpacity(
+          opacity: _pressed ? 0.92 : 1.0,
+          duration: const Duration(milliseconds: 110),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: widget.isPrimary
+                ? BoxDecoration(
+                    gradient: _SparkBannerStyle.acceptGradient,
+                    borderRadius: BorderRadius.circular(26),
+                    boxShadow: _pressed
+                        ? [
+                            BoxShadow(
+                              color: const Color(0xFFFF4D6D)
+                                  .withOpacity(0.22),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ]
+                        : _SparkBannerStyle.acceptGlow,
+                  )
+                : BoxDecoration(
+                    borderRadius: BorderRadius.circular(26),
+                    gradient: LinearGradient(
+                      colors: [
+                        context.colors.surface.withOpacity(
+                          isDark ? 0.14 : 0.65,
+                        ),
+                        context.colors.surface.withOpacity(
+                          isDark ? 0.06 : 0.4,
+                        ),
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    border: Border.all(
+                      color: Colors.white.withOpacity(isDark ? 0.14 : 0.42),
+                      width: 1,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(isDark ? 0.35 : 0.06),
+                        blurRadius: 14,
+                        offset: const Offset(0, 6),
+                        spreadRadius: -4,
+                      ),
+                    ],
                   ),
-                ]
-              : null,
-        ),
-        child: Center(
-          child: Text(
-            label,
-            style: AppThemeKit.caption(context).copyWith(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: isPrimary
-                  ? Colors.white
-                  : context.colors.textSecondary.withOpacity(0.75),
+            child: Center(
+              child: Text(
+                widget.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppThemeKit.caption(context).copyWith(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.15,
+                  color: widget.isPrimary
+                      ? Colors.white.withOpacity(0.98)
+                      : context.colors.textPrimary.withOpacity(
+                          isDark ? 0.82 : 0.78,
+                        ),
+                ),
+              ),
             ),
           ),
         ),

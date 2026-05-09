@@ -332,50 +332,212 @@ class _HomeScreenState extends State<HomeScreen> {
     final message = await showDialog<String>(
       context: context,
       builder: (context) {
-        return AlertDialog(
-          title: const Text('Send Spark 🔥'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: controller,
-                maxLength: 120,
-                decoration: const InputDecoration(
-                  hintText: 'Say something special...',
+        final mq = MediaQuery.of(context);
+        final isSmallDevice = mq.size.height < 700;
+        final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+        final sparkInputTextColor =
+            isDarkMode ? Colors.white : const Color(0xFF1A1A1A);
+        final sparkInputHintColor = isDarkMode
+            ? Colors.white.withOpacity(0.55)
+            : Colors.black.withOpacity(0.55);
+        final sparkInputCounterColor = isDarkMode
+            ? Colors.white.withOpacity(0.5)
+            : Colors.black.withOpacity(0.5);
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          child: AnimatedPadding(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(34),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(34),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Colors.white.withOpacity(0.18),
+                        const Color(0xFFFE5BAC).withOpacity(0.12),
+                        const Color(0xFF8E4DFF).withOpacity(0.16),
+                      ],
+                    ),
+                    border: Border.all(
+                      color: Colors.white.withOpacity(0.28),
+                      width: 1.1,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFFF5EA8).withOpacity(0.25),
+                        blurRadius: 36,
+                        spreadRadius: 1,
+                        offset: const Offset(0, 14),
+                      ),
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.35),
+                        blurRadius: 30,
+                        offset: const Offset(0, 12),
+                      ),
+                    ],
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    bottom: false,
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.fromLTRB(22, isSmallDevice ? 18 : 22, 22, 20),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Send Spark 🔥',
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                              letterSpacing: 0.2,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Break the ice with a premium first impression.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Colors.white.withOpacity(0.78),
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.08),
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: Colors.white.withOpacity(0.18),
+                                width: 1,
+                              ),
+                            ),
+                            child: TextField(
+                              controller: controller,
+                              maxLength: 120,
+                              style: TextStyle(
+                                color: sparkInputTextColor,
+                                fontSize: 15,
+                                height: 1.35,
+                              ),
+                              decoration: InputDecoration(
+                                hintText: 'Say something special...',
+                                hintStyle: TextStyle(
+                                  color: sparkInputHintColor,
+                                  fontSize: 14,
+                                ),
+                                counterStyle: TextStyle(
+                                  color: sparkInputCounterColor,
+                                  fontSize: 11,
+                                ),
+                                border: InputBorder.none,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 14,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          FutureBuilder<int>(
+                            future: ChatService().getRemainingSparks(),
+                            builder: (context, snapshot) {
+                              final remaining = snapshot.data ?? 0;
+
+                              return Text(
+                                remaining == 0
+                                    ? 'No Sparks left. Upgrade to Premium 🔥'
+                                    : '$remaining Sparks left this month',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: remaining == 0
+                                      ? const Color(0xFFFF9AA5)
+                                      : Colors.white.withOpacity(0.8),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 18),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextButton(
+                                  onPressed: () => Navigator.pop(context),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: Colors.white.withOpacity(0.92),
+                                    padding: const EdgeInsets.symmetric(vertical: 12),
+                                    textStyle: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                  child: const Text('Cancel'),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(16),
+                                    gradient: const LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      colors: [
+                                        Color(0xFFFF5FAE),
+                                        Color(0xFFB14CFF),
+                                      ],
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(0xFFFF5FAE).withOpacity(0.38),
+                                        blurRadius: 16,
+                                        offset: const Offset(0, 8),
+                                      ),
+                                    ],
+                                  ),
+                                  child: ElevatedButton(
+                                    onPressed: () {
+                                      _handleSparkSend(context, controller);
+                                    },
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.transparent,
+                                      shadowColor: Colors.transparent,
+                                      elevation: 0,
+                                      padding: const EdgeInsets.symmetric(vertical: 13),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                      textStyle: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    child: const Text('Send'),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(height: 8),
-              FutureBuilder<int>(
-                future: ChatService().getRemainingSparks(),
-                builder: (context, snapshot) {
-                  final remaining = snapshot.data ?? 0;
-
-                  return Text(
-                    remaining == 0
-                        ? 'No Sparks left. Upgrade to Premium 🔥'
-                        : '$remaining Sparks left this month',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: remaining == 0 ? Colors.red : Colors.grey.shade600,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  );
-                },
-              ),
-            ],
+            ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                _handleSparkSend(context, controller);
-              },
-              child: const Text('Send'),
-            ),
-          ],
         );
       },
     );
