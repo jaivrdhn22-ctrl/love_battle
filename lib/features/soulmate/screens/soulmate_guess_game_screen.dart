@@ -214,6 +214,9 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
       await Future.delayed(const Duration(milliseconds: 400));
       if (!mounted) return;
 
+      await _guessService.handleWrongGuess();
+      if (!mounted) return;
+
       if (!isPremium) {
         _isProcessingGuess = false;
         PaywallService.instance.showForSoulmate(context);
@@ -225,9 +228,6 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
         PaywallService.instance.showForSoulmate(context);
         return;
       }
-
-      await _guessService.handleWrongGuess();
-      if (!mounted) return;
 
       // Premium user with remaining guesses -> consume exactly once, then show retry UX
       PremiumService.instance.consumeSoulmateGuess();

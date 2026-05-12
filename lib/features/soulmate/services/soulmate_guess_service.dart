@@ -596,7 +596,7 @@ class SoulmateGuessService {
       final isPremium = PremiumService.instance.isPremium;
 
       // ── Free user: first wrong guess ends their turn for 48 h ────────────
-      if (!isPremium && gameState.attemptsUsed >= 1) {
+      if (!isPremium) {
         if (kDebugMode) {
           debugPrint(
             '[SoulmateGuessService] handleWrongGuess: Free user exhausted attempts, '
