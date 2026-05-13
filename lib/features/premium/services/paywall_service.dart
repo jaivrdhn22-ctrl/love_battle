@@ -48,6 +48,17 @@ class PaywallService {
     );
   }
 
+  Future<void> showForBoost([BuildContext? context]) async {
+    final resolvedContext = _resolveContext(context);
+    if (resolvedContext == null) return;
+
+    await AppNavigator.pushNamed(
+      resolvedContext,
+      AppRoutes.premiumPaywall,
+      arguments: 'boost',
+    );
+  }
+
   BuildContext? _resolveContext(BuildContext? context) {
     if (context != null) {
       return context;

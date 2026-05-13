@@ -34,7 +34,7 @@ class _MyProfileScreenState extends State<MyProfileScreen>
     userProfileNotifier.addListener(_onProfileChanged);
 
     _entranceController = AnimationController(
-      duration: const Duration(milliseconds: 420),
+      duration: const Duration(milliseconds: 500),
       vsync: this,
     );
     _fadeAnimation = CurvedAnimation(
@@ -42,7 +42,7 @@ class _MyProfileScreenState extends State<MyProfileScreen>
       curve: Curves.easeOutCubic,
     );
     _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.025),
+      begin: const Offset(0, 0.018),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(parent: _entranceController, curve: Curves.easeOutCubic),
@@ -87,140 +87,190 @@ class _MyProfileScreenState extends State<MyProfileScreen>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final mediaQuery = MediaQuery.of(context);
     final bottomSafe = mediaQuery.padding.bottom;
     final screenWidth = mediaQuery.size.width;
-    final horizontalPadding = screenWidth < 360 ? 12.0 : 16.0;
-    final sideCardGap = screenWidth < 380 ? 10.0 : 12.0;
-    final cardGap = screenWidth < 380 ? 10.0 : 12.0;
+    final hPad = screenWidth < 360 ? 14.0 : 18.0;
 
     return Scaffold(
       body: Container(
         decoration: BoxDecoration(
-          gradient: theme.brightness == Brightness.dark
+          gradient: isDark
               ? const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0xFF12101F), Color(0xFF1A1530), Color(0xFF0F0F17)],
+                  colors: [
+                    Color(0xFF111020),
+                    Color(0xFF17132C),
+                    Color(0xFF0E0E1A),
+                  ],
                 )
               : const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0xFFFFF8FC), Color(0xFFF7F0FF), Color(0xFFF2F4FF)],
+                  colors: [
+                    Color(0xFFFFFAFD),
+                    Color(0xFFF8F2FF),
+                    Color(0xFFF3F4FF),
+                  ],
                 ),
         ),
         child: Stack(
           children: [
+            // ── Ambient orbs ──
             Positioned(
-              top: -120,
-              left: -40,
+              top: -100,
+              left: -60,
               child: IgnorePointer(
-                child: Container(
-                  width: 260,
-                  height: 260,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: const Color(0xFFFF9DC4).withValues(alpha: 0.13),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFFF9DC4).withValues(alpha: 0.16),
-                        blurRadius: 90,
-                        spreadRadius: 18,
-                      ),
-                    ],
-                  ),
+                child: _AmbientOrb(
+                  size: 240,
+                  color: const Color(0xFFFF9DC4),
+                  opacity: isDark ? 0.09 : 0.11,
+                  blurRadius: 80,
+                  spreadRadius: 16,
                 ),
               ),
             ),
             Positioned(
-              top: 180,
-              right: -70,
+              top: 200,
+              right: -80,
               child: IgnorePointer(
-                child: Container(
-                  width: 240,
-                  height: 240,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: const Color(0xFFCAB0FF).withValues(alpha: 0.1),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFCAB0FF).withValues(alpha: 0.14),
-                        blurRadius: 88,
-                        spreadRadius: 12,
-                      ),
-                    ],
-                  ),
+                child: _AmbientOrb(
+                  size: 220,
+                  color: const Color(0xFFCAB0FF),
+                  opacity: isDark ? 0.08 : 0.09,
+                  blurRadius: 80,
+                  spreadRadius: 10,
                 ),
               ),
             ),
+            Positioned(
+              bottom: 240,
+              left: 20,
+              child: IgnorePointer(
+                child: _AmbientOrb(
+                  size: 160,
+                  color: const Color(0xFFFFD7A0),
+                  opacity: isDark ? 0.06 : 0.07,
+                  blurRadius: 60,
+                  spreadRadius: 8,
+                ),
+              ),
+            ),
+
+            // ── Main content ──
             FadeTransition(
               opacity: _fadeAnimation,
               child: SlideTransition(
                 position: _slideAnimation,
-                child: SafeArea(
-                  child: SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    padding: EdgeInsets.fromLTRB(
-                      horizontalPadding,
-                      4,
-                      horizontalPadding,
-                      bottomSafe + 92,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ProfileIdentityHeader(
-                          userName: _profile.name,
-                          photoUrls: _profile.photos,
-                          fallbackImageUrl: _profile.primaryPhotoUrl,
-                          onSettingsTap: _openSettings,
-                        ),
-                        const SizedBox(height: 20),
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final compact = constraints.maxWidth < 720;
-                            if (compact) {
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  SoulmateStatusCard(
-                                    key: _soulmateCardKey,
-                                    onPlayTap: _openSoulmateGame,
-                                  ),
-                                  SizedBox(height: cardGap),
-                                  const BoostProfileCard(),
-                                ],
-                              );
-                            }
-                            return Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(
+                    hPad,
+                    0,
+                    hPad,
+                    bottomSafe + 100,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // ── Identity hero ──
+                      ProfileIdentityHeader(
+                        userName: _profile.name,
+                        photoUrls: _profile.photos,
+                        fallbackImageUrl: _profile.primaryPhotoUrl,
+                        onSettingsTap: _openSettings,
+                      ),
+
+                      const SizedBox(height: 24),
+
+                      // ── Action tiles ──
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final compact = constraints.maxWidth < 640;
+                          if (compact) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Expanded(
-                                  child: SoulmateStatusCard(
-                                    key: _soulmateCardKey,
-                                    onPlayTap: _openSoulmateGame,
-                                  ),
+                                SoulmateStatusCard(
+                                  key: _soulmateCardKey,
+                                  onPlayTap: _openSoulmateGame,
                                 ),
-                                SizedBox(width: sideCardGap),
-                                const Expanded(child: BoostProfileCard()),
+                                const SizedBox(height: 12),
+                                const BoostProfileCard(),
                               ],
                             );
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                        PremiumSplitSection(
-                          onMeUPlusTap: _openMeUPlus,
-                          onExclusiveTap: _openExclusive,
-                        ),
-                        const SizedBox(height: 20),
-                      ],
-                    ),
+                          }
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: SoulmateStatusCard(
+                                  key: _soulmateCardKey,
+                                  onPlayTap: _openSoulmateGame,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              const Expanded(child: BoostProfileCard()),
+                            ],
+                          );
+                        },
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      // ── Premium section ──
+                      PremiumSplitSection(
+                        onMeUPlusTap: _openMeUPlus,
+                        onExclusiveTap: _openExclusive,
+                      ),
+
+                      const SizedBox(height: 16),
+                    ],
                   ),
                 ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ── Ambient orb helper ────────────────────────────────────────────────────────
+
+class _AmbientOrb extends StatelessWidget {
+  const _AmbientOrb({
+    required this.size,
+    required this.color,
+    required this.opacity,
+    required this.blurRadius,
+    required this.spreadRadius,
+  });
+
+  final double size;
+  final Color color;
+  final double opacity;
+  final double blurRadius;
+  final double spreadRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color.withValues(alpha: opacity),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: opacity * 1.2),
+            blurRadius: blurRadius,
+            spreadRadius: spreadRadius,
+          ),
+        ],
       ),
     );
   }
