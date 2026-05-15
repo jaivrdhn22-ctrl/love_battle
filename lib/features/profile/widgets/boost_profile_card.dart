@@ -7,6 +7,51 @@ import '../../boost/services/boost_service.dart';
 import '../../premium/services/paywall_service.dart';
 import '../../premium/services/premium_service.dart';
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// Design Tokens — richness pass
+// Every value is intentionally ~15-25% more saturated/present than the prior
+// palette, while staying firmly in "quiet luxury" territory.
+// ═══════════════════════════════════════════════════════════════════════════════
+
+class _P {
+  // ── Card surface ────────────────────────────────────────────────────────────
+  // Subtle warm-lavender gradient instead of a flat near-white.
+  static const cardTop    = Color(0xFFFEFAFF); // cool pearl
+  static const cardBottom = Color(0xFFF8F2FD); // very faint violet blush
+
+  // ── Violet system (active state) ─────────────────────────────────────────
+  // Richer and more confident than the previous dust-orchid.
+  static const violetDeep   = Color(0xFF6B54A8); // deep orchid — hero moments
+  static const violetCore   = Color(0xFF7B66B8); // primary label / badge
+  static const violetMid    = Color(0xFF9A82D0); // secondary / icons
+  static const violetSoft   = Color(0xFFBBAEE0); // borders — visible but calm
+  static const violetGhost  = Color(0xFFE8DAFA); // pill / badge surface
+  static const violetShadow = Color(0xFF8068B8); // shadow tint
+
+  // ── Rose system (idle state) ───────────────────────────────────────────────
+  static const roseDeep   = Color(0xFFBF5F8A); // idle CTA — clear, not loud
+  static const roseSoft   = Color(0xFFD98FB0); // secondary idle
+  static const roseGhost  = Color(0xFFF5E4EE); // idle surface
+  static const roseShadow = Color(0xFFBF7EA0); // idle shadow tint
+
+  // ── Typography ─────────────────────────────────────────────────────────────
+  static const ink        = Color(0xFF17102A); // near-black, violet cast
+  static const inkMid     = Color(0xFF3E3058); // body / section label
+  static const inkSubtle  = Color(0xFF6E5E88); // subdued info
+  static const inkFaint   = Color(0xFF9E8FBA); // placeholder / ghost label
+
+  // ── Atmospheric orb fills (card background layers) ────────────────────────
+  static const atmBlush   = Color(0xFFFDE8F4); // blush circle — bottom-left
+  static const atmViolet  = Color(0xFFECE0FF); // violet circle — top-right
+
+  // ── Shadows ────────────────────────────────────────────────────────────────
+  static const shadowBase = Color(0xFFAA96CC);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// BoostProfileCard
+// ═══════════════════════════════════════════════════════════════════════════════
+
 class BoostProfileCard extends StatefulWidget {
   const BoostProfileCard({super.key});
 
@@ -22,6 +67,8 @@ class _BoostProfileCardState extends State<BoostProfileCard>
   Timer? _boostStatsPoll;
   late final AnimationController _pulseController;
   late final CurvedAnimation _pulseCurve;
+
+  // ── Lifecycle ──────────────────────────────────────────────────────────────
 
   @override
   void initState() {
@@ -58,12 +105,14 @@ class _BoostProfileCardState extends State<BoostProfileCard>
     super.dispose();
   }
 
+  // ── Timers / poll — untouched ──────────────────────────────────────────────
+
   void _startBoostCountdownTicker() {
     _boostCountdownTicker?.cancel();
     _boostCountdownTicker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      final boost = BoostService.instance;
-      final active = boost.isBoostActive;
+      final boost     = BoostService.instance;
+      final active    = boost.isBoostActive;
       final remaining = boost.remainingBoostTime;
       if (!active || remaining <= Duration.zero) {
         _stopBoostCountdownTicker();
@@ -92,9 +141,7 @@ class _BoostProfileCardState extends State<BoostProfileCard>
   }
 
   void _stopPulse() {
-    if (_pulseController.isAnimating) {
-      _pulseController.stop();
-    }
+    if (_pulseController.isAnimating) _pulseController.stop();
     _pulseController.value = 0;
   }
 
@@ -117,54 +164,47 @@ class _BoostProfileCardState extends State<BoostProfileCard>
     _boostStatsPoll = null;
   }
 
-  String _formatBoostRemainingMmSs(Duration remaining) {
-    final safe = remaining.isNegative ? Duration.zero : remaining;
-    final totalSeconds = safe.inSeconds.clamp(0, 86400);
-    final minutes = totalSeconds ~/ 60;
-    final seconds = totalSeconds % 60;
-    final mm = minutes.toString().padLeft(2, '0');
-    final ss = seconds.toString().padLeft(2, '0');
-    return '$mm:$ss remaining';
+  // ── Formatters ─────────────────────────────────────────────────────────────
+
+  String _formatRemaining(Duration remaining) {
+    final safe  = remaining.isNegative ? Duration.zero : remaining;
+    final total = safe.inSeconds.clamp(0, 86400);
+    final m     = total ~/ 60;
+    final s     = total % 60;
+    return '${m}m ${s.toString().padLeft(2, '0')}s left';
   }
 
   String _boostsRemainingLabel(int n) {
-    if (n <= 0) return 'Monthly Boost Limit Reached';
-    if (n == 1) return '1 Boost Left';
-    return '$n Boosts Left';
+    if (n <= 0) return 'Monthly limit reached';
+    if (n == 1) return '1 boost remaining';
+    return '$n boosts remaining';
   }
+
+  // ── Build ──────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
     final isPremium = PremiumService.instance.isPremium;
-    final boostService = BoostService.instance;
-    final isBoostActive = boostService.isBoostActive;
-    final remaining = boostService.remainingBoostTime;
-    final bool premiumInteractiveTap =
-        isPremium && !_isActivating && !isBoostActive;
+    final svc       = BoostService.instance;
+    final isActive  = svc.isBoostActive;
+    final remaining = svc.remainingBoostTime;
+    final tapReady  = isPremium && !_isActivating && !isActive;
 
     return AbsorbPointer(
       absorbing: _isActivating,
       child: GestureDetector(
-        onTapDown: (_) {
-          if (!isPremium || premiumInteractiveTap) {
-            setState(() => _pressed = true);
-          }
-        },
-        onTapUp: (_) => setState(() => _pressed = false),
-        onTapCancel: () => setState(() => _pressed = false),
+        onTapDown:   (_) { if (!isPremium || tapReady) setState(() => _pressed = true); },
+        onTapUp:     (_) => setState(() => _pressed = false),
+        onTapCancel: ()  => setState(() => _pressed = false),
         onTap: () async {
           if (!isPremium) {
             PaywallService.instance.showForBoost(context);
             return;
           }
-          if (_isActivating || isBoostActive) return;
-
+          if (_isActivating || isActive) return;
           setState(() => _isActivating = true);
-
           final result = await BoostService.instance.activateBoost();
-
           if (!context.mounted) return;
-
           setState(() => _isActivating = false);
 
           switch (result) {
@@ -173,221 +213,127 @@ class _BoostProfileCardState extends State<BoostProfileCard>
               _startPulseIfActive();
               _startBoostStatsPoll();
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  behavior: SnackBarBehavior.floating,
-                  backgroundColor: const Color(0xFFF5E6FF),
-                  elevation: 6,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  content: const Text(
-                    'Boost activated for 30 minutes 🚀',
-                    style: TextStyle(
-                      color: Color(0xFF4A3A5C),
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                    ),
-                  ),
-                ),
+                _snackBar('Boost activated · 30 minutes started'),
               );
             case BoostActivationResult.noQuotaRemaining:
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  behavior: SnackBarBehavior.floating,
-                  backgroundColor: const Color(0xFFF5E6FF),
-                  elevation: 6,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  content: const Text(
-                    'No boosts remaining this month',
-                    style: TextStyle(
-                      color: Color(0xFF4A3A5C),
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                    ),
-                  ),
-                ),
+                _snackBar('No boosts remaining this month'),
               );
             case BoostActivationResult.notPremium:
             case BoostActivationResult.alreadyActive:
             case BoostActivationResult.failed:
               if (result != BoostActivationResult.alreadyActive) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    behavior: SnackBarBehavior.floating,
-                    backgroundColor: const Color(0xFFFFE8F0),
-                    elevation: 6,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    content: const Text(
-                      'Unable to activate boost',
-                      style: TextStyle(
-                        color: Color(0xFF4A3A5C),
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ),
+                  _snackBar('Unable to activate boost', error: true),
                 );
               }
           }
         },
+
         child: AnimatedScale(
-          scale: _pressed ? 0.94 : 1.0,
+          scale: _pressed ? 0.965 : 1.0,
           duration: const Duration(milliseconds: 120),
           curve: Curves.easeOutCubic,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 420),
+            duration: const Duration(milliseconds: 380),
             curve: Curves.easeOutCubic,
-            height: isBoostActive ? 188 : 122,
-            child: Container(
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF0F6),
-                borderRadius: BorderRadius.circular(18),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFFFAABB).withValues(
-                      alpha: isBoostActive ? 0.28 : 0.13,
-                    ),
-                    blurRadius: isBoostActive ? 22 : 12,
-                    spreadRadius: isBoostActive ? 1 : 0,
-                    offset: Offset(0, isBoostActive ? 5 : 3),
-                  ),
-                  if (isBoostActive)
-                    BoxShadow(
-                      color: const Color(0xFFFF7EB3).withValues(alpha: 0.18),
-                      blurRadius: 28,
-                      spreadRadius: 0,
-                      offset: const Offset(0, 2),
-                    ),
-                ],
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            height: isActive ? 210 : 122,
+            child: _CardShell(
+              isBoostActive: isActive,
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (isBoostActive)
-                        AnimatedBuilder(
-                          animation: _pulseCurve,
-                          builder: (context, _) {
-                            return _GlowIconOrb(
-                              size: 56,
-                              gradient: const [
-                                Color(0xFFFF9BC6),
-                                Color(0xFFFF6B7A),
-                              ],
-                              glowColor: const Color(0xFFFFAABB),
-                              icon: Icons.rocket_launch_rounded,
-                              activeBoost: true,
-                              pulseT: _pulseCurve.value,
-                            );
-                          },
-                        )
-                      else
-                        _GlowIconOrb(
-                          size: 56,
-                          gradient: const [
-                            Color(0xFFFF7EB3),
-                            Color(0xFFFF5C66),
-                          ],
-                          glowColor: const Color(0xFFFFAABB),
-                          icon: Icons.rocket_launch_rounded,
-                          activeBoost: false,
-                          pulseT: null,
-                        ),
-                      const SizedBox(width: 14),
+                      // Orb
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: isActive
+                            ? AnimatedBuilder(
+                                animation: _pulseCurve,
+                                builder: (_, __) => _GlowOrb(
+                                  activeBoost: true,
+                                  pulseT: _pulseCurve.value,
+                                ),
+                              )
+                            : const _GlowOrb(activeBoost: false, pulseT: null),
+                      ),
+
+                      const SizedBox(width: 16),
+
+                      // Content column
                       Expanded(
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            // Title
                             const Text(
                               'Boost Profile',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontWeight: FontWeight.w800,
-                                fontSize: 14,
-                                letterSpacing: -0.3,
-                                color: Color(0xFF1A1A2E),
+                                fontSize: 18,
+                                letterSpacing: -0.7,
+                                color: _P.ink,
                                 height: 1.1,
                               ),
                             ),
+
                             const SizedBox(height: 6),
+
+                            // Animated body
                             AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 220),
+                              duration: const Duration(milliseconds: 260),
                               switchInCurve: Curves.easeOut,
                               switchOutCurve: Curves.easeIn,
-                              transitionBuilder: (child, anim) {
-                                return FadeTransition(
-                                  opacity: anim,
-                                  child: SlideTransition(
-                                    position: Tween<Offset>(
-                                      begin: const Offset(0, 0.06),
-                                      end: Offset.zero,
-                                    ).animate(anim),
-                                    child: child,
+                              transitionBuilder: (child, anim) =>
+                                  FadeTransition(
+                                    opacity: anim,
+                                    child: SlideTransition(
+                                      position: Tween<Offset>(
+                                        begin: const Offset(0, 0.04),
+                                        end: Offset.zero,
+                                      ).animate(anim),
+                                      child: child,
+                                    ),
                                   ),
-                                );
-                              },
                               child: KeyedSubtree(
-                                key: ValueKey<String>(
-                                  !isPremium
-                                      ? 'premium_gate'
-                                      : _isActivating
-                                          ? 'activating'
-                                          : isBoostActive
-                                              ? 'active'
-                                              : 'idle',
+                                key: ValueKey(
+                                  !isPremium      ? 'gate'
+                                  : _isActivating ? 'activating'
+                                  : isActive      ? 'active'
+                                                  : 'idle',
                                 ),
-                                child: _buildSubtitleColumn(
+                                child: _buildBody(
                                   isPremium: isPremium,
-                                  isBoostActive: isBoostActive,
+                                  isBoostActive: isActive,
                                   remaining: remaining,
                                 ),
                               ),
                             ),
+
                             if (!isPremium) ...[
-                              const SizedBox(height: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(100),
-                                  color: const Color(0xFFB26DFF)
-                                      .withValues(alpha: 0.12),
-                                  border: Border.all(
-                                    color: const Color(0xFFB26DFF)
-                                        .withValues(alpha: 0.28),
-                                  ),
-                                ),
-                                child: const Text(
-                                  'meU+ Exclusive',
-                                  style: TextStyle(
-                                    color: Color(0xFFB26DFF),
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.2,
-                                  ),
-                                ),
-                              ),
+                              const SizedBox(height: 10),
+                              const _ExclusiveBadge(),
                             ],
                           ],
                         ),
                       ),
                     ],
                   ),
-                  if (isBoostActive && !_isActivating)
-                    const Positioned(
-                      top: -4,
-                      right: 0,
-                      child: _LiveBoostBadge(),
+
+                  // BOOSTING badge
+                  if (isActive && !_isActivating)
+                    AnimatedBuilder(
+                      animation: _pulseCurve,
+                      builder: (_, __) => Positioned(
+                        top: 0,
+                        right: 0,
+                        child: _BoostingBadge(pulseT: _pulseCurve.value),
+                      ),
                     ),
                 ],
               ),
@@ -398,54 +344,55 @@ class _BoostProfileCardState extends State<BoostProfileCard>
     );
   }
 
-  Widget _buildSubtitleColumn({
+  // ── Body builder ───────────────────────────────────────────────────────────
+
+  Widget _buildBody({
     required bool isPremium,
     required bool isBoostActive,
     required Duration remaining,
   }) {
     if (!isPremium) {
-      return Text(
-        'Premium Only',
+      return const Text(
+        'Premium only',
         maxLines: 1,
-        overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          fontWeight: FontWeight.w700,
-          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          fontSize: 13,
           letterSpacing: -0.1,
-          color: const Color(0xFFB26DFF),
-          height: 1.0,
+          color: _P.violetMid,
+          height: 1.15,
         ),
       );
     }
+
     if (_isActivating) {
       return Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
-            width: 14,
-            height: 14,
+            width: 13,
+            height: 13,
             child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: const Color(0xFFFF6CA3),
+              strokeWidth: 1.8,
+              valueColor: const AlwaysStoppedAnimation(_P.violetMid),
             ),
           ),
-          const SizedBox(width: 8),
-          const Expanded(
-            child: Text(
-              'Activating…',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 12,
-                letterSpacing: -0.1,
-                color: Color(0xFFFF6CA3),
-                height: 1.0,
-              ),
+          const SizedBox(width: 9),
+          const Text(
+            'Activating…',
+            maxLines: 1,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+              letterSpacing: -0.15,
+              color: _P.violetCore,
+              height: 1.15,
             ),
           ),
         ],
       );
     }
+
     if (isBoostActive) {
       return ValueListenableBuilder<BoostLiveSessionStats>(
         valueListenable: BoostService.instance.liveSessionStats,
@@ -454,55 +401,56 @@ class _BoostProfileCardState extends State<BoostProfileCard>
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                '🚀 Boost Active',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12.5,
-                  letterSpacing: -0.15,
-                  color: Color(0xFFFF6CA3),
-                  height: 1.05,
-                ),
-              ),
-              const SizedBox(height: 3),
               Text(
-                _formatBoostRemainingMmSs(remaining),
+                'Boost active',
                 maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 11,
-                  letterSpacing: -0.05,
-                  color: const Color(0xFFFF6CA3).withValues(alpha: 0.88),
-                  height: 1.0,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  letterSpacing: -0.3,
+                  color: _P.violetDeep,
+                  height: 1.15,
                 ),
               ),
-              const SizedBox(height: 8),
-              _BoostMetricLine(
-                value: stats.impressions,
-                singular: 'profile view',
-                plural: 'profile views',
-              ),
-              const SizedBox(height: 3),
-              _BoostMetricLine(
-                value: stats.likes,
-                singular: 'new like',
-                plural: 'new likes',
-              ),
-              const SizedBox(height: 3),
-              _BoostMetricLine(
-                value: stats.matches,
-                singular: 'new match',
-                plural: 'new matches',
+
+              const SizedBox(height: 7),
+              _TimerPill(label: _formatRemaining(remaining)),
+              const SizedBox(height: 12),
+
+              Row(
+                children: [
+                  Expanded(
+                    child: _MetricCard(
+                      icon: Icons.visibility_outlined,
+                      value: stats.impressions,
+                      label: 'Views',
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: _MetricCard(
+                      icon: Icons.favorite_border_rounded,
+                      value: stats.likes,
+                      label: 'Likes',
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: _MetricCard(
+                      icon: Icons.auto_awesome_rounded,
+                      value: stats.matches,
+                      label: 'Matches',
+                    ),
+                  ),
+                ],
               ),
             ],
           );
         },
       );
     }
+
+    // Idle
     return ValueListenableBuilder<int>(
       valueListenable: BoostService.instance.boostsRemaining,
       builder: (context, quota, _) {
@@ -511,28 +459,26 @@ class _BoostProfileCardState extends State<BoostProfileCard>
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
-              'Activate Boost',
+              'Tap to activate',
               maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 12,
-                letterSpacing: -0.1,
-                color: Color(0xFFFF6CA3),
-                height: 1.0,
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+                letterSpacing: -0.2,
+                color: _P.roseDeep,
+                height: 1.15,
               ),
             ),
             const SizedBox(height: 3),
             Text(
               _boostsRemainingLabel(quota),
               maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 10,
-                letterSpacing: 0.05,
-                color: const Color(0xFFB26DFF).withValues(alpha: 0.72),
-                height: 1.05,
+              style: const TextStyle(
+                fontWeight: FontWeight.w500,
+                fontSize: 11.5,
+                letterSpacing: -0.05,
+                color: _P.inkFaint,
+                height: 1.2,
               ),
             ),
           ],
@@ -540,24 +486,264 @@ class _BoostProfileCardState extends State<BoostProfileCard>
       },
     );
   }
+
+  // ── SnackBar ───────────────────────────────────────────────────────────────
+
+  SnackBar _snackBar(String text, {bool error = false}) {
+    return SnackBar(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: error ? const Color(0xFFFFF0F5) : const Color(0xFFF2EAFF),
+      elevation: 3,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      content: Text(
+        text,
+        style: TextStyle(
+          color: error ? const Color(0xFF943055) : _P.violetDeep,
+          fontWeight: FontWeight.w600,
+          fontSize: 13.5,
+          letterSpacing: -0.1,
+        ),
+      ),
+    );
+  }
 }
 
-class _BoostMetricLine extends StatefulWidget {
-  const _BoostMetricLine({
-    required this.value,
-    required this.singular,
-    required this.plural,
-  });
+// ═══════════════════════════════════════════════════════════════════════════════
+// _CardShell — gradient surface, richer depth layering
+// ═══════════════════════════════════════════════════════════════════════════════
 
-  final int value;
-  final String singular;
-  final String plural;
+class _CardShell extends StatelessWidget {
+  const _CardShell({required this.isBoostActive, required this.child});
+
+  final bool isBoostActive;
+  final Widget child;
 
   @override
-  State<_BoostMetricLine> createState() => _BoostMetricLineState();
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutCubic,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        // Gradient surface — pearl top to faint violet-blush base.
+        // Adds warmth and stops the card reading as plain white.
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [_P.cardTop, _P.cardBottom],
+        ),
+        boxShadow: [
+          // Primary lift — stronger presence
+          BoxShadow(
+            color: _P.shadowBase.withValues(alpha: 0.22),
+            blurRadius: 24,
+            spreadRadius: 0,
+            offset: const Offset(0, 6),
+          ),
+          // Violet depth bloom — always present, intensifies when active
+          BoxShadow(
+            color: _P.violetShadow.withValues(
+              alpha: isBoostActive ? 0.14 : 0.07,
+            ),
+            blurRadius: isBoostActive ? 36 : 20,
+            spreadRadius: 0,
+            offset: Offset(0, isBoostActive ? 12 : 6),
+          ),
+          // Inner top highlight — glass edge
+          BoxShadow(
+            color: Colors.white.withValues(alpha: 0.80),
+            blurRadius: 0,
+            spreadRadius: 0,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          // Atmospheric orb — top-right violet
+          Positioned(
+            top: -42,
+            right: -32,
+            child: Container(
+              width: 148,
+              height: 148,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                // Richer fill vs prior iteration; still gentle
+                color: _P.atmViolet.withValues(alpha: 0.72),
+              ),
+            ),
+          ),
+          // Atmospheric orb — bottom-left blush
+          Positioned(
+            bottom: -38,
+            left: -26,
+            child: Container(
+              width: 122,
+              height: 122,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _P.atmBlush.withValues(alpha: 0.80),
+              ),
+            ),
+          ),
+
+          // Foreground content
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
+            child: child,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _BoostMetricLineState extends State<_BoostMetricLine> {
+// ═══════════════════════════════════════════════════════════════════════════════
+// _GlowOrb — richer jewel gradient, cinematic glow
+// ═══════════════════════════════════════════════════════════════════════════════
+
+class _GlowOrb extends StatelessWidget {
+  const _GlowOrb({required this.activeBoost, required this.pulseT});
+
+  static const double _sz = 54;
+  final bool   activeBoost;
+  final double? pulseT;
+
+  @override
+  Widget build(BuildContext context) {
+    final t         = pulseT ?? 0.0;
+    // Glow amplitude wider — makes the breathing feel more alive
+    final glowAlpha = activeBoost ? (0.26 + 0.10 * t) : 0.16;
+    final blurR     = activeBoost ? (22.0 + 6.0 * t) : 16.0;
+    final offsetY   = activeBoost ? (9.0 + 2.0 * t)  : 7.0;
+
+    // Active: rich violet-orchid; idle: warm dusty rose.
+    // Both are more saturated than the previous iteration.
+    final topColor    = activeBoost ? const Color(0xFFCB9FE8) : const Color(0xFFD4A0C0);
+    final bottomColor = activeBoost ? const Color(0xFF9070C8) : const Color(0xFFB878A0);
+    final shadowColor = activeBoost ? _P.violetShadow : _P.roseShadow;
+
+    return Container(
+      width: _sz,
+      height: _sz,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [topColor, bottomColor],
+        ),
+        boxShadow: [
+          // Main ambient glow
+          BoxShadow(
+            color: shadowColor.withValues(alpha: glowAlpha),
+            blurRadius: blurR,
+            offset: Offset(0, offsetY),
+          ),
+          // Specular highlight on the upper-left face
+          BoxShadow(
+            color: Colors.white.withValues(alpha: activeBoost ? 0.38 : 0.28),
+            blurRadius: 8,
+            offset: const Offset(-1.5, -2),
+          ),
+          // Subtle inner warmth at the bottom edge (depth)
+          if (activeBoost)
+            BoxShadow(
+              color: const Color(0xFF7050B0).withValues(alpha: 0.20 + 0.08 * t),
+              blurRadius: 10,
+              spreadRadius: -4,
+              offset: const Offset(0, 4),
+            ),
+        ],
+      ),
+      child: Center(
+        child: Icon(
+          Icons.rocket_launch_rounded,
+          color: Colors.white.withValues(alpha: 0.95),
+          size: _sz * 0.44,
+        ),
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// _TimerPill — richer surface, bolder text
+// ═══════════════════════════════════════════════════════════════════════════════
+
+class _TimerPill extends StatelessWidget {
+  const _TimerPill({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(100),
+        // Richer ghost — was #EDE6F7, now a fuller lavender tint
+        color: _P.violetGhost,
+        border: Border.all(
+          color: _P.violetSoft.withValues(alpha: 0.35),
+          width: 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: _P.violetShadow.withValues(alpha: 0.10),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.schedule_rounded,
+            size: 12,
+            color: _P.violetCore.withValues(alpha: 0.80),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+              letterSpacing: -0.1,
+              color: _P.violetDeep,
+              height: 1.0,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// _MetricCard — richer tinted surface, stronger borders, vivid icon
+// ═══════════════════════════════════════════════════════════════════════════════
+
+class _MetricCard extends StatefulWidget {
+  const _MetricCard({
+    required this.icon,
+    required this.value,
+    required this.label,
+  });
+
+  final IconData icon;
+  final int      value;
+  final String   label;
+
+  @override
+  State<_MetricCard> createState() => _MetricCardState();
+}
+
+class _MetricCardState extends State<_MetricCard> {
   late int _from;
 
   @override
@@ -567,35 +753,76 @@ class _BoostMetricLineState extends State<_BoostMetricLine> {
   }
 
   @override
-  void didUpdateWidget(covariant _BoostMetricLine oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value) {
-      _from = oldWidget.value;
-    }
+  void didUpdateWidget(covariant _MetricCard old) {
+    super.didUpdateWidget(old);
+    if (old.value != widget.value) _from = old.value;
   }
 
   @override
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<int>(
       tween: IntTween(begin: _from, end: widget.value),
-      duration: const Duration(milliseconds: 420),
+      duration: const Duration(milliseconds: 440),
       curve: Curves.easeOutCubic,
-      onEnd: () {
-        if (mounted) setState(() => _from = widget.value);
-      },
+      onEnd: () { if (mounted) setState(() => _from = widget.value); },
       builder: (context, v, _) {
-        final label = v == 1 ? widget.singular : widget.plural;
-        return Text(
-          '+$v $label',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: 10.5,
-            letterSpacing: -0.05,
-            height: 1.05,
-            color: const Color(0xFF4A3A5C).withValues(alpha: 0.78),
-            fontFeatures: const [FontFeature.tabularFigures()],
+        return Container(
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            // Slightly violet-tinted white — no longer a pure anonymous white
+            color: const Color(0xFFF8F3FF).withValues(alpha: 0.88),
+            border: Border.all(
+              color: _P.violetSoft.withValues(alpha: 0.28),
+              width: 0.9,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: _P.shadowBase.withValues(alpha: 0.10),
+                blurRadius: 12,
+                spreadRadius: 0,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                widget.icon,
+                size: 14,
+                // Richer icon color — was 72% alpha, now solid-ish
+                color: _P.violetMid,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '+$v',
+                maxLines: 1,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                  letterSpacing: -0.5,
+                  // Richer ink than plain black — has violet warmth
+                  color: _P.inkMid,
+                  height: 1.0,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                widget.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w500,
+                  fontSize: 9.5,
+                  letterSpacing: 0.0,
+                  color: _P.inkFaint,
+                  height: 1.15,
+                ),
+              ),
+            ],
           ),
         );
       },
@@ -603,113 +830,105 @@ class _BoostMetricLineState extends State<_BoostMetricLine> {
   }
 }
 
-class _LiveBoostBadge extends StatelessWidget {
-  const _LiveBoostBadge();
+// ═══════════════════════════════════════════════════════════════════════════════
+// _BoostingBadge — richer lavender fill, stronger glow, vivid dot
+// ═══════════════════════════════════════════════════════════════════════════════
+
+class _BoostingBadge extends StatelessWidget {
+  const _BoostingBadge({required this.pulseT});
+
+  final double pulseT;
 
   @override
   Widget build(BuildContext context) {
+    // Dot breathes 40 → 100% — wide range feels alive
+    final dotOpacity = (0.40 + 0.60 * pulseT).clamp(0.0, 1.0);
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(100),
+        // Subtle gradient on the badge itself for more material presence
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFFFF8AD8),
-            Color(0xFFE8B4FF),
-          ],
+          colors: [Color(0xFFEEE3FF), Color(0xFFE4D8FA)],
+        ),
+        border: Border.all(
+          color: _P.violetSoft.withValues(alpha: 0.38),
+          width: 0.9,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFFF8AD8).withValues(alpha: 0.45),
-            blurRadius: 10,
+            color: _P.violetShadow.withValues(alpha: 0.16),
+            blurRadius: 14,
             spreadRadius: 0,
-            offset: const Offset(0, 2),
+            offset: const Offset(0, 3),
           ),
         ],
       ),
-      child: const Text(
-        'LIVE',
-        style: TextStyle(
-          color: Color(0xFF2D1B3D),
-          fontSize: 9,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.9,
-          height: 1.0,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 5,
+            height: 5,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: _P.violetCore.withValues(alpha: dotOpacity),
+              boxShadow: [
+                BoxShadow(
+                  color: _P.violetCore.withValues(alpha: dotOpacity * 0.50),
+                  blurRadius: 4,
+                  spreadRadius: 1,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 5),
+          const Text(
+            'BOOSTING',
+            style: TextStyle(
+              color: _P.violetDeep,
+              fontSize: 8.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.9,
+              height: 1.0,
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _GlowIconOrb extends StatelessWidget {
-  const _GlowIconOrb({
-    required this.size,
-    required this.gradient,
-    required this.glowColor,
-    required this.icon,
-    this.activeBoost = false,
-    this.pulseT,
-  });
+// ═══════════════════════════════════════════════════════════════════════════════
+// _ExclusiveBadge — meU+ gate chip
+// ═══════════════════════════════════════════════════════════════════════════════
 
-  final double size;
-  final List<Color> gradient;
-  final Color glowColor;
-  final IconData icon;
-  final bool activeBoost;
-  /// 0–1 eased phase when boosting; null when idle (no pulse).
-  final double? pulseT;
+class _ExclusiveBadge extends StatelessWidget {
+  const _ExclusiveBadge();
 
   @override
   Widget build(BuildContext context) {
-    final t = pulseT;
-    final pulse = t != null ? (0.5 + 0.5 * t) : 1.0;
-
-    final glowAlpha = activeBoost
-        ? (0.56 + 0.08 * pulse).clamp(0.52, 0.68)
-        : 0.44;
-    final blurOuter = activeBoost ? (24.0 + 4.0 * pulse) : 18.0;
-    final blurInner = activeBoost ? (12.0 + 3.0 * pulse) : 10.0;
-    final offsetY = activeBoost ? (9.0 + 1.5 * pulse) : 8.0;
-    final extraPinkBlur = activeBoost ? (14.0 + 4.0 * pulse) : 0.0;
-    final extraPinkAlpha = activeBoost ? (0.30 + 0.10 * pulse) : 0.0;
-
     return Container(
-      width: size,
-      height: size,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: gradient,
+        borderRadius: BorderRadius.circular(100),
+        color: _P.violetGhost,
+        border: Border.all(
+          color: _P.violetSoft.withValues(alpha: 0.32),
+          width: 0.9,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: glowColor.withValues(alpha: glowAlpha),
-            blurRadius: blurOuter,
-            offset: Offset(0, offsetY),
-          ),
-          BoxShadow(
-            color: Colors.white.withValues(alpha: activeBoost ? 0.72 : 0.55),
-            blurRadius: blurInner,
-            offset: const Offset(0, -2),
-          ),
-          if (activeBoost)
-            BoxShadow(
-              color: const Color(0xFFFF7EB3).withValues(alpha: extraPinkAlpha),
-              blurRadius: extraPinkBlur,
-              spreadRadius: 0.5 + 0.5 * pulse,
-              offset: Offset(0, 3 + pulse),
-            ),
-        ],
       ),
-      child: Center(
-        child: Icon(
-          icon,
-          color: Colors.white,
-          size: size * (activeBoost ? 0.48 : 0.44),
+      child: const Text(
+        'meU+ Exclusive',
+        style: TextStyle(
+          color: _P.violetCore,
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.1,
+          height: 1.0,
         ),
       ),
     );

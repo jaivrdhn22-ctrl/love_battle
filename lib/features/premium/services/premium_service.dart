@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
+
 import '../../../shared/services/user_service.dart';
 import 'package:love_battle/features/premium/data/models/premium_model.dart';
 import '../data/repositories/premium_repository.dart';
@@ -9,6 +13,16 @@ class PremiumService {
   factory PremiumService() => instance;
 
   final PremiumRepository _repository = PremiumRepository.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  // ---------------------------------------------------------------------------
+  // Firestore field keys — `/users/{uid}` document.
+  // ---------------------------------------------------------------------------
+
+  static const String _kPremiumSoulmateGuessesLeft =
+      'premiumSoulmateGuessesLeft';
+  static const String _kPremiumSoulmateGuessResetAt =
+      'premiumSoulmateGuessResetAt';
 
   // ---------------------------------------------------------------------------
   // Business constants — single source of truth, no magic numbers elsewhere.
@@ -19,7 +33,7 @@ class PremiumService {
   static const int _sparkQuota = 5;
   static const int _sparkResetDays = 7;
 
-  /// Prevents redundant repository writes when getters are accessed
+  /// Prevents redundant Firestore writes when getters are accessed
   /// repeatedly inside widget build methods or tight render loops.
   static const Duration _resetCheckThrottle = Duration(seconds: 5);
 
@@ -30,8 +44,14 @@ class PremiumService {
   DateTime? _lastSoulmateResetCheck;
   DateTime? _lastSparkResetCheck;
 
+  /// Blocks overlapping Firestore decrements (rapid taps / double callbacks).
+  bool _soulmateConsumeInFlight = false;
+
+  /// Dedupes concurrent 30-day reset writes across getters / load paths.
+  Future<void>? _soulmateResetPersistInFlight;
+
   // ---------------------------------------------------------------------------
-  // Internal state — always reads freshly from the repository.
+  // Internal state — local cache mirror; Firestore is authoritative.
   // ---------------------------------------------------------------------------
 
   PremiumModel get _state => _repository.loadPremiumState();
@@ -48,11 +68,24 @@ class PremiumService {
   }
 
   /// Free users ALWAYS get 0 — hard block before any reset logic runs.
-  /// Reset is only applied for premium users, then the fresh state is read.
+  ///
+  /// Returns the effective count from the local cache mirror, applying the
+  /// 30-day reset rule in-memory only. Firestore persistence for resets is
+  /// throttled and never triggered on every rebuild.
   int get soulmateGuessesLeft {
     if (!isPremium) return 0; // HARD BLOCK — no reset, no cached leak
-    _handleSoulmateGuessResetIfNeeded(force: true);
-    return _state.soulmateGuessesLeft;
+
+    final resolved = _resolveSoulmateGuessFromCache(
+      guessesLeft: _state.soulmateGuessesLeft,
+      resetAt: _state.soulmateGuessResetAt,
+      now: DateTime.now(),
+    );
+
+    if (resolved.shouldPersistReset) {
+      _scheduleSoulmateGuessResetPersist();
+    }
+
+    return resolved.effectiveRemaining;
   }
 
   int get directMessagesLeft => _state.directMessagesLeft;
@@ -89,21 +122,58 @@ class PremiumService {
   // Consumption
   // ---------------------------------------------------------------------------
 
-  /// Reset is applied before the count is read so a user returning after
-  /// 30+ days is never incorrectly blocked. Free users are hard-blocked
-  /// at every gate: isPremium check, getter, and count check.
-  bool consumeSoulmateGuess() {
+  /// Atomically decrements the Firestore balance, then syncs the local cache.
+  ///
+  /// Free users are hard-blocked. Reset is evaluated inside the transaction
+  /// so a user returning after 30+ days is never incorrectly blocked.
+  Future<bool> consumeSoulmateGuess() async {
     if (!isPremium) return false; // HARD BLOCK — must be first
+    if (_soulmateConsumeInFlight) return false;
 
-    _handleSoulmateGuessResetIfNeeded(force: true);
+    final userDoc = UserService().currentUserDoc;
+    if (userDoc == null) return false;
 
-    final state = _state; // fresh read after potential reset write
-    if (state.soulmateGuessesLeft <= 0) return false;
+    _soulmateConsumeInFlight = true;
+    try {
+      final consumed = await _firestore.runTransaction<bool>((txn) async {
+        final snap = await txn.get(userDoc);
+        if (!snap.exists) return false;
 
-    _repository.savePremiumState(
-      state.copyWith(soulmateGuessesLeft: state.soulmateGuessesLeft - 1),
-    );
-    return true;
+        final data = snap.data() ?? <String, dynamic>{};
+        final now = DateTime.now();
+        final resolved = _resolveSoulmateGuessFromFirestore(data, now);
+
+        final updates = <String, dynamic>{};
+        if (resolved.shouldPersistReset) {
+          updates[_kPremiumSoulmateGuessesLeft] = resolved.effectiveRemaining;
+          updates[_kPremiumSoulmateGuessResetAt] =
+              Timestamp.fromDate(resolved.resetAt);
+        }
+
+        if (resolved.effectiveRemaining <= 0) {
+          if (updates.isNotEmpty) {
+            txn.set(userDoc, updates, SetOptions(merge: true));
+          }
+          return false;
+        }
+
+        updates[_kPremiumSoulmateGuessesLeft] =
+            resolved.effectiveRemaining - 1;
+
+        txn.set(userDoc, updates, SetOptions(merge: true));
+        return true;
+      });
+
+      if (consumed) {
+        await _syncSoulmateGuessCacheFromFirestore(userDoc);
+      }
+      return consumed;
+    } catch (e, st) {
+      debugPrint('[PremiumService] consumeSoulmateGuess error: $e\n$st');
+      return false;
+    } finally {
+      _soulmateConsumeInFlight = false;
+    }
   }
 
   bool consumeDirectMessage() {
@@ -132,57 +202,207 @@ class PremiumService {
   }
 
   // ---------------------------------------------------------------------------
-  // Reset handlers (private)
+  // Soulmate guess — Firestore sync (private)
   // ---------------------------------------------------------------------------
 
-  /// Resets soulmate guesses to [_soulmateGuessQuota] every [_soulmateGuessResetDays].
-  ///
-  /// Hard-blocked for free users — returns immediately without touching the
-  /// repository, so no stale quota can leak into the free-user path.
-  ///
-  /// Skips the write when the count is already at quota and the reset
-  /// timestamp is fresh, preventing redundant repository writes.
-  ///
-  /// Throttled in-memory to avoid repeated repository writes during rapid
-  /// getter access (e.g. Flutter rebuilds calling soulmateGuessesLeft).
-  void _handleSoulmateGuessResetIfNeeded({bool force = false}) {
-    if (!isPremium) return; // HARD BLOCK — must be first
+  /// Initializes missing Firestore fields for premium users without overwriting
+  /// values that already exist.
+  Future<void> _ensureSoulmateGuessFieldsOnFirestore(
+    DocumentReference<Map<String, dynamic>> userDoc,
+    Map<String, dynamic> data,
+  ) async {
+    final missingGuesses = !data.containsKey(_kPremiumSoulmateGuessesLeft);
+    final missingReset = !data.containsKey(_kPremiumSoulmateGuessResetAt);
+    if (!missingGuesses && !missingReset) return;
 
-    final now = DateTime.now();
-
-    if (!force &&
-        _lastSoulmateResetCheck != null &&
-        now.difference(_lastSoulmateResetCheck!) < _resetCheckThrottle) {
-      return;
+    final patch = <String, dynamic>{};
+    if (missingGuesses) {
+      patch[_kPremiumSoulmateGuessesLeft] = _soulmateGuessQuota;
     }
-    _lastSoulmateResetCheck = now;
+    if (missingReset) {
+      patch[_kPremiumSoulmateGuessResetAt] =
+          Timestamp.fromDate(DateTime.now());
+    }
 
+    await userDoc.set(patch, SetOptions(merge: true));
+  }
+
+  Future<void> _persistSoulmateGuessToFirestore({
+    required int guessesLeft,
+    required DateTime resetAt,
+  }) async {
+    if (!isPremium) return;
+
+    final userDoc = UserService().currentUserDoc;
+    if (userDoc == null) return;
+
+    if (_soulmateResetPersistInFlight != null) {
+      return _soulmateResetPersistInFlight;
+    }
+
+    final future = userDoc.set(
+      <String, dynamic>{
+        _kPremiumSoulmateGuessesLeft: guessesLeft.clamp(0, _soulmateGuessQuota),
+        _kPremiumSoulmateGuessResetAt: Timestamp.fromDate(resetAt),
+      },
+      SetOptions(merge: true),
+    );
+
+    _soulmateResetPersistInFlight = future;
+    try {
+      await future;
+      _syncSoulmateGuessLocalCache(
+        guessesLeft: guessesLeft.clamp(0, _soulmateGuessQuota),
+        resetAt: resetAt,
+      );
+    } catch (e, st) {
+      debugPrint(
+        '[PremiumService] _persistSoulmateGuessToFirestore error: $e\n$st',
+      );
+    } finally {
+      _soulmateResetPersistInFlight = null;
+    }
+  }
+
+  Future<void> _syncSoulmateGuessCacheFromFirestore(
+    DocumentReference<Map<String, dynamic>> userDoc,
+  ) async {
+    try {
+      final snap = await userDoc.get();
+      final data = snap.data();
+      if (data == null) return;
+
+      final now = DateTime.now();
+      final resolved = _resolveSoulmateGuessFromFirestore(data, now);
+      _syncSoulmateGuessLocalCache(
+        guessesLeft: resolved.effectiveRemaining,
+        resetAt: resolved.resetAt,
+      );
+    } catch (e, st) {
+      debugPrint(
+        '[PremiumService] _syncSoulmateGuessCacheFromFirestore error: $e\n$st',
+      );
+    }
+  }
+
+  void _syncSoulmateGuessLocalCache({
+    required int guessesLeft,
+    required DateTime? resetAt,
+  }) {
     final state = _state;
-    final lastReset = state.soulmateGuessResetAt;
-
-    final needsReset = lastReset == null ||
-        now.difference(lastReset).inDays >= _soulmateGuessResetDays;
-
-    if (!needsReset) return;
-
-    // Avoid a write when the quota is already correct and only the timestamp
-    // would change — guards against spurious writes on repeated cold starts.
-    if (state.soulmateGuessesLeft == _soulmateGuessQuota && lastReset != null) {
-      return;
-    }
-
     _repository.savePremiumState(
       state.copyWith(
-        soulmateGuessesLeft: _soulmateGuessQuota,
-        soulmateGuessResetAt: now,
+        soulmateGuessesLeft: guessesLeft.clamp(0, _soulmateGuessQuota),
+        soulmateGuessResetAt: resetAt,
       ),
     );
   }
 
+  /// Throttled Firestore reset after an optimistic local cache update.
+  void _scheduleSoulmateGuessResetPersist() {
+    if (!isPremium) return;
+
+    final now = DateTime.now();
+    if (!_canRunSoulmateResetCheck(force: false)) return;
+
+    _lastSoulmateResetCheck = now;
+
+    _syncSoulmateGuessLocalCache(
+      guessesLeft: _soulmateGuessQuota,
+      resetAt: now,
+    );
+
+    unawaited(
+      _persistSoulmateGuessToFirestore(
+        guessesLeft: _soulmateGuessQuota,
+        resetAt: now,
+      ),
+    );
+  }
+
+  bool _canRunSoulmateResetCheck({required bool force}) {
+    if (force) return true;
+    final last = _lastSoulmateResetCheck;
+    if (last == null) return true;
+    return DateTime.now().difference(last) >= _resetCheckThrottle;
+  }
+
+  _ResolvedSoulmateGuess _resolveSoulmateGuessFromCache({
+    required int guessesLeft,
+    required DateTime? resetAt,
+    required DateTime now,
+  }) {
+    final needsReset = resetAt == null ||
+        now.difference(resetAt).inDays >= _soulmateGuessResetDays;
+
+    if (!needsReset) {
+      return _ResolvedSoulmateGuess(
+        effectiveRemaining: guessesLeft.clamp(0, _soulmateGuessQuota),
+        resetAt: resetAt,
+        shouldPersistReset: false,
+      );
+    }
+
+    // Preserve existing guard: skip write when quota is full and timestamp exists.
+    if (guessesLeft == _soulmateGuessQuota && resetAt != null) {
+      return _ResolvedSoulmateGuess(
+        effectiveRemaining: guessesLeft,
+        resetAt: resetAt,
+        shouldPersistReset: false,
+      );
+    }
+
+    return _ResolvedSoulmateGuess(
+      effectiveRemaining: _soulmateGuessQuota,
+      resetAt: now,
+      shouldPersistReset: true,
+    );
+  }
+
+  _ResolvedSoulmateGuess _resolveSoulmateGuessFromFirestore(
+    Map<String, dynamic> data,
+    DateTime now,
+  ) {
+    final resetAt = _parseTimestamp(data[_kPremiumSoulmateGuessResetAt]);
+    final remaining = _readInt(
+      data[_kPremiumSoulmateGuessesLeft],
+      defaultValue: _soulmateGuessQuota,
+    );
+
+    final needsReset = resetAt == null ||
+        now.difference(resetAt).inDays >= _soulmateGuessResetDays;
+
+    if (!needsReset) {
+      return _ResolvedSoulmateGuess(
+        effectiveRemaining: remaining.clamp(0, _soulmateGuessQuota),
+        resetAt: resetAt,
+        shouldPersistReset: false,
+      );
+    }
+
+    if (remaining == _soulmateGuessQuota && resetAt != null) {
+      return _ResolvedSoulmateGuess(
+        effectiveRemaining: remaining,
+        resetAt: resetAt,
+        shouldPersistReset: false,
+      );
+    }
+
+    return _ResolvedSoulmateGuess(
+      effectiveRemaining: _soulmateGuessQuota,
+      resetAt: now,
+      shouldPersistReset: true,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Spark reset handler (local-only — unchanged)
+  // ---------------------------------------------------------------------------
+
   /// Resets sparks to [_sparkQuota] every [_sparkResetDays].
   ///
   /// Free users retain their single lifetime spark with no periodic reset.
-  /// Throttled identically to [_handleSoulmateGuessResetIfNeeded].
+  /// Throttled identically to soulmate guess reset scheduling.
   void _handleSparkResetIfNeeded() {
     if (!isPremium) return;
 
@@ -250,47 +470,98 @@ class PremiumService {
     await loadFromFirebase();
   }
 
-  /// Syncs premium auth fields (isPremium, expiry) from Firestore while
-  /// preserving all locally-tracked counters and reset timestamps.
+  /// Syncs premium auth fields and soulmate guess counters from Firestore.
   ///
-  /// Throttles are invalidated so reset checks run fresh on next access.
+  /// Firestore is the source of truth for soulmate guess balance; the local
+  /// repository is updated as a read-through cache only.
   Future<void> loadFromFirebase() async {
     final userDoc = UserService().currentUserDoc;
     if (userDoc == null) return;
 
-    final snapshot = await userDoc.get();
-    final data = snapshot.data();
-    if (data == null) return;
+    try {
+      var snapshot = await userDoc.get();
+      var data = snapshot.data();
+      if (data == null) return;
 
-    final isNowPremium = (data['isPremium'] as bool?) ?? false;
-    final premiumExpiry = data['premiumExpiry'];
+      final isNowPremium = (data['isPremium'] as bool?) ?? false;
+      final premiumExpiry = data['premiumExpiry'];
 
-    DateTime? expiry;
-    if (premiumExpiry is Timestamp) {
-      expiry = premiumExpiry.toDate();
-    } else if (premiumExpiry is DateTime) {
-      expiry = premiumExpiry;
+      DateTime? expiry;
+      if (premiumExpiry is Timestamp) {
+        expiry = premiumExpiry.toDate();
+      } else if (premiumExpiry is DateTime) {
+        expiry = premiumExpiry;
+      }
+
+      final current = _state;
+      var soulmateGuessesLeft = 0;
+      DateTime? soulmateGuessResetAt;
+
+      if (isNowPremium) {
+        await _ensureSoulmateGuessFieldsOnFirestore(userDoc, data);
+
+        snapshot = await userDoc.get();
+        data = snapshot.data() ?? data;
+
+        final now = DateTime.now();
+        var resolved = _resolveSoulmateGuessFromFirestore(data, now);
+
+        if (resolved.shouldPersistReset) {
+          await _persistSoulmateGuessToFirestore(
+            guessesLeft: resolved.effectiveRemaining,
+            resetAt: resolved.resetAt,
+          );
+          snapshot = await userDoc.get();
+          data = snapshot.data() ?? data;
+          resolved = _resolveSoulmateGuessFromFirestore(data, now);
+        }
+
+        soulmateGuessesLeft = resolved.effectiveRemaining;
+        soulmateGuessResetAt = resolved.resetAt;
+      }
+
+      _repository.savePremiumState(
+        PremiumModel(
+          isPremium: isNowPremium,
+          expiry: expiry,
+          soulmateGuessesLeft: soulmateGuessesLeft,
+          soulmateGuessResetAt:
+              isNowPremium ? soulmateGuessResetAt : null,
+          directMessagesLeft: current.directMessagesLeft,
+          boostsLeft: current.boostsLeft,
+          sparksLeft: current.sparksLeft,
+          lastSparkResetAt: current.lastSparkResetAt,
+        ),
+      );
+
+      _invalidateResetThrottles();
+    } catch (e, st) {
+      debugPrint('[PremiumService] loadFromFirebase error: $e\n$st');
     }
+  }
 
-    final current = _state;
-    _repository.savePremiumState(
-      PremiumModel(
-        isPremium: isNowPremium,
-        expiry: expiry,
-        // If the user's premium status has lapsed, zero out the quota so
-        // no stale count survives a free → expired → free transition.
-        soulmateGuessesLeft: isNowPremium ? current.soulmateGuessesLeft : 0,
-        soulmateGuessResetAt: isNowPremium ? current.soulmateGuessResetAt : null,
-        directMessagesLeft: current.directMessagesLeft,
-        boostsLeft: current.boostsLeft,
-        sparksLeft: current.sparksLeft,
-        lastSparkResetAt: current.lastSparkResetAt,
-      ),
-    );
+  // ---------------------------------------------------------------------------
+  // Parsing helpers
+  // ---------------------------------------------------------------------------
 
-    // Force fresh reset checks after a Firebase sync — premium status may
-    // have changed (e.g. subscription renewed or expired).
-    _invalidateResetThrottles();
+  int _readInt(dynamic value, {int defaultValue = 0}) {
+    if (value == null) return defaultValue;
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return defaultValue;
+  }
+
+  DateTime? _parseTimestamp(dynamic value) {
+    if (value == null) return null;
+    if (value is Timestamp) {
+      try {
+        return value.toDate();
+      } catch (_) {
+        return null;
+      }
+    }
+    if (value is DateTime) return value;
+    return null;
   }
 
   // ---------------------------------------------------------------------------
@@ -303,4 +574,16 @@ class PremiumService {
     _lastSoulmateResetCheck = null;
     _lastSparkResetCheck = null;
   }
+}
+
+class _ResolvedSoulmateGuess {
+  const _ResolvedSoulmateGuess({
+    required this.effectiveRemaining,
+    required this.resetAt,
+    required this.shouldPersistReset,
+  });
+
+  final int effectiveRemaining;
+  final DateTime resetAt;
+  final bool shouldPersistReset;
 }

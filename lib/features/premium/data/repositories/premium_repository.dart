@@ -10,6 +10,10 @@ class PremiumRepository {
 
   /// In-memory premium cache keyed by `premium_state_<Firebase UID>`.
   /// Never use a non-UID key — that would leak state across accounts.
+  ///
+  /// Soulmate guess balance is mirrored here after every Firestore read/write;
+  /// `/users/{uid}` (`premiumSoulmateGuessesLeft`, `premiumSoulmateGuessResetAt`)
+  /// is authoritative via [PremiumService].
   final Map<String, PremiumModel> _premiumStateByStorageKey = {};
 
   String? _storageKeyForCurrentUser() {

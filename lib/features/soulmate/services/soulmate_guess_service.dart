@@ -634,7 +634,7 @@ class SoulmateGuessService {
           await _saveGameState(updated);
           return;
         }
-        PremiumService.instance.consumeSoulmateGuess();
+        await PremiumService.instance.consumeSoulmateGuess();
       }
 
       // ── Record the attempt (cycle continues) ─────────────────────────────
