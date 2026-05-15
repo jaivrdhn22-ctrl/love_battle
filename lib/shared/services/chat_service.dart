@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '../../features/boost/services/boost_service.dart';
 import '../../features/premium/services/paywall_service.dart';
 import '../../features/premium/services/premium_service.dart';
 import 'auth_service.dart';
@@ -108,6 +109,11 @@ class ChatService {
     // here because unmatched users can only reach this point on the first
     // message, which is always a spark. The block is preserved for future use.
 
+    final likeDocRef =
+        _firestore.collection('likes').doc('${currentUid}_$otherUserId');
+    final likeSnapBefore = await likeDocRef.get();
+    final shouldCountNewLikeForBoost = !likeSnapBefore.exists;
+
     // Retry logic: attempt up to 3 times with exponential backoff
     int attempts = 0;
     const maxAttempts = 3;
@@ -186,6 +192,9 @@ class ChatService {
         );
 
         await batch.commit();
+        if (shouldCountNewLikeForBoost) {
+          BoostService.instance.trackBoostLike(otherUserId).catchError((_) {});
+        }
         // Sparks do NOT consume direct-message credits. Spark quota is self-
         // enforced: canSendSpark() queries whether a spark document exists, so
         // the act of writing one is the consumption — no explicit call needed.

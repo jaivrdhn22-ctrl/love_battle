@@ -13,6 +13,7 @@ class ProfilePreviewScreen extends StatelessWidget {
   }) : profile = profile ??
             const AmityProfile(
               id: 'preview-fallback',
+              uid: 'preview-fallback',
               name: 'Amity Student',
               branch: 'B.Tech',
               year: '3rd Year',

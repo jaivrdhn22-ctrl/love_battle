@@ -101,6 +101,7 @@ class ProfileMusic {
 class AmityProfile {
   const AmityProfile({
     required this.id,
+    required this.uid,
     required this.name,
     required this.branch,
     required this.year,
@@ -114,6 +115,7 @@ class AmityProfile {
   });
 
   final String id;
+  final String uid;
   final String name;
   final String branch;
   final String year;
@@ -182,6 +184,7 @@ class AmityProfile {
   factory AmityProfile.fromMap(String id, Map<String, dynamic> map) {
     return AmityProfile(
       id: id,
+      uid: map['uid']?.toString() ?? id,
       name: map['name']?.toString() ?? '',
       branch: map['branch']?.toString() ?? '',
       year: map['year']?.toString() ?? '',
@@ -226,6 +229,7 @@ class AmityProfile {
   }
 
   AmityProfile copyWith({
+    String? uid,
     String? name,
     String? branch,
     String? year,
@@ -239,6 +243,7 @@ class AmityProfile {
   }) {
     return AmityProfile(
       id: id,
+      uid: uid ?? this.uid,
       name: name ?? this.name,
       branch: branch ?? this.branch,
       year: year ?? this.year,

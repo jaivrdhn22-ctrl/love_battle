@@ -9,6 +9,7 @@ import '../../shared/services/user_service.dart';
 final ValueNotifier<AmityProfile> userProfileNotifier = ValueNotifier(
   const AmityProfile(
     id: 'self',
+    uid: 'self',
     name: 'You',
     branch: 'B.Tech CSE',
     year: '3rd Year',

@@ -13,6 +13,7 @@ import '../../../core/theme/theme.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../core/enums/compatibility_tier.dart';
 import '../../../features/chats/screens/chat_detail_screen.dart';
+import '../../../features/boost/services/boost_service.dart';
 import '../../../features/destiny/destiny_queue_service.dart';
 import '../../../features/destiny/destiny_popup_screen.dart';
 import '../../../features/matches/widgets/soulmate_popup.dart';
@@ -849,6 +850,7 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
   bool _showLike = false;
   bool _showPass = false;
   bool _isAnimatingSwipe = false;
+  String? _lastBoostImpressionProfileId;
 
   static const double _swipeThreshold = 110;
   static const double _flyOutDistance = 520;
@@ -865,10 +867,45 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
     _triggerButtonSwipe(true, profile);
   }
 
+  void _maybeTrackBoostImpressionForTopCard() {
+    final top = _currentProfile;
+
+    if (top == null) {
+      _lastBoostImpressionProfileId = null;
+      return;
+    }
+
+    // Use SAME identity everywhere
+    final trackingId = top.uid;
+
+    if (trackingId.isEmpty) {
+      debugPrint('[BoostTrack] EMPTY trackingId');
+      return;
+    }
+
+    if (trackingId == _lastBoostImpressionProfileId) {
+      debugPrint('[BoostTrack] Duplicate impression prevented');
+      return;
+    }
+
+    _lastBoostImpressionProfileId = trackingId;
+
+    debugPrint(
+      '[BoostTrack] TRACKING IMPRESSION for uid=$trackingId',
+    );
+
+    BoostService.instance
+        .trackBoostImpression(trackingId)
+        .catchError((e) {
+      debugPrint('[BoostTrack] ERROR: $e');
+    });
+  }
+
   void _syncProfileWindow() {
     if (widget.profiles.isEmpty || _currentIndex >= widget.profiles.length) {
       _currentProfile = null;
       _nextProfile = null;
+      _maybeTrackBoostImpressionForTopCard();
       return;
     }
 
@@ -877,6 +914,7 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
       widget.onProfileChanged?.call(_currentProfile!);
     }
     _nextProfile = _profileAt(_currentIndex + 1);
+    _maybeTrackBoostImpressionForTopCard();
   }
 
   @override
@@ -930,6 +968,8 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
     });
     _scrollProgress.value = 0.0; // Reset scroll progress for new profile
 
+    _maybeTrackBoostImpressionForTopCard();
+
     widget.onSwipe();
 
     if (liked) {
@@ -945,14 +985,10 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
   Future<void> _processLikeInBackground(AmityProfile profile) async {
     try {
       await _likeService.handleLike(profile.id);
-
       final currentUid = _authService.currentUser?.uid ?? '';
       final matched = await _matchService.areMatched(currentUid, profile.id);
 
       socialState.like(profile);
-      if (matched && !socialState.matchedIds.contains(profile.id)) {
-        socialState.like(profile);
-      }
 
       if (mounted) {
         if (matched) {

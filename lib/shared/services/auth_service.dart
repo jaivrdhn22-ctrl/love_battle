@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../features/boost/services/boost_session_storage.dart';
 import 'package:love_battle/features/premium/services/premium_service.dart';
 /// Service for handling Firebase Authentication
 /// 
@@ -141,6 +143,7 @@ class AuthService {
 
   /// Sign out current user
   Future<void> signOut() async {
+    BoostSessionStorage.instance.resetNotifiers();
     await _auth.signOut();
 
     final prefs = await SharedPreferences.getInstance();

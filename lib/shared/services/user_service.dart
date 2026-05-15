@@ -264,6 +264,7 @@ class UserService {
 
       return AmityProfile(
         id: doc.id,
+        uid: data['uid']?.toString() ?? doc.id,
         name: name,
         branch: branch,
         year: data['year']?.toString() ?? '',

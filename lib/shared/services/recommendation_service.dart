@@ -29,6 +29,9 @@ class _ProfileWithMetadata {
   // Final ranking score (calculated)
   double finalScore;
 
+  /// True only when Firestore boost window is valid and not expired (see [_resolveIsBoostActive]).
+  final bool isBoostActive;
+
   _ProfileWithMetadata({
     required this.profile,
     required this.document,
@@ -43,6 +46,7 @@ class _ProfileWithMetadata {
     required this.desirabilityScore,
     this.createdAt,
     this.finalScore = 0.0,
+    required this.isBoostActive,
   });
 }
 
@@ -81,6 +85,7 @@ class RecommendationService {
     required int activityScore,
     required int desirabilityScore,
     required DateTime? lastActiveAt,
+    bool isBoostActive = false,
   }) {
     // Calculate activity boost based on lastActiveAt
     double activityBoost = 1.0;
@@ -108,11 +113,16 @@ class RecommendationService {
     // Apply activity boost
     final boostedScore = baseScore * activityBoost;
 
+    double finalBoostedScore = boostedScore;
+    if (isBoostActive) {
+      finalBoostedScore *= 1.8;
+    }
+
     // Add small randomness (0-25 points) for safe rotation to keep feed fresh
     // Slightly increased range for better rotation while maintaining compatibility priority
     final randomValue = _random.nextDouble() * 25.0;
 
-    return boostedScore + randomValue;
+    return finalBoostedScore + randomValue;
   }
 
   /// Extract algo scores from user document with safe defaults
@@ -166,6 +176,24 @@ class RecommendationService {
       'desirabilityScore': desirabilityScore,
       'lastActiveAt': lastActiveAt,
     };
+  }
+
+  /// Resolves boost flag from user doc; stale or invalid windows never amplify ranking.
+  bool _resolveIsBoostActive(Map<String, dynamic> data) {
+    var isBoostActive = data['isBoostActive'] as bool? ?? false;
+
+    DateTime? boostEndsAt;
+    final rawBoostEnds = data['boostEndsAt'];
+    if (rawBoostEnds is Timestamp) {
+      boostEndsAt = rawBoostEnds.toDate();
+    }
+
+    final now = DateTime.now();
+    if (boostEndsAt == null || !boostEndsAt.isAfter(now)) {
+      isBoostActive = false;
+    }
+
+    return isBoostActive;
   }
 
   /// Apply desperate swiper penalty if user likes almost everyone
@@ -547,6 +575,7 @@ class RecommendationService {
         if (profile == null) continue;
         
         final profileCampus = data['campus']?.toString() ?? '';
+        final isBoostActive = _resolveIsBoostActive(data);
         
         // Extract algo scores with safe defaults
         final algoScores = _extractAlgoScores(data);
@@ -599,6 +628,7 @@ class RecommendationService {
             activityScore: boostedScores['activityScore']!,
             desirabilityScore: desirabilityScore,
             lastActiveAt: lastActiveAt,
+            isBoostActive: isBoostActive,
           );
           
           return _ProfileWithMetadata(
@@ -615,6 +645,7 @@ class RecommendationService {
             desirabilityScore: desirabilityScore,
             createdAt: createdAt,
             finalScore: finalScore,
+            isBoostActive: isBoostActive,
           );
         }).catchError((e) {
           // Fail-safe: use default compatibility if calculation fails
@@ -638,6 +669,7 @@ class RecommendationService {
             activityScore: boostedScores['activityScore']!,
             desirabilityScore: desirabilityScore,
             lastActiveAt: lastActiveAt,
+            isBoostActive: isBoostActive,
           );
           
           return _ProfileWithMetadata(
@@ -654,6 +686,7 @@ class RecommendationService {
             desirabilityScore: desirabilityScore,
             createdAt: createdAt,
             finalScore: finalScore,
+            isBoostActive: isBoostActive,
           );
         });
 
@@ -729,6 +762,7 @@ class RecommendationService {
                         final isPassed = false; // Passes not stored
                         final randomFactor = _random.nextDouble();
                         final profileCampus = soulmateData['campus']?.toString() ?? '';
+                        final isBoostActive = _resolveIsBoostActive(soulmateData);
                         
                         // Calculate compatibility
                         final compatibility = await SoulmateService.getCompatibility(currentUid, soulmateUid);
@@ -754,6 +788,7 @@ class RecommendationService {
                           activityScore: boostedScores['activityScore']!,
                           desirabilityScore: desirabilityScore,
                           lastActiveAt: lastActiveAt,
+                          isBoostActive: isBoostActive,
                         );
                         
                         // Create _ProfileWithMetadata manually
@@ -771,6 +806,7 @@ class RecommendationService {
                           desirabilityScore: desirabilityScore,
                           createdAt: createdAt,
                           finalScore: finalScore,
+                          isBoostActive: isBoostActive,
                         );
                         
                         // Add to profilesWithMetadata list
@@ -823,6 +859,7 @@ class RecommendationService {
               activityScore: profileMeta.activityScore,
               desirabilityScore: profileMeta.desirabilityScore,
               lastActiveAt: profileMeta.lastActiveAt,
+              isBoostActive: profileMeta.isBoostActive,
             );
             profileMeta.finalScore = boostedFinalScore;
           }

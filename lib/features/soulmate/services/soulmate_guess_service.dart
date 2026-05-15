@@ -1137,8 +1137,11 @@ class SoulmateGuessService {
 
   /// Placeholder profile for missing decoy slots (never matches soulmate).
   AmityProfile _createPlaceholderProfile(int index) {
+    final id =
+        'placeholder_${DateTime.now().millisecondsSinceEpoch}_$index';
     return AmityProfile(
-      id: 'placeholder_${DateTime.now().millisecondsSinceEpoch}_$index',
+      id: id,
+      uid: id,
       name: 'Placeholder',
       branch: '',
       year: '',

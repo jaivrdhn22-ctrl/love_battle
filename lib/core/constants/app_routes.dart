@@ -119,6 +119,7 @@ class AppRoutes {
                 : FullProfileArgs(
                     profile: const AmityProfile(
                       id: 'fallback',
+                      uid: 'fallback',
                       name: 'Amity Student',
                       branch: 'B.Tech',
                       year: '3rd Year',
@@ -141,6 +142,7 @@ class AppRoutes {
                 ? args
                 : const AmityProfile(
                     id: 'fallback-chat',
+                    uid: 'fallback-chat',
                     name: 'Amity Match',
                     branch: 'B.Tech',
                     year: '3rd Year',

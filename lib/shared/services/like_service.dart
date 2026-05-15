@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'auth_service.dart';
+import '../../features/boost/services/boost_service.dart';
 import 'match_service.dart';
 import 'chat_service.dart';
 import 'algorithm_score_service.dart';
@@ -53,7 +54,9 @@ class LikeService {
           'toUid': targetUid,
           'createdAt': FieldValue.serverTimestamp(),
         });
-        
+
+        BoostService.instance.trackBoostLike(targetUid).catchError((_) {});
+
         // Update desirabilityScore for target user (who received the like)
         final algoService = AlgorithmScoreService();
         algoService.onLikeReceived(targetUid).catchError((_) {

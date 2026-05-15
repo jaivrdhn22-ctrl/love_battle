@@ -33,6 +33,7 @@ const List<String> kInterestOptions = <String>[
 const List<AmityProfile> kMaleProfiles = [
   AmityProfile(
     id: '1',
+    uid: '1',
     name: 'Arjun Mehta',
     branch: 'B.Tech CSE',
     year: '3rd Year',
@@ -48,6 +49,7 @@ const List<AmityProfile> kMaleProfiles = [
   ),
   AmityProfile(
     id: '2',
+    uid: '2',
     name: 'Rahul Verma',
     branch: 'BBA',
     year: '2nd Year',
@@ -63,6 +65,7 @@ const List<AmityProfile> kMaleProfiles = [
   ),
   AmityProfile(
     id: '3',
+    uid: '3',
     name: 'Kunal Singh',
     branch: 'B.Tech ECE',
     year: '4th Year',
@@ -77,6 +80,7 @@ const List<AmityProfile> kMaleProfiles = [
   ),
   AmityProfile(
     id: '4',
+    uid: '4',
     name: 'Rohan Gupta',
     branch: 'BCA',
     year: '1st Year',
@@ -91,6 +95,7 @@ const List<AmityProfile> kMaleProfiles = [
   ),
   AmityProfile(
     id: '5',
+    uid: '5',
     name: 'Aditya Jain',
     branch: 'B.Com (Hons)',
     year: '3rd Year',
@@ -105,6 +110,7 @@ const List<AmityProfile> kMaleProfiles = [
   ),
   AmityProfile(
     id: '6',
+    uid: '6',
     name: 'Varun Rao',
     branch: 'MBA',
     year: '1st Year',
@@ -122,6 +128,7 @@ const List<AmityProfile> kMaleProfiles = [
 const List<AmityProfile> kFemaleProfiles = [
   AmityProfile(
     id: 'f1',
+    uid: 'f1',
     name: 'Aisha Kapoor',
     branch: 'B.Tech CSE',
     year: '2nd Year',
@@ -137,6 +144,7 @@ const List<AmityProfile> kFemaleProfiles = [
   ),
   AmityProfile(
     id: 'f2',
+    uid: 'f2',
     name: 'Meera Chauhan',
     branch: 'BBA',
     year: '3rd Year',
@@ -152,6 +160,7 @@ const List<AmityProfile> kFemaleProfiles = [
   ),
   AmityProfile(
     id: 'f3',
+    uid: 'f3',
     name: 'Naina Bhatia',
     branch: 'BA Psychology',
     year: '1st Year',
@@ -167,6 +176,7 @@ const List<AmityProfile> kFemaleProfiles = [
   ),
   AmityProfile(
     id: 'f4',
+    uid: 'f4',
     name: 'Riya Sharma',
     branch: 'B.Tech ECE',
     year: '4th Year',
@@ -181,6 +191,7 @@ const List<AmityProfile> kFemaleProfiles = [
   ),
   AmityProfile(
     id: 'f5',
+    uid: 'f5',
     name: 'Sanya Malik',
     branch: 'MBA',
     year: '1st Year',

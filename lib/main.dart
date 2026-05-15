@@ -14,6 +14,7 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
 import 'core/ui/global_background.dart';
 import 'screens/boot_shell_screen.dart';
+import 'features/boost/widgets/boost_completion_coordinator.dart';
 import 'features/premium/services/premium_service.dart';
 import 'shared/services/auth_service.dart';
 import 'shared/services/presence_service.dart';
@@ -292,7 +293,10 @@ class _AmorAppState extends State<AmorApp> {
                 });
               }
             },
-            child: child!,
+            child: BoostCompletionCoordinator(
+              navigatorKey: _navigatorKey,
+              child: child!,
+            ),
           ),
         );
       },

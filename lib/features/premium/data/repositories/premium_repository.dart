@@ -1,24 +1,50 @@
+import 'package:firebase_auth/firebase_auth.dart';
+
 import '../models/premium_model.dart';
 
 class PremiumRepository {
   PremiumRepository._();
   static final PremiumRepository instance = PremiumRepository._();
 
-  PremiumModel _premiumState =
-      const PremiumModel.freeDefaults(); // always overwritten by server sync
+  static const String _premiumKeyPrefix = 'premium_state_';
+
+  /// In-memory premium cache keyed by `premium_state_<Firebase UID>`.
+  /// Never use a non-UID key — that would leak state across accounts.
+  final Map<String, PremiumModel> _premiumStateByStorageKey = {};
+
+  String? _storageKeyForCurrentUser() {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || uid.isEmpty) return null;
+    return '$_premiumKeyPrefix$uid';
+  }
 
   PremiumModel loadPremiumState() {
-    return _premiumState;
+    final key = _storageKeyForCurrentUser();
+    if (key == null) {
+      return const PremiumModel.freeDefaults();
+    }
+    return _premiumStateByStorageKey[key] ?? const PremiumModel.freeDefaults();
   }
 
   void savePremiumState(PremiumModel state) {
-    _premiumState = state;
+    final key = _storageKeyForCurrentUser();
+    if (key == null) {
+      return;
+    }
+    _premiumStateByStorageKey[key] = state;
     // DEBUG: confirm sync
     print(
-        "🔥 Premium state updated: isPremium=${state.isPremium}, expiry=${state.expiry}");
+        "🔥 Premium state updated ($key): isPremium=${state.isPremium}, expiry=${state.expiry}");
+  }
+
+  /// Drops cached premium state for the signed-in user only.
+  void clearPremiumState() {
+    final key = _storageKeyForCurrentUser();
+    if (key == null) return;
+    _premiumStateByStorageKey.remove(key);
   }
 
   void reset() {
-    _premiumState = const PremiumModel.freeDefaults();
+    clearPremiumState();
   }
 }

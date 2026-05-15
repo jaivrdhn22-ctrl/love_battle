@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'auth_service.dart';
 import 'chat_service.dart';
 import 'algorithm_score_service.dart';
+import '../../features/boost/services/boost_service.dart';
 
 /// Service for managing matches in Firestore
 class MatchService {
@@ -70,6 +71,9 @@ class MatchService {
           algoService.onMatchCreated(uid1, uid2).catchError((_) {
             // Fail-safe: silently ignore errors
           });
+          BoostService.instance
+              .trackBoostMatchPair(uid1, uid2)
+              .catchError((_) {});
         }
         
         // Success - break out of retry loop
