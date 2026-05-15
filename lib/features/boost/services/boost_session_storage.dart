@@ -56,14 +56,24 @@ class BoostSessionStorage {
     completionPending.value = true;
   }
 
-  /// After the user dismisses the summary: `boostCompletionPending: false`.
   Future<void> clearCompletionPending() async {
-    final pendingKey = _uidKey(_kPendingSuffix);
-    if (pendingKey == null) return;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(pendingKey, false);
-    completionPending.value = false;
+  final pendingKey = _uidKey(_kPendingSuffix);
+  if (pendingKey == null) return;
+
+  final prefs = await SharedPreferences.getInstance();
+
+  await prefs.setBool(pendingKey, false);
+
+  // Remove stored completed session snapshot
+  // so old boost popups never reappear.
+  final sessionKey = _uidKey(_kLastSessionSuffix);
+
+  if (sessionKey != null) {
+    await prefs.remove(sessionKey);
   }
+
+  completionPending.value = false;
+}
 
   /// Clears in-memory notifier when user signs out (prefs remain per-UID).
   void resetNotifiers() {

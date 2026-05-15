@@ -278,23 +278,23 @@ class _AmorAppState extends State<AmorApp> {
       home: BootShellScreen(),
       onGenerateRoute: AppRoutes.onGenerateRoute,
       builder: (context, child) {
-        return GlobalBackground(
-          child: AppStartGate(
-            navigatorKey: _navigatorKey,
-            isDetermining: _isDeterminingRoute,
-            resolvedRoute: _initialRoute,
-            routeArguments: _routeArguments,
-            hasNavigated: _hasHandledInitialNavigation,
-            onNavigated: () {
-              if (mounted) {
-                setState(() {
-                  _hasHandledInitialNavigation = true;
-                  _isDeterminingRoute = false;
-                });
-              }
-            },
-            child: BoostCompletionCoordinator(
+        return BoostCompletionCoordinator(
+          navigatorKey: _navigatorKey,
+          child: GlobalBackground(
+            child: AppStartGate(
               navigatorKey: _navigatorKey,
+              isDetermining: _isDeterminingRoute,
+              resolvedRoute: _initialRoute,
+              routeArguments: _routeArguments,
+              hasNavigated: _hasHandledInitialNavigation,
+              onNavigated: () {
+                if (mounted) {
+                  setState(() {
+                     _hasHandledInitialNavigation = true;
+                    _isDeterminingRoute = false;
+                  });
+                }
+              },
               child: child!,
             ),
           ),

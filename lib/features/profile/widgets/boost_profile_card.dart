@@ -36,6 +36,7 @@ class _BoostProfileCardState extends State<BoostProfileCard>
     );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await BoostService.instance.syncBoostState();
+      await BoostService.instance.refreshBoostQuota();
       if (!mounted) return;
       setState(() {});
       if (BoostService.instance.isBoostActive) {
@@ -68,7 +69,8 @@ class _BoostProfileCardState extends State<BoostProfileCard>
         _stopBoostCountdownTicker();
         _stopBoostStatsPoll();
         _stopPulse();
-        BoostService.instance.syncBoostState().then((_) {
+        BoostService.instance.syncBoostState().then((_) async {
+          await BoostService.instance.refreshBoostQuota();
           if (mounted) setState(() {});
         });
         return;
@@ -125,10 +127,10 @@ class _BoostProfileCardState extends State<BoostProfileCard>
     return '$mm:$ss remaining';
   }
 
-  String _boostsLeftLabel(int n) {
-    if (n <= 0) return 'No boosts left';
-    if (n == 1) return '1 boost left';
-    return '$n boosts left';
+  String _boostsRemainingLabel(int n) {
+    if (n <= 0) return 'Monthly Boost Limit Reached';
+    if (n == 1) return '1 Boost Left';
+    return '$n Boosts Left';
   }
 
   @override
@@ -137,8 +139,6 @@ class _BoostProfileCardState extends State<BoostProfileCard>
     final boostService = BoostService.instance;
     final isBoostActive = boostService.isBoostActive;
     final remaining = boostService.remainingBoostTime;
-    final boostsLeft = PremiumService.instance.boostsLeft;
-
     final bool premiumInteractiveTap =
         isPremium && !_isActivating && !isBoostActive;
 
@@ -161,53 +161,77 @@ class _BoostProfileCardState extends State<BoostProfileCard>
 
           setState(() => _isActivating = true);
 
-          final success = await BoostService.instance.activateBoost();
+          final result = await BoostService.instance.activateBoost();
 
           if (!context.mounted) return;
 
           setState(() => _isActivating = false);
 
-          if (success) {
-            _startBoostCountdownTicker();
-            _startPulseIfActive();
-            _startBoostStatsPoll();
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                behavior: SnackBarBehavior.floating,
-                backgroundColor: const Color(0xFFF5E6FF),
-                elevation: 6,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                content: const Text(
-                  'Boost activated for 30 minutes 🚀',
-                  style: TextStyle(
-                    color: Color(0xFF4A3A5C),
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
+          switch (result) {
+            case BoostActivationResult.success:
+              _startBoostCountdownTicker();
+              _startPulseIfActive();
+              _startBoostStatsPoll();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  behavior: SnackBarBehavior.floating,
+                  backgroundColor: const Color(0xFFF5E6FF),
+                  elevation: 6,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  content: const Text(
+                    'Boost activated for 30 minutes 🚀',
+                    style: TextStyle(
+                      color: Color(0xFF4A3A5C),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
                   ),
                 ),
-              ),
-            );
-          } else {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                behavior: SnackBarBehavior.floating,
-                backgroundColor: const Color(0xFFFFE8F0),
-                elevation: 6,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                content: const Text(
-                  'Unable to activate boost',
-                  style: TextStyle(
-                    color: Color(0xFF4A3A5C),
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
+              );
+            case BoostActivationResult.noQuotaRemaining:
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  behavior: SnackBarBehavior.floating,
+                  backgroundColor: const Color(0xFFF5E6FF),
+                  elevation: 6,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  content: const Text(
+                    'No boosts remaining this month',
+                    style: TextStyle(
+                      color: Color(0xFF4A3A5C),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
                   ),
                 ),
-              ),
-            );
+              );
+            case BoostActivationResult.notPremium:
+            case BoostActivationResult.alreadyActive:
+            case BoostActivationResult.failed:
+              if (result != BoostActivationResult.alreadyActive) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    behavior: SnackBarBehavior.floating,
+                    backgroundColor: const Color(0xFFFFE8F0),
+                    elevation: 6,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    content: const Text(
+                      'Unable to activate boost',
+                      style: TextStyle(
+                        color: Color(0xFF4A3A5C),
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                );
+              }
           }
         },
         child: AnimatedScale(
@@ -324,7 +348,6 @@ class _BoostProfileCardState extends State<BoostProfileCard>
                                   isPremium: isPremium,
                                   isBoostActive: isBoostActive,
                                   remaining: remaining,
-                                  boostsLeft: boostsLeft,
                                 ),
                               ),
                             ),
@@ -379,7 +402,6 @@ class _BoostProfileCardState extends State<BoostProfileCard>
     required bool isPremium,
     required bool isBoostActive,
     required Duration remaining,
-    required int boostsLeft,
   }) {
     if (!isPremium) {
       return Text(
@@ -481,36 +503,41 @@ class _BoostProfileCardState extends State<BoostProfileCard>
         },
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Text(
-          'Activate Boost',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 12,
-            letterSpacing: -0.1,
-            color: Color(0xFFFF6CA3),
-            height: 1.0,
-          ),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          _boostsLeftLabel(boostsLeft),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: 10,
-            letterSpacing: 0.05,
-            color: const Color(0xFFB26DFF).withValues(alpha: 0.72),
-            height: 1.05,
-          ),
-        ),
-      ],
+    return ValueListenableBuilder<int>(
+      valueListenable: BoostService.instance.boostsRemaining,
+      builder: (context, quota, _) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Activate Boost',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+                letterSpacing: -0.1,
+                color: Color(0xFFFF6CA3),
+                height: 1.0,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              _boostsRemainingLabel(quota),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 10,
+                letterSpacing: 0.05,
+                color: const Color(0xFFB26DFF).withValues(alpha: 0.72),
+                height: 1.05,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

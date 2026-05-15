@@ -1,18 +1,26 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
-import '../../premium/data/repositories/premium_repository.dart';
 import '../../premium/services/premium_service.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
 import '../models/boost_completed_session.dart';
 import 'boost_session_storage.dart';
 
+/// Result of a boost activation attempt (quota + session gates).
+enum BoostActivationResult {
+  success,
+  notPremium,
+  noQuotaRemaining,
+  alreadyActive,
+  failed,
+}
+
 /// Production boost visibility window: synced with Firestore on `users/{uid}`.
 ///
 /// Firestore fields: `isBoostActive`, `boostStartedAt`, `boostEndsAt`,
-/// `lastBoostUsedAt`, `boostStats`, `currentBoostSession`. Local
-/// [PremiumRepository] holds `boostsLeft` (same source as [PremiumService]).
+/// `lastBoostUsedAt`, `boostsRemaining`, `boostQuotaResetAt`, `boostStats`,
+/// `currentBoostSession`.
 class BoostService {
   BoostService._();
   static final BoostService instance = BoostService._();
@@ -24,11 +32,14 @@ class BoostService {
   static const String _kBoostStartedAt = 'boostStartedAt';
   static const String _kBoostEndsAt = 'boostEndsAt';
   static const String _kLastBoostUsedAt = 'lastBoostUsedAt';
+  static const String _kBoostsRemaining = 'boostsRemaining';
+  static const String _kBoostQuotaResetAt = 'boostQuotaResetAt';
   static const String _kBoostStats = 'boostStats';
   static const String _kCurrentBoostSession = 'currentBoostSession';
 
+  static const int _monthlyBoostQuota = 3;
+
   final PremiumService _premium = PremiumService.instance;
-  final PremiumRepository _premiumRepository = PremiumRepository.instance;
   final UserService _userService = UserService();
   final AuthService _authService = AuthService();
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -50,6 +61,9 @@ class BoostService {
   /// Live `currentBoostSession` counters for the expanded active boost card.
   final ValueNotifier<BoostLiveSessionStats> liveSessionStats =
       ValueNotifier<BoostLiveSessionStats>(BoostLiveSessionStats.zero);
+
+  /// Monthly boosts remaining — synced from Firestore (`boostsRemaining`).
+  final ValueNotifier<int> boostsRemaining = ValueNotifier(0);
 
   // ---------------------------------------------------------------------------
   // Public API
@@ -73,63 +87,121 @@ class BoostService {
     return ends.difference(DateTime.now());
   }
 
+  /// Loads `boostsRemaining` from Firestore, applying monthly reset when due.
+  Future<int> refreshBoostQuota() async {
+    if (!_premium.isPremium) {
+      boostsRemaining.value = 0;
+      return 0;
+    }
+
+    final userDoc = _userService.currentUserDoc;
+    if (userDoc == null) return boostsRemaining.value;
+
+    try {
+      final remaining = await _firestore.runTransaction<int>((txn) async {
+        final snap = await txn.get(userDoc);
+        final data = snap.data() ?? <String, dynamic>{};
+        final quota = _resolveBoostQuota(data, DateTime.now());
+        if (quota.needsPersist) {
+          txn.set(
+            userDoc,
+            <String, dynamic>{
+              _kBoostsRemaining: quota.remaining,
+              _kBoostQuotaResetAt: Timestamp.fromDate(quota.resetAt),
+              'updatedAt': FieldValue.serverTimestamp(),
+            },
+            SetOptions(merge: true),
+          );
+        }
+        return quota.remaining;
+      });
+      boostsRemaining.value = remaining;
+      return remaining;
+    } catch (e, st) {
+      debugPrint('[BoostService] refreshBoostQuota error: $e\n$st');
+      return boostsRemaining.value;
+    }
+  }
+
   /// Activates a 30-minute boost for premium users with remaining boosts.
   ///
-  /// Returns `false` if not premium, no boosts left, already boosting, no
-  /// signed-in user, or Firestore write fails.
-  Future<bool> activateBoost() async {
-    if (_activateInFlight) return false;
+  /// Quota is read and decremented atomically in Firestore (source of truth).
+  Future<BoostActivationResult> activateBoost() async {
+    if (_activateInFlight) return BoostActivationResult.failed;
     _activateInFlight = true;
     try {
-      if (!_premium.isPremium) return false;
-      if (_premium.boostsLeft <= 0) return false;
+      if (!_premium.isPremium) return BoostActivationResult.notPremium;
 
       final userDoc = _userService.currentUserDoc;
-      if (userDoc == null) return false;
+      if (userDoc == null) return BoostActivationResult.failed;
 
       await syncBoostState();
       _reconcileExpiryFromClock();
-      if (isBoostActive) return false;
+      if (isBoostActive) return BoostActivationResult.alreadyActive;
 
       final started = DateTime.now();
       final ends = started.add(_boostDuration);
 
       try {
-        await userDoc.set(
-          <String, dynamic>{
-            _kIsBoostActive: true,
-            _kBoostStartedAt: Timestamp.fromDate(started),
-            _kBoostEndsAt: Timestamp.fromDate(ends),
-            _kLastBoostUsedAt: FieldValue.serverTimestamp(),
-            _kCurrentBoostSession: <String, dynamic>{
-              'impressions': 0,
-              'likes': 0,
-              'matches': 0,
-              'startedAt': Timestamp.fromDate(started),
+        final result = await _firestore
+            .runTransaction<BoostActivationResult>((txn) async {
+          final snap = await txn.get(userDoc);
+          if (!snap.exists) return BoostActivationResult.failed;
+          final data = snap.data() ?? <String, dynamic>{};
+
+          if (_isBoostWindowActiveForDoc(data)) {
+            return BoostActivationResult.alreadyActive;
+          }
+
+          final quota = _resolveBoostQuota(data, DateTime.now());
+          if (quota.remaining <= 0) {
+            if (quota.needsPersist) {
+              txn.set(
+                userDoc,
+                <String, dynamic>{
+                  _kBoostsRemaining: quota.remaining,
+                  _kBoostQuotaResetAt: Timestamp.fromDate(quota.resetAt),
+                  'updatedAt': FieldValue.serverTimestamp(),
+                },
+                SetOptions(merge: true),
+              );
+            }
+            return BoostActivationResult.noQuotaRemaining;
+          }
+
+          txn.set(
+            userDoc,
+            <String, dynamic>{
+              _kIsBoostActive: true,
+              _kBoostStartedAt: Timestamp.fromDate(started),
+              _kBoostEndsAt: Timestamp.fromDate(ends),
+              _kLastBoostUsedAt: FieldValue.serverTimestamp(),
+              _kBoostsRemaining: quota.remaining - 1,
+              _kBoostQuotaResetAt: Timestamp.fromDate(quota.resetAt),
+              _kCurrentBoostSession: <String, dynamic>{
+                'impressions': 0,
+                'likes': 0,
+                'matches': 0,
+                'startedAt': Timestamp.fromDate(started),
+              },
+              'updatedAt': FieldValue.serverTimestamp(),
             },
-            'updatedAt': FieldValue.serverTimestamp(),
-          },
-          SetOptions(merge: true),
-        );
+            SetOptions(merge: true),
+          );
+          return BoostActivationResult.success;
+        });
+
+        if (result == BoostActivationResult.success) {
+          _boostEndsAt = ends;
+          liveSessionStats.value = BoostLiveSessionStats.zero;
+        }
+
+        await refreshBoostQuota();
+        return result;
       } catch (e, st) {
         debugPrint('[BoostService] activateBoost Firestore error: $e\n$st');
-        return false;
+        return BoostActivationResult.failed;
       }
-
-      final state = _premiumRepository.loadPremiumState();
-      final left = state.boostsLeft;
-      if (left <= 0) {
-        await _rollbackBoostDoc(userDoc);
-        return false;
-      }
-
-      _premiumRepository.savePremiumState(
-        state.copyWith(boostsLeft: left - 1),
-      );
-
-      _boostEndsAt = ends;
-      liveSessionStats.value = BoostLiveSessionStats.zero;
-      return true;
     } finally {
       _activateInFlight = false;
     }
@@ -352,7 +424,11 @@ class BoostService {
 
     final ends =
         _parseFirestoreDateTime(data[_kBoostEndsAt]) ?? DateTime.now();
-    final counts = _parseSessionCounts(data[_kCurrentBoostSession]);
+    final freshSnapshot = await userDoc.get();
+    final freshData = freshSnapshot.data();
+    final counts = _parseSessionCounts(
+      freshData?[_kCurrentBoostSession],
+    );
 
     final storage = BoostSessionStorage.instance;
     final last = await storage.loadLastCompletedSession();
@@ -473,24 +549,62 @@ class BoostService {
     return null;
   }
 
-  Future<void> _rollbackBoostDoc(
-    DocumentReference<Map<String, dynamic>> userDoc,
-  ) async {
-    try {
-      await userDoc.set(
-        <String, dynamic>{
-          _kIsBoostActive: false,
-          _kBoostStartedAt: FieldValue.delete(),
-          _kBoostEndsAt: FieldValue.delete(),
-          _kCurrentBoostSession: FieldValue.delete(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
-      );
-    } catch (e, st) {
-      debugPrint('[BoostService] rollback boost doc error: $e\n$st');
+  static DateTime _startOfNextCalendarMonth(DateTime from) {
+    if (from.month == 12) {
+      return DateTime(from.year + 1, 1, 1);
     }
-    _clearLocalBoostState();
-    liveSessionStats.value = BoostLiveSessionStats.zero;
+    return DateTime(from.year, from.month + 1, 1);
   }
+
+  _ResolvedBoostQuota _resolveBoostQuota(
+    Map<String, dynamic> data,
+    DateTime now,
+  ) {
+    final resetAtStored = _parseFirestoreDateTime(data[_kBoostQuotaResetAt]);
+    var remaining = _readInt(data[_kBoostsRemaining]);
+    var needsPersist = false;
+
+    if (resetAtStored == null) {
+      final resetAt = _startOfNextCalendarMonth(now);
+      if (data[_kBoostsRemaining] == null) {
+        remaining = _monthlyBoostQuota;
+      }
+      return _ResolvedBoostQuota(
+        remaining: remaining,
+        resetAt: resetAt,
+        needsPersist: true,
+      );
+    }
+
+    if (now.isAfter(resetAtStored)) {
+      return _ResolvedBoostQuota(
+        remaining: _monthlyBoostQuota,
+        resetAt: _startOfNextCalendarMonth(now),
+        needsPersist: true,
+      );
+    }
+
+    if (data[_kBoostsRemaining] == null) {
+      remaining = _monthlyBoostQuota;
+      needsPersist = true;
+    }
+
+    return _ResolvedBoostQuota(
+      remaining: remaining,
+      resetAt: resetAtStored,
+      needsPersist: needsPersist,
+    );
+  }
+}
+
+class _ResolvedBoostQuota {
+  const _ResolvedBoostQuota({
+    required this.remaining,
+    required this.resetAt,
+    required this.needsPersist,
+  });
+
+  final int remaining;
+  final DateTime resetAt;
+  final bool needsPersist;
 }
