@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../premium/services/monetization_analytics_service.dart';
 import '../../premium/services/premium_service.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
@@ -194,6 +195,8 @@ class BoostService {
         if (result == BoostActivationResult.success) {
           _boostEndsAt = ends;
           liveSessionStats.value = BoostLiveSessionStats.zero;
+          MonetizationAnalyticsService.instance
+              .logPremiumFeatureUsed('profile_boost');
         }
 
         await refreshBoostQuota();

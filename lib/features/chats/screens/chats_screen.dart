@@ -165,8 +165,13 @@ class _ChatsScreenState extends State<ChatsScreen> {
             }
 
             final chats = snapshot.data ?? [];
-            final sparkChats = chats.where((c) => c['isSpark'] == true).toList();
-            final normalChats = chats.where((c) => c['isSpark'] != true).toList();
+            final sparkChats = chats
+                .where((c) => c['isSpark'] == true && c['isMatched'] == false)
+                .toList();
+
+            final normalChats = chats
+                .where((c) => c['isSpark'] != true || c['isMatched'] == true)
+                .toList();
             if (chats.isEmpty) {
               return const AppEmptyState(
                 icon: Icons.chat_bubble_rounded,

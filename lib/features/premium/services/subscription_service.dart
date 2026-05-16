@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 
 import '../data/models/subscription_status.dart';
+import 'monetization_analytics_service.dart';
 import 'subscription_firebase_sync_service.dart';
 
 /// RevenueCat-backed subscriptions. Keeps store state separate from
@@ -226,6 +227,8 @@ class SubscriptionService {
         'product="${package.storeProduct.identifier}"',
       );
 
+      MonetizationAnalyticsService.instance.logPurchaseStarted();
+
       final result = await Purchases.purchase(
         PurchaseParams.package(package),
       );
@@ -236,10 +239,15 @@ class SubscriptionService {
         'product=${_currentStatus.productId})',
       );
 
+      MonetizationAnalyticsService.instance.logPurchaseSuccess(
+        productId: _currentStatus.productId,
+      );
+
       return SubscriptionPurchaseResult.success(_currentStatus);
     } on PlatformException catch (e) {
       return _mapPurchasePlatformException(e);
     } catch (e, st) {
+      MonetizationAnalyticsService.instance.clearPurchaseFlow();
       _logError('purchaseMonthly failed', e, st);
       return SubscriptionPurchaseResult.failed(e.toString());
     }
@@ -254,6 +262,8 @@ class SubscriptionService {
     }
 
     try {
+      MonetizationAnalyticsService.instance.logRestoreStarted();
+
       final info = await Purchases.restorePurchases();
       await _applyCustomerInfo(info, source: 'restore');
       _log(
@@ -262,15 +272,19 @@ class SubscriptionService {
       );
 
       if (!isPremiumEntitled) {
+        MonetizationAnalyticsService.instance.clearRestoreFlow();
         return const SubscriptionPurchaseResult.failed(
           'No active premium subscription found to restore',
         );
       }
 
+      MonetizationAnalyticsService.instance.logRestoreSuccess();
+
       return SubscriptionPurchaseResult.success(_currentStatus);
     } on PlatformException catch (e) {
-      return _mapPurchasePlatformException(e);
+      return _mapRestorePlatformException(e);
     } catch (e, st) {
+      MonetizationAnalyticsService.instance.clearRestoreFlow();
       _logError('restorePurchases failed', e, st);
       return SubscriptionPurchaseResult.failed(e.toString());
     }
@@ -632,12 +646,32 @@ class SubscriptionService {
 
     if (code == PurchasesErrorCode.purchaseCancelledError) {
       _log(LogLevel.info, 'Purchase cancelled by user');
+      MonetizationAnalyticsService.instance.logPurchaseCancelled();
       return const SubscriptionPurchaseResult.cancelled();
     }
 
+    MonetizationAnalyticsService.instance.clearPurchaseFlow();
     _log(LogLevel.warn, 'Purchase error ($code): ${exception.message}');
     return SubscriptionPurchaseResult.failed(
       exception.message ?? 'Purchase failed',
+      errorCode: code,
+    );
+  }
+
+  SubscriptionPurchaseResult _mapRestorePlatformException(
+    PlatformException exception,
+  ) {
+    final code = PurchasesErrorHelper.getErrorCode(exception);
+
+    if (code == PurchasesErrorCode.purchaseCancelledError) {
+      MonetizationAnalyticsService.instance.clearRestoreFlow();
+      return const SubscriptionPurchaseResult.cancelled();
+    }
+
+    MonetizationAnalyticsService.instance.clearRestoreFlow();
+    _log(LogLevel.warn, 'Restore error ($code): ${exception.message}');
+    return SubscriptionPurchaseResult.failed(
+      exception.message ?? 'Restore failed',
       errorCode: code,
     );
   }

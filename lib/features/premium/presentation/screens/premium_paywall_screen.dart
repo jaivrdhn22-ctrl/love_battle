@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 
+import '../../services/monetization_analytics_service.dart';
 import '../../services/subscription_service.dart';
 
 class PremiumPaywallScreen extends StatefulWidget {
@@ -154,7 +155,19 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen>
     );
 
     _masterCtrl.forward();
-    _loadOfferings();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+
+      _trackPaywallOpened();
+      _loadOfferings();
+    });
+  }
+
+  void _trackPaywallOpened() {
+    final args = ModalRoute.of(context)?.settings.arguments;
+    final source = args is String ? args : 'general';
+    MonetizationAnalyticsService.instance.logPaywallOpened(source: source);
   }
 
   Future<void> _loadOfferings() async {

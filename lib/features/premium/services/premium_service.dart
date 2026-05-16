@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../../shared/services/user_service.dart';
 import 'package:love_battle/features/premium/data/models/premium_model.dart';
 import '../data/repositories/premium_repository.dart';
+import 'monetization_analytics_service.dart';
 
 class PremiumService {
   PremiumService._();
@@ -166,6 +167,8 @@ class PremiumService {
 
       if (consumed) {
         await _syncSoulmateGuessCacheFromFirestore(userDoc);
+        MonetizationAnalyticsService.instance
+            .logPremiumFeatureUsed('soulmate_guess');
       }
       return consumed;
     } catch (e, st) {

@@ -27,54 +27,58 @@ class ProfileIdentityHeader extends StatefulWidget {
 class _ProfileIdentityHeaderState extends State<ProfileIdentityHeader>
     with TickerProviderStateMixin {
   late final AnimationController _breathController;
-  late final AnimationController _auraController;
-  late final Animation<double> _ringScale;
-  late final Animation<double> _ringOpacity;
-  late final Animation<double> _haloShift;
-  late final Animation<double> _auraRotation;
+  late final AnimationController _rotateController;
+  late final Animation<double> _scale;
+  late final Animation<double> _glowOpacity;
+  late final Animation<double> _floatY;
+  late final Animation<double> _rotation;
+  late final Animation<double> _sparkleOpacity;
 
   @override
   void initState() {
     super.initState();
     _breathController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 3800),
+      duration: const Duration(milliseconds: 4200),
     )..repeat(reverse: true);
 
-    _auraController = AnimationController(
+    _rotateController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 9000),
+      duration: const Duration(milliseconds: 10000),
     )..repeat();
 
-    _ringScale = Tween<double>(begin: 0.988, end: 1.018).animate(
+    _scale = Tween<double>(begin: 0.987, end: 1.013).animate(
       CurvedAnimation(parent: _breathController, curve: Curves.easeInOut),
     );
-    _ringOpacity = Tween<double>(begin: 0.52, end: 0.92).animate(
+    _glowOpacity = Tween<double>(begin: 0.55, end: 1.0).animate(
       CurvedAnimation(parent: _breathController, curve: Curves.easeInOut),
     );
-    _haloShift = Tween<double>(begin: -3, end: 3).animate(
+    _floatY = Tween<double>(begin: -2.5, end: 2.5).animate(
       CurvedAnimation(parent: _breathController, curve: Curves.easeInOut),
     );
-    _auraRotation = Tween<double>(begin: 0, end: 2 * math.pi).animate(
-      CurvedAnimation(parent: _auraController, curve: Curves.linear),
+    _rotation = Tween<double>(begin: 0, end: 2 * math.pi).animate(
+      CurvedAnimation(parent: _rotateController, curve: Curves.linear),
+    );
+    _sparkleOpacity = Tween<double>(begin: 0.40, end: 1.0).animate(
+      CurvedAnimation(parent: _breathController, curve: Curves.easeInOut),
     );
   }
 
   @override
   void dispose() {
     _breathController.dispose();
-    _auraController.dispose();
+    _rotateController.dispose();
     super.dispose();
   }
 
   String? get _primaryPhotoUrl {
-    final cleanedPhotos = widget.photoUrls
-        .map((url) => url.trim())
-        .where((url) => url.isNotEmpty)
+    final cleaned = widget.photoUrls
+        .map((u) => u.trim())
+        .where((u) => u.isNotEmpty)
         .toList();
-    if (cleanedPhotos.isNotEmpty) return cleanedPhotos.first;
-    final fallback = widget.fallbackImageUrl?.trim() ?? '';
-    return fallback.isNotEmpty ? fallback : null;
+    if (cleaned.isNotEmpty) return cleaned.first;
+    final fb = widget.fallbackImageUrl?.trim() ?? '';
+    return fb.isNotEmpty ? fb : null;
   }
 
   void _openPreview() {
@@ -87,81 +91,115 @@ class _ProfileIdentityHeaderState extends State<ProfileIdentityHeader>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final onSurface = theme.colorScheme.onSurface;
     final name = widget.userName.trim().isEmpty ? 'meU User' : widget.userName;
 
     return SafeArea(
       bottom: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
         child: Column(
           children: [
-            // ── Floating settings button ──
+            // ── Settings button ──
             Align(
               alignment: Alignment.centerRight,
-              child: _GlassIconButton(
-                icon: Icons.tune_rounded,
-                onTap: widget.onSettingsTap,
-                isDark: isDark,
-              ),
+              child: _SettingsButton(onTap: widget.onSettingsTap),
             ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
-            // ── Hero avatar ──
+            // ── Animated avatar ──
             GestureDetector(
               onTap: _openPreview,
               behavior: HitTestBehavior.opaque,
               child: AnimatedBuilder(
-                animation: Listenable.merge([_breathController, _auraController]),
+                animation:
+                    Listenable.merge([_breathController, _rotateController]),
                 builder: (context, child) {
                   return Transform.translate(
-                    offset: Offset(0, _haloShift.value),
+                    offset: Offset(0, _floatY.value),
                     child: Transform.scale(
-                      scale: _ringScale.value,
+                      scale: _scale.value,
                       child: SizedBox(
-                        width: 172,
-                        height: 172,
+                        width: 210,
+                        height: 210,
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
-                            // Outer aura bloom
-                            Positioned.fill(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(0xFFFF9DC4)
-                                          .withValues(alpha: _ringOpacity.value * 0.38),
-                                      blurRadius: 44,
-                                      spreadRadius: 10,
-                                    ),
-                                    BoxShadow(
-                                      color: const Color(0xFFD4AAFF)
-                                          .withValues(alpha: _ringOpacity.value * 0.28),
-                                      blurRadius: 60,
-                                      spreadRadius: 4,
-                                    ),
-                                  ],
-                                ),
+                            // ── Sparkle: top-left ──
+                            Positioned(
+                              top: 20,
+                              left: 20,
+                              child: _Sparkle(
+                                size: 16,
+                                opacity: _sparkleOpacity.value,
                               ),
                             ),
-                            // Animated gradient ring
+                            // ── Sparkle: top-right ──
+                            Positioned(
+                              top: 10,
+                              right: 30,
+                              child: _Sparkle(
+                                size: 11,
+                                opacity: _sparkleOpacity.value * 0.65,
+                              ),
+                            ),
+                            // ── Sparkle: bottom-left ──
+                            Positioned(
+                              bottom: 16,
+                              left: 28,
+                              child: _Sparkle(
+                                size: 11,
+                                opacity: _sparkleOpacity.value * 0.65,
+                              ),
+                            ),
+                            // ── Sparkle: bottom-right ──
+                            Positioned(
+                              bottom: 22,
+                              right: 20,
+                              child: _Sparkle(
+                                size: 16,
+                                opacity: _sparkleOpacity.value,
+                              ),
+                            ),
+
+                            // ── Soft glow bloom ──
+                            Container(
+                              width: 186,
+                              height: 186,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFFFF9DC4).withValues(
+                                        alpha: 0.18),
+                                    blurRadius: 38,
+                                    spreadRadius: 12,
+                                  ),
+                                  BoxShadow(
+                                    color: const Color(0xFFBBA8FF).withValues(
+                                        alpha: 0.12),
+                                    blurRadius: 50,
+                                    spreadRadius: 4,
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                            // ── Animated gradient ring ──
                             CustomPaint(
-                              size: const Size(172, 172),
-                              painter: _AuraRingPainter(
-                                rotation: _auraRotation.value,
-                                opacity: _ringOpacity.value,
+                              size: const Size(186, 186),
+                              painter: _RingPainter(
+                                rotation: _rotation.value,
+                                opacity: _glowOpacity.value,
                               ),
                             ),
-                            // Inner avatar
+
+                            // ── Profile photo ──
                             ClipOval(
                               child: SizedBox(
-                                width: 154,
-                                height: 154,
-                                child: _ProfileImage(photoUrl: _primaryPhotoUrl),
+                                width: 168,
+                                height: 168,
+                                child: _Photo(url: _primaryPhotoUrl),
                               ),
                             ),
                           ],
@@ -175,35 +213,60 @@ class _ProfileIdentityHeaderState extends State<ProfileIdentityHeader>
 
             const SizedBox(height: 20),
 
-            // ── Name ──
-            Text(
-              name,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.5,
-                height: 1.1,
+            // ── Name + verified badge ──
+            GestureDetector(
+              onTap: _openPreview,
+              behavior: HitTestBehavior.opaque,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      name,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.8,
+                        color: const Color(0xFF1A1A2E),
+                        height: 1.0,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    width: 24,
+                    height: 24,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Color(0xFF4B7BFF),
+                    ),
+                    child: const Icon(
+                      Icons.check_rounded,
+                      color: Colors.white,
+                      size: 15,
+                    ),
+                  ),
+                ],
               ),
             ),
 
-            const SizedBox(height: 6),
+            const SizedBox(height: 7),
 
-            // ── View profile link ──
+            // ── View Profile ──
             GestureDetector(
               onTap: _openPreview,
               child: Text(
                 'View Profile',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: onSurface.withValues(alpha: 0.48),
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.6,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: const Color(0xFFAAAAAA),
+                  fontWeight: FontWeight.w400,
+                  letterSpacing: 0.1,
                 ),
               ),
             ),
-
-            const SizedBox(height: 4),
           ],
         ),
       ),
@@ -211,115 +274,159 @@ class _ProfileIdentityHeaderState extends State<ProfileIdentityHeader>
   }
 }
 
-// ── Aura ring painter ────────────────────────────────────────────────────────
+// ── 4-point sparkle ───────────────────────────────────────────────────────────
 
-class _AuraRingPainter extends CustomPainter {
-  const _AuraRingPainter({required this.rotation, required this.opacity});
+class _Sparkle extends StatelessWidget {
+  const _Sparkle({required this.size, required this.opacity});
+  final double size;
+  final double opacity;
 
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: opacity.clamp(0.0, 1.0),
+      child: CustomPaint(
+        size: Size(size, size),
+        painter: _SparklePainter(),
+      ),
+    );
+  }
+}
+
+class _SparklePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Rect.fromLTWH(0, 0, size.width, size.height);
+    final mainPaint = Paint()
+      ..shader = const LinearGradient(
+        colors: [Color(0xFFFFADD4), Color(0xFFBBA8FF)],
+      ).createShader(rect)
+      ..strokeWidth = size.width * 0.14
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    final r = size.width / 2;
+
+    // Vertical & horizontal arms
+    canvas.drawLine(Offset(cx, cy - r), Offset(cx, cy + r), mainPaint);
+    canvas.drawLine(Offset(cx - r, cy), Offset(cx + r, cy), mainPaint);
+
+    // Diagonal shorter arms
+    final dr = r * 0.52;
+    final diagPaint = Paint()
+      ..color = const Color(0xFFCEB0FF).withValues(alpha: 0.55)
+      ..strokeWidth = size.width * 0.09
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+        Offset(cx - dr, cy - dr), Offset(cx + dr, cy + dr), diagPaint);
+    canvas.drawLine(
+        Offset(cx + dr, cy - dr), Offset(cx - dr, cy + dr), diagPaint);
+  }
+
+  @override
+  bool shouldRepaint(_SparklePainter old) => false;
+}
+
+// ── Gradient ring ─────────────────────────────────────────────────────────────
+
+class _RingPainter extends CustomPainter {
+  const _RingPainter({required this.rotation, required this.opacity});
   final double rotation;
   final double opacity;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2 - 1;
-
-    final rect = Rect.fromCircle(center: center, radius: radius);
-
-    final paint = Paint()
-      ..shader = SweepGradient(
-        colors: [
-          const Color(0xFFFFAEC8).withValues(alpha: opacity * 0.9),
-          const Color(0xFFD9BEFF).withValues(alpha: opacity * 0.7),
-          const Color(0xFFFFE6C1).withValues(alpha: opacity * 0.6),
-          const Color(0xFFFF9DC4).withValues(alpha: opacity * 0.8),
-          const Color(0xFFFFAEC8).withValues(alpha: opacity * 0.9),
-        ],
-        transform: GradientRotation(rotation),
-      ).createShader(rect)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.8
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawCircle(center, radius, paint);
+    final c = Offset(size.width / 2, size.height / 2);
+    final r = size.width / 2 - 2.0;
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..shader = SweepGradient(
+          colors: [
+            const Color(0xFFFFADD4).withValues(alpha: opacity),
+            const Color(0xFFDDBEFF).withValues(alpha: opacity * 0.75),
+            const Color(0xFFFFCDE6).withValues(alpha: opacity * 0.90),
+            const Color(0xFFFFADD4).withValues(alpha: opacity),
+          ],
+          transform: GradientRotation(rotation),
+        ).createShader(Rect.fromCircle(center: c, radius: r))
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.2
+        ..strokeCap = StrokeCap.round,
+    );
   }
 
   @override
-  bool shouldRepaint(_AuraRingPainter old) =>
+  bool shouldRepaint(_RingPainter old) =>
       old.rotation != rotation || old.opacity != opacity;
 }
 
-// ── Glass icon button ────────────────────────────────────────────────────────
+// ── Settings button ───────────────────────────────────────────────────────────
 
-class _GlassIconButton extends StatelessWidget {
-  const _GlassIconButton({
-    required this.icon,
-    required this.onTap,
-    required this.isDark,
-  });
-
-  final IconData icon;
+class _SettingsButton extends StatelessWidget {
+  const _SettingsButton({required this.onTap});
   final VoidCallback onTap;
-  final bool isDark;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 42,
-        height: 42,
+        width: 46,
+        height: 46,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.07)
-              : Colors.white.withValues(alpha: 0.72),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: isDark ? 0.14 : 0.9),
-          ),
+          shape: BoxShape.circle,
+          color: Colors.white,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.24 : 0.07),
+              color: Colors.black.withValues(alpha: 0.09),
               blurRadius: 18,
-              offset: const Offset(0, 6),
+              offset: const Offset(0, 5),
+            ),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 4,
+              offset: const Offset(0, 1),
             ),
           ],
         ),
-        child: Icon(
-          icon,
+        child: const Icon(
+          Icons.settings_outlined,
           size: 20,
-          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.78),
+          color: Color(0xFF5C5C7A),
         ),
       ),
     );
   }
 }
 
-// ── Profile image ─────────────────────────────────────────────────────────────
+// ── Profile photo ─────────────────────────────────────────────────────────────
 
-class _ProfileImage extends StatelessWidget {
-  const _ProfileImage({required this.photoUrl});
-
-  final String? photoUrl;
+class _Photo extends StatelessWidget {
+  const _Photo({required this.url});
+  final String? url;
 
   @override
   Widget build(BuildContext context) {
-    if (photoUrl == null) return _fallback(context);
-
-    return Image.network(
-      photoUrl!,
-      width: 154,
-      height: 154,
-      fit: BoxFit.cover,
-      errorBuilder: (_, __, ___) => _fallback(context),
-    );
+    if (url != null) {
+      return Image.network(
+        url!,
+        width: 168,
+        height: 168,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _fallback(context),
+      );
+    }
+    return _fallback(context);
   }
 
   Widget _fallback(BuildContext context) {
-    final theme = Theme.of(context);
     return Container(
-      width: 154,
-      height: 154,
+      width: 168,
+      height: 168,
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -329,11 +436,11 @@ class _ProfileImage extends StatelessWidget {
       ),
       alignment: Alignment.center,
       child: ShaderMask(
-        shaderCallback: (rect) => const LinearGradient(
-          colors: [Color(0xFFFFAEC8), Color(0xFFD4AAFF)],
+        shaderCallback: (r) => const LinearGradient(
+          colors: [Color(0xFFFFADD4), Color(0xFFD4AAFF)],
           transform: GradientRotation(math.pi / 4),
-        ).createShader(rect),
-        child: const Icon(Icons.person_rounded, size: 58, color: Colors.white),
+        ).createShader(r),
+        child: const Icon(Icons.person_rounded, size: 64, color: Colors.white),
       ),
     );
   }
