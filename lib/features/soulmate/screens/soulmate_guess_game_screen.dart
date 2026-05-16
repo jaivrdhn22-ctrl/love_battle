@@ -229,8 +229,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
         return;
       }
 
-      // Premium user with remaining guesses -> consume exactly once, then show retry UX
-      await PremiumService.instance.consumeSoulmateGuess();
+
       _showRetryBottomSheet();
     }
   }

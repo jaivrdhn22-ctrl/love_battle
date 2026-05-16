@@ -3,13 +3,9 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:purchases_flutter/purchases_flutter.dart';
 
-// ---------------------------------------------------------------------------
-//  meU+ Premium Paywall — Production Grade
-// ---------------------------------------------------------------------------
-//  Replace the PremiumService import with your actual path:
-//  import '../../services/premium_service.dart';
-// ---------------------------------------------------------------------------
+import '../../services/subscription_service.dart';
 
 class PremiumPaywallScreen extends StatefulWidget {
   const PremiumPaywallScreen({super.key});
@@ -50,6 +46,17 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen>
 
   // ── Sparkle particle data ──────────────────────────────────────────────────
   late final List<_Particle> _particles;
+
+  final SubscriptionService _subscriptions = SubscriptionService.instance;
+
+  static const _fallbackMonthlyPrice = '₹89';
+
+  String _monthlyPrice = _fallbackMonthlyPrice;
+  bool _isLoadingOfferings = true;
+  bool _isPurchasing = false;
+  bool _isRestoring = false;
+
+  bool get _isBusy => _isPurchasing || _isRestoring;
 
   static const _pink = Color(0xFFFF3FA4);
   static const _purple = Color(0xFFB26DFF);
@@ -147,6 +154,192 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen>
     );
 
     _masterCtrl.forward();
+    _loadOfferings();
+  }
+
+  Future<void> _loadOfferings() async {
+    if (!_subscriptions.isConfigured) {
+      if (mounted) setState(() => _isLoadingOfferings = false);
+      return;
+    }
+
+    try {
+      final offerings = await _subscriptions.fetchOfferings();
+      final price = _monthlyPriceFromOfferings(offerings);
+      if (!mounted) return;
+      setState(() {
+        if (price != null && price.isNotEmpty) {
+          _monthlyPrice = price;
+        }
+        _isLoadingOfferings = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _isLoadingOfferings = false);
+    }
+  }
+
+  String? _monthlyPriceFromOfferings(Offerings offerings) {
+    final offering = offerings.getOffering(SubscriptionService.offeringId) ??
+        offerings.current ??
+        _offeringWithMonthlyPackage(offerings);
+
+    if (offering == null) return null;
+
+    for (final packageId in <String>[
+      SubscriptionService.monthlyPackageId,
+      SubscriptionService.revenueCatMonthlyPackageId,
+    ]) {
+      final package = offering.getPackage(packageId);
+      if (package != null) return package.storeProduct.priceString;
+    }
+
+    final monthlySlot = offering.monthly;
+    if (monthlySlot != null) return monthlySlot.storeProduct.priceString;
+
+    for (final package in offering.availablePackages) {
+      if (package.packageType == PackageType.monthly) {
+        return package.storeProduct.priceString;
+      }
+    }
+
+    return null;
+  }
+
+  Offering? _offeringWithMonthlyPackage(Offerings offerings) {
+    for (final offering in offerings.all.values) {
+      if (offering.getPackage(SubscriptionService.monthlyPackageId) != null ||
+          offering.getPackage(SubscriptionService.revenueCatMonthlyPackageId) !=
+              null ||
+          offering.monthly != null) {
+        return offering;
+      }
+    }
+    return offerings.all.values.isEmpty ? null : offerings.all.values.first;
+  }
+
+  Future<void> _onUpgradeTap() async {
+    if (_isBusy) return;
+
+    HapticFeedback.lightImpact();
+
+    if (!_subscriptions.isConfigured) {
+      _showMessage('Subscriptions are unavailable right now.');
+      return;
+    }
+
+    setState(() => _isPurchasing = true);
+    try {
+      final result = await _subscriptions.purchaseMonthly();
+      if (!mounted) return;
+
+      switch (result) {
+        case SubscriptionPurchaseSuccess():
+          await _showPremiumUnlockedAndPop();
+        case SubscriptionPurchaseCancelled():
+          break;
+        case SubscriptionPurchaseFailed(:final message):
+          _showMessage(message);
+      }
+    } finally {
+      if (mounted) setState(() => _isPurchasing = false);
+    }
+  }
+
+  Future<void> _onRestoreTap() async {
+    if (_isBusy) return;
+
+    HapticFeedback.selectionClick();
+
+    if (!_subscriptions.isConfigured) {
+      _showMessage('Subscriptions are unavailable right now.');
+      return;
+    }
+
+    setState(() => _isRestoring = true);
+    try {
+      final result = await _subscriptions.restorePurchases();
+      if (!mounted) return;
+
+      switch (result) {
+        case SubscriptionPurchaseSuccess():
+          await _showPremiumUnlockedAndPop();
+        case SubscriptionPurchaseCancelled():
+          break;
+        case SubscriptionPurchaseFailed(:final message):
+          _showMessage(message);
+      }
+    } finally {
+      if (mounted) setState(() => _isRestoring = false);
+    }
+  }
+
+  Future<void> _showPremiumUnlockedAndPop() async {
+    HapticFeedback.mediumImpact();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFF1A1028),
+        margin: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: _pink.withValues(alpha: 0.45)),
+        ),
+        content: Row(
+          children: [
+            Container(
+              height: 36,
+              width: 36,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(colors: [_pink, _purple]),
+              ),
+              child: const Icon(
+                Icons.workspace_premium_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Text(
+                'Welcome to meU+ Premium!',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+          ],
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+    if (mounted) Navigator.pop(context, true);
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFF1A1028),
+        margin: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+        ),
+        content: Text(
+          message,
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.92),
+            fontSize: 13.5,
+          ),
+        ),
+        duration: const Duration(seconds: 3),
+      ),
+    );
   }
 
   void _generateParticles() {
@@ -238,6 +431,8 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen>
                     _buildSecurityCard(),
                     const SizedBox(height: 12),
                     _buildCTA(context),
+                    const SizedBox(height: 6),
+                    _buildRestoreButton(),
                     const SizedBox(height: 10),
                     _buildFooter(),
                     const SizedBox(height: 8),
@@ -464,21 +659,31 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    ShaderMask(
-                      shaderCallback: (b) => const LinearGradient(
-                        colors: [Colors.white, Color(0xFFFFD6EE)],
-                      ).createShader(b),
-                      child: const Text(
-                        '₹89',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 30,
-                          fontWeight: FontWeight.w900,
-                          height: 1,
-                          letterSpacing: -1,
+                    if (_isLoadingOfferings)
+                      SizedBox(
+                        height: 30,
+                        width: 30,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white.withValues(alpha: 0.55),
+                        ),
+                      )
+                    else
+                      ShaderMask(
+                        shaderCallback: (b) => const LinearGradient(
+                          colors: [Colors.white, Color(0xFFFFD6EE)],
+                        ).createShader(b),
+                        child: Text(
+                          _monthlyPrice,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 30,
+                            fontWeight: FontWeight.w900,
+                            height: 1,
+                            letterSpacing: -1,
+                          ),
                         ),
                       ),
-                    ),
                     Text(
                       '/ month',
                       style: TextStyle(
@@ -594,41 +799,81 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen>
           animation: _shimmerCtrl,
           builder: (_, child) => _ShimmerButton(
             shimmerProgress: _shimmerCtrl.value,
-            onTap: () {
-              HapticFeedback.lightImpact();
-              // PremiumService.instance.setPremiumMock(true);
-              Navigator.pop(context);
-            },
+            enabled: !_isBusy,
+            onTap: _onUpgradeTap,
             child: child!,
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Align(
-                alignment: Alignment.center,
-                child: _ctaIconBox(Icons.workspace_premium_rounded),
-              ),
-              const Spacer(),
-              const Center(
-                child: Text(
-                  'Upgrade to meU+',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
-                    height: 1,
+          child: _isPurchasing
+              ? const Center(
+                  child: SizedBox(
+                    height: 24,
+                    width: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: Colors.white,
+                    ),
                   ),
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Align(
+                      alignment: Alignment.center,
+                      child: _ctaIconBox(Icons.workspace_premium_rounded),
+                    ),
+                    const Spacer(),
+                    const Center(
+                      child: Text(
+                        'Upgrade to meU+',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.3,
+                          height: 1,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    Align(
+                      alignment: Alignment.center,
+                      child: _ctaIconBox(Icons.arrow_forward_rounded),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRestoreButton() {
+    return FadeTransition(
+      opacity: _ctaFade,
+      child: TextButton(
+        onPressed: _isBusy ? null : _onRestoreTap,
+        style: TextButton.styleFrom(
+          foregroundColor: Colors.white.withValues(alpha: 0.55),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        child: _isRestoring
+            ? SizedBox(
+                height: 16,
+                width: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white.withValues(alpha: 0.55),
+                ),
+              )
+            : const Text(
+                'Restore purchases',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.1,
                 ),
               ),
-              const Spacer(),
-              Align(
-                alignment: Alignment.center,
-                child: _ctaIconBox(Icons.arrow_forward_rounded),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -680,18 +925,22 @@ class _ShimmerButton extends StatelessWidget {
   final double shimmerProgress;
   final VoidCallback onTap;
   final Widget child;
+  final bool enabled;
 
   const _ShimmerButton({
     required this.shimmerProgress,
     required this.onTap,
     required this.child,
+    this.enabled = true,
   });
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: onTap,
-      child: Container(
+      onTap: enabled ? onTap : null,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.72,
+        child: Container(
         width: double.infinity,
         height: 60,
         decoration: BoxDecoration(
@@ -732,6 +981,7 @@ class _ShimmerButton extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

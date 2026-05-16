@@ -34,6 +34,10 @@ class SoulmateGameState {
 
   /// Monotonically-incrementing counter; bumped every time a new cycle starts.
   final int cycleId;
+
+  /// UID of the most recently correctly revealed soulmate; excluded from the
+  /// immediate next cycle selection (not a permanent blacklist).
+  final String? lastRevealedSoulmateUid;
   // ──────────────────────────────────────────────────────────────────────────
 
   SoulmateGameState({
@@ -49,6 +53,7 @@ class SoulmateGameState {
     this.attemptsUsed = 0,
     this.cycleStartedAt,
     this.cycleId = 0,
+    this.lastRevealedSoulmateUid,
   });
 
   factory SoulmateGameState.fromFirestore(Map<String, dynamic>? data) {
@@ -89,6 +94,7 @@ class SoulmateGameState {
       attemptsUsed: (data['attemptsUsed'] as int?) ?? 0,
       cycleStartedAt: cycleStartedAt,
       cycleId: (data['cycleId'] as int?) ?? 0,
+      lastRevealedSoulmateUid: data['lastRevealedSoulmateUid']?.toString(),
     );
   }
 
@@ -110,6 +116,8 @@ class SoulmateGameState {
       if (cycleStartedAt != null)
         'cycleStartedAt': Timestamp.fromDate(cycleStartedAt!),
       'cycleId': cycleId,
+      if (lastRevealedSoulmateUid != null)
+        'lastRevealedSoulmateUid': lastRevealedSoulmateUid,
     };
   }
 
@@ -127,6 +135,7 @@ class SoulmateGameState {
     int? attemptsUsed,
     DateTime? cycleStartedAt,
     int? cycleId,
+    String? lastRevealedSoulmateUid,
     // Sentinel to allow explicitly setting nullable fields to null.
     bool clearCooldown = false,
     bool clearSoulmateUid = false,
@@ -144,6 +153,8 @@ class SoulmateGameState {
       attemptsUsed: attemptsUsed ?? this.attemptsUsed,
       cycleStartedAt: cycleStartedAt ?? this.cycleStartedAt,
       cycleId: cycleId ?? this.cycleId,
+      lastRevealedSoulmateUid:
+          lastRevealedSoulmateUid ?? this.lastRevealedSoulmateUid,
     );
   }
 }
@@ -296,6 +307,7 @@ class SoulmateGuessService {
         attemptsUsed: 0,              // Reset for new cycle.
         cycleStartedAt: now,
         cycleId: current.cycleId + 1,
+        lastRevealedSoulmateUid: current.lastRevealedSoulmateUid,
       );
 
       await _saveGameState(newState);
@@ -548,8 +560,9 @@ class SoulmateGuessService {
       final now = DateTime.now();
       final soulmateHash = await calculateSoulmateHash();
 
+      final revealedUid = _cachedSoulmateCandidate!.id;
       final updated = gameState.copyWith(
-        soulmateUid: _cachedSoulmateCandidate!.id,
+        soulmateUid: revealedUid,
         gameUnlocked: true,
         guessed: true,
         correct: true,
@@ -561,6 +574,7 @@ class SoulmateGuessService {
         cycleStartedAt: now,
         cycleId: gameState.cycleId + 1,
         permanentlyRevealed: false,               // Never permanently locked.
+        lastRevealedSoulmateUid: revealedUid,
       );
 
       await _saveGameState(updated);
@@ -1018,8 +1032,39 @@ class SoulmateGuessService {
       }
 
       eligible.sort((a, b) => b.value.compareTo(a.value));
-      final best = eligible.first;
 
+      final gameState = await _loadGameState();
+      final lastRevealedUid = gameState.lastRevealedSoulmateUid;
+      if (lastRevealedUid != null && lastRevealedUid.isNotEmpty) {
+        final withoutLastRevealed =
+            eligible.where((e) => e.key.id != lastRevealedUid).toList();
+        if (withoutLastRevealed.isNotEmpty) {
+          final best = withoutLastRevealed.first;
+          if (kDebugMode) {
+            debugPrint(
+              '[SoulmateGuessService] _findSoulmateCandidate: '
+              'Best candidate ${best.key.id} at ${best.value}% '
+              '(skipped last revealed $lastRevealedUid)',
+            );
+          }
+          return best.key;
+        }
+        // Only one eligible soulmate — allow same user as graceful fallback.
+        final fallback = eligible.firstWhere(
+          (e) => e.key.id == lastRevealedUid,
+          orElse: () => eligible.first,
+        );
+        if (kDebugMode) {
+          debugPrint(
+            '[SoulmateGuessService] _findSoulmateCandidate: '
+            'Single eligible soulmate; fallback to ${fallback.key.id} '
+            'at ${fallback.value}%',
+          );
+        }
+        return fallback.key;
+      }
+
+      final best = eligible.first;
       if (kDebugMode) {
         debugPrint(
           '[SoulmateGuessService] _findSoulmateCandidate: '

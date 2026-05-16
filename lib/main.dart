@@ -16,6 +16,7 @@ import 'core/ui/global_background.dart';
 import 'screens/boot_shell_screen.dart';
 import 'features/boost/widgets/boost_completion_coordinator.dart';
 import 'features/premium/services/premium_service.dart';
+import 'features/premium/services/subscription_service.dart';
 import 'shared/services/auth_service.dart';
 import 'shared/services/presence_service.dart';
 import 'shared/services/chat_service.dart';
@@ -32,6 +33,9 @@ Future<void> main() async {
   } catch (e) {
     if (kDebugMode) debugPrint("Firebase init error: $e");
   }
+
+  // RevenueCat (anonymous until Firebase auth resolves)
+  await SubscriptionService.instance.initializeSafely();
 
   // Supabase
   await Supabase.initialize(
@@ -99,6 +103,7 @@ class _AmorAppState extends State<AmorApp> {
         if (_hasHandledLogoutRedirect) return;
         _hasHandledLogoutRedirect = true;
         PresenceService().dispose();
+        unawaited(SubscriptionService.instance.logoutUserSafely());
         _navigatorKey.currentState?.pushNamedAndRemoveUntil(
           AppRoutes.welcome,
           (_) => false,
@@ -114,6 +119,7 @@ class _AmorAppState extends State<AmorApp> {
           } catch (e) {
             debugPrint("Premium sync error (auth): $e");
           }
+          await SubscriptionService.instance.identifyUserSafely(user.uid);
         });
 
         // 🚀 LATE RESOLVE SAFETY NET
@@ -189,6 +195,7 @@ class _AmorAppState extends State<AmorApp> {
     }
 
     await PremiumService.instance.loadFromFirebase();
+    await SubscriptionService.instance.identifyUserSafely(user.uid);
 
     // ✅ User confirmed logged in — safe to initialize presence now
     PresenceService().initialize();

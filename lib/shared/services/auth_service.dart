@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/boost/services/boost_session_storage.dart';
 import 'package:love_battle/features/premium/services/premium_service.dart';
+import 'package:love_battle/features/premium/services/subscription_service.dart';
 /// Service for handling Firebase Authentication
 /// 
 /// Handles:
@@ -83,6 +84,9 @@ class AuthService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('isLoggedIn', true);
       await PremiumService.instance.loadFromFirebase();
+      await SubscriptionService.instance.identifyUserSafely(
+        userCredential.user!.uid,
+      );
 
     // 🔥 STEP 3: return result
     return userCredential;
@@ -144,6 +148,7 @@ class AuthService {
   /// Sign out current user
   Future<void> signOut() async {
     BoostSessionStorage.instance.resetNotifiers();
+    await SubscriptionService.instance.logoutUserSafely();
     await _auth.signOut();
 
     final prefs = await SharedPreferences.getInstance();
