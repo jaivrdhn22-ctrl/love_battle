@@ -212,7 +212,6 @@ class _AmorAppState extends State<AmorApp> {
       final qCompleted = userData['q_completed'] == true ||
           userData['onboardingStep'] == 'music' ||
           userData['onboardingStep'] == 'completed';
-      final interestsCompleted = userData['interestsCompleted'] == true;
       final onboardingCompleted = userData['onboardingStep'] == 'completed';
 
       // Check profile photo — both photoUrls list and profilePhotoUrl field
@@ -230,22 +229,18 @@ class _AmorAppState extends State<AmorApp> {
       // 🚫 Face verification temporarily disabled
       // final shouldRequireFaceVerification = false;
 
-      if (onboardingCompleted) {
+      if (onboardingCompleted || userData['q_completed'] == true) {
         _initialRoute = AppRoutes.home;
         _routeArguments = gender;
       } else if (false) {
         _initialRoute = AppRoutes.faceVerification;
       }
-      // 🚨 AFTER FACE VERIFY → INTERESTS
-      else if (!interestsCompleted) {
+      // 🚨 ROUTE ONLY USING onboardingStep
+      else if (userData['onboardingStep'] == 'interests') {
         _initialRoute = AppRoutes.interests;
-      }
-      // 🚨 AFTER INTERESTS → 12 QUESTIONS
-      else if (userData['onboardingStep'] == 'questions') {
+      } else if (userData['onboardingStep'] == 'questions') {
         _initialRoute = AppRoutes.soulmateQuestions;
-      }
-      // 🚨 ALL COMPLETE → HOME
-      else {
+      } else {
         _initialRoute = AppRoutes.home;
         _routeArguments = gender;
 

@@ -175,7 +175,7 @@ class _ProfileMusicOnboardingScreenState
           .collection('users')
           .doc(user.uid)
           .set({
-        'onboardingStep': 'completed',
+        'onboardingStep': 'interests',
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 

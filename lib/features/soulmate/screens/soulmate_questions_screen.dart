@@ -276,7 +276,7 @@ class _SoulmateQuestionsScreenState extends State<SoulmateQuestionsScreen>
         if (userData['q_completed'] == true) {
           if (mounted) {
             final gender = userData['gender']?.toString() ?? 'female';
-            AppNavigator.pushReplacementNamed(
+            AppNavigator.pushNamedAndClearStack(
               context,
               AppRoutes.home,
               arguments: gender,
@@ -339,10 +339,6 @@ class _SoulmateQuestionsScreenState extends State<SoulmateQuestionsScreen>
         await userDoc.set({
           'home_seen': false,
           'game_unlocked': false,
-          // ✅ FIX: mark soulmate questions completed
-          'q_completed': true,
-          // ✅ ensure onboarding progresses forward
-          'onboardingStep': 'music',
         }, SetOptions(merge: true));
       }
 
@@ -351,9 +347,11 @@ class _SoulmateQuestionsScreenState extends State<SoulmateQuestionsScreen>
       if (!mounted) return;
 
       if (mounted) {
-        AppNavigator.pushReplacementNamed(
+        final gender = userData?['gender']?.toString() ?? 'female';
+        AppNavigator.pushNamedAndClearStack(
           context,
-          AppRoutes.profileMusicOnboarding,
+          AppRoutes.home,
+          arguments: gender,
         );
       }
     } catch (e) {
