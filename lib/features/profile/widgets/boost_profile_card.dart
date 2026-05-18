@@ -174,6 +174,15 @@ class _BoostProfileCardState extends State<BoostProfileCard>
     return '${m}m ${s.toString().padLeft(2, '0')}s left';
   }
 
+  // Short version for the compact active tile: "25m left" or "0m 42s left"
+  String _formatRemainingShort(Duration remaining) {
+    final safe  = remaining.isNegative ? Duration.zero : remaining;
+    final total = safe.inSeconds.clamp(0, 86400);
+    final m     = total ~/ 60;
+    final s     = total % 60;
+    return m > 0 ? '${m}m left' : '${s}s left';
+  }
+
   String _boostsRemainingLabel(int n) {
     if (n <= 0) return 'Monthly limit reached';
     if (n == 1) return '1 boost remaining';
@@ -237,14 +246,14 @@ class _BoostProfileCardState extends State<BoostProfileCard>
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 380),
             curve: Curves.easeOutCubic,
-            height: isActive ? 210 : 122,
+            height: 122,
             child: _CardShell(
               isBoostActive: isActive,
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       // Orb
                       Padding(
@@ -268,9 +277,10 @@ class _BoostProfileCardState extends State<BoostProfileCard>
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Title
+                            // Title — hidden when active (active body carries its own title)
+                            if (!isActive)
                             const Text(
-                              'Boost Profile',
+                              'Boost',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -282,7 +292,7 @@ class _BoostProfileCardState extends State<BoostProfileCard>
                               ),
                             ),
 
-                            const SizedBox(height: 6),
+                            if (!isActive) const SizedBox(height: 6),
 
                             // Animated body
                             AnimatedSwitcher(
@@ -330,7 +340,7 @@ class _BoostProfileCardState extends State<BoostProfileCard>
                     AnimatedBuilder(
                       animation: _pulseCurve,
                       builder: (_, __) => Positioned(
-                        top: 0,
+                        top: 2,
                         right: 0,
                         child: _BoostingBadge(pulseT: _pulseCurve.value),
                       ),
@@ -394,59 +404,41 @@ class _BoostProfileCardState extends State<BoostProfileCard>
     }
 
     if (isBoostActive) {
-      return ValueListenableBuilder<BoostLiveSessionStats>(
-        valueListenable: BoostService.instance.liveSessionStats,
-        builder: (context, stats, _) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Boost active',
-                maxLines: 1,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
-                  letterSpacing: -0.3,
-                  color: _P.violetDeep,
-                  height: 1.15,
-                ),
-              ),
+      // Ultra-minimal active tile — status card, not an analytics panel.
+      // Only "Boost Active" + a compact remaining-time line.
+      // No pill, no views counter, no crowding.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'Boost Active',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+              color: _P.violetDeep,
+              letterSpacing: -0.3,
+              height: 1.1,
+            ),
+          ),
 
-              const SizedBox(height: 7),
-              _TimerPill(label: _formatRemaining(remaining)),
-              const SizedBox(height: 12),
+          const SizedBox(height: 6),
 
-              Row(
-                children: [
-                  Expanded(
-                    child: _MetricCard(
-                      icon: Icons.visibility_outlined,
-                      value: stats.impressions,
-                      label: 'Views',
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: _MetricCard(
-                      icon: Icons.favorite_border_rounded,
-                      value: stats.likes,
-                      label: 'Likes',
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: _MetricCard(
-                      icon: Icons.auto_awesome_rounded,
-                      value: stats.matches,
-                      label: 'Matches',
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          );
-        },
+          Text(
+            _formatRemainingShort(remaining),
+            maxLines: 1,
+            style: const TextStyle(
+              fontWeight: FontWeight.w500,
+              fontSize: 12,
+              color: _P.violetMid,
+              letterSpacing: -0.1,
+              height: 1.1,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
       );
     }
 
@@ -607,13 +599,15 @@ class _CardShell extends StatelessWidget {
 class _GlowOrb extends StatelessWidget {
   const _GlowOrb({required this.activeBoost, required this.pulseT});
 
-  static const double _sz = 54;
+  static const double _szIdle   = 54;
+  static const double _szActive = 46; // slightly smaller when active — more breathing room in narrow tile
   final bool   activeBoost;
   final double? pulseT;
 
   @override
   Widget build(BuildContext context) {
     final t         = pulseT ?? 0.0;
+    final sz        = activeBoost ? _szActive : _szIdle;
     // Glow amplitude wider — makes the breathing feel more alive
     final glowAlpha = activeBoost ? (0.26 + 0.10 * t) : 0.16;
     final blurR     = activeBoost ? (22.0 + 6.0 * t) : 16.0;
@@ -626,8 +620,8 @@ class _GlowOrb extends StatelessWidget {
     final shadowColor = activeBoost ? _P.violetShadow : _P.roseShadow;
 
     return Container(
-      width: _sz,
-      height: _sz,
+      width: sz,
+      height: sz,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: LinearGradient(
@@ -662,7 +656,7 @@ class _GlowOrb extends StatelessWidget {
         child: Icon(
           Icons.rocket_launch_rounded,
           color: Colors.white.withValues(alpha: 0.95),
-          size: _sz * 0.44,
+          size: sz * 0.44,
         ),
       ),
     );
@@ -845,7 +839,7 @@ class _BoostingBadge extends StatelessWidget {
     final dotOpacity = (0.40 + 0.60 * pulseT).clamp(0.0, 1.0);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(100),
         // Subtle gradient on the badge itself for more material presence
@@ -890,7 +884,7 @@ class _BoostingBadge extends StatelessWidget {
             'BOOSTING',
             style: TextStyle(
               color: _P.violetDeep,
-              fontSize: 8.5,
+              fontSize: 7.5,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.9,
               height: 1.0,

@@ -38,7 +38,7 @@ class SubscriptionService {
   ];
 
   static const String _revenueCatApiKey =
-      'test_MjunITRxgjwCfblJJFeOPGuQPTc';
+      'appl_mmzQfgpXEpSOVjoDOydWekGuHUr';
 
   // ---------------------------------------------------------------------------
   // State

@@ -7,7 +7,7 @@
 		<key>CFBundleDevelopmentRegion</key>
 		<string>$(DEVELOPMENT_LANGUAGE)</string>
 		<key>CFBundleDisplayName</key>
-		<string>Love Battle</string>
+		<string>meU</string>
 		<key>CFBundleExecutable</key>
 		<string>$(EXECUTABLE_NAME)</string>
 		<key>CFBundleIdentifier</key>
@@ -65,5 +65,8 @@
 	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>We need access to your camera to verify your identity with face detection.</string>
+
+    <key>NSMicrophoneUsageDescription</key>
+    <string>meU uses audio features for profile music and media experiences.</string>
 </dict>
 </plist>

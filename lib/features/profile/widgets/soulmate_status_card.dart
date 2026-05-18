@@ -163,7 +163,7 @@ class SoulmateStatusCardState extends State<SoulmateStatusCard>
           glowColor: const Color(0xFFBBA8FF),
           tileColor: const Color(0xFFF5F0FF),
           icon: Icons.auto_awesome_rounded,
-          label: 'Soulmate Destiny',
+          label: 'Soulmate',
           status: _statusLabel,
           statusColor: _statusColor,
         ),

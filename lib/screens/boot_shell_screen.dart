@@ -72,7 +72,7 @@ class _BootShellScreenState extends State<BootShellScreen>
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
-    final logoSize = size.height * 0.28;
+    final logoSize = size.height * 0.38;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Background gradient: very subtle top→bottom depth shift.
