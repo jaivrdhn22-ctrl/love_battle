@@ -230,7 +230,7 @@ class _ProfileIdentityHeaderState extends State<ProfileIdentityHeader>
                       style: theme.textTheme.headlineMedium?.copyWith(
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.8,
-                        color: const Color(0xFF1A1A2E),
+                        color: Theme.of(context).colorScheme.onSurface,
                         height: 1.0,
                       ),
                     ),
@@ -261,7 +261,7 @@ class _ProfileIdentityHeaderState extends State<ProfileIdentityHeader>
               child: Text(
                 'View Profile',
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: const Color(0xFFAAAAAA),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w400,
                   letterSpacing: 0.1,
                 ),

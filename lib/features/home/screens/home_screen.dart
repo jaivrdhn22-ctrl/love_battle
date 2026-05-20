@@ -58,7 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool? _canSwipe; // null = checking, true = can swipe, false = blocked
   bool _eligibilityChecked = false; // Guard flag to prevent repeated eligibility checks
   bool _isPopupShowing = false; // Global popup lock to prevent overlap
-  AmityProfile? _activeProfile;
+  
   
 
   @override
@@ -320,7 +320,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    final profile = _activeProfile;
+    final profile = _swipeKey.currentState?.activeProfile;
     if (profile == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Please wait a moment")),
@@ -679,9 +679,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 musicButtonKey: _musicButtonKey,
                 isPopupShowing: () => _isPopupShowing,
                 setPopupShowing: (value) => _isPopupShowing = value,
-                onProfileChanged: (profile) {
-                  _activeProfile = profile;
-                },
+                
                 onSparkTap: _openSparkFromTop,
               ),
             ),
@@ -836,6 +834,7 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
   int _currentIndex = 0;
   AmityProfile? _currentProfile;
   AmityProfile? _nextProfile;
+  AmityProfile? get activeProfile => _currentProfile;
   final LikeService _likeService = LikeService();
   final MatchService _matchService = MatchService();
   final UserService _userService = UserService();
