@@ -183,7 +183,7 @@ class _MusicPickerScreenState extends State<MusicPickerScreen> {
       }
     }
     
-    final result = await AppNavigator.pushRoute<bool>(
+    final result = await AppNavigator.pushRoute<Map<String, dynamic>>(
       context,
       AppTransitions.fadeSlide(
         MusicTrimScreen(
@@ -198,13 +198,17 @@ class _MusicPickerScreenState extends State<MusicPickerScreen> {
     );
 
     // If music was saved, return the track data
-    if (result == true && mounted) {
+    if (result != null && mounted) {
       AppNavigator.pop(context, {
         'trackId': track['trackId'] ?? '',
         'title': track['title'] ?? '',
         'artist': track['artist'] ?? '',
         'previewUrl': track['previewUrl'] ?? '',
         'imageUrl': track['imageUrl'] ?? '',
+        'startMs': result['startMs'],
+        'durationMs': result['durationMs'],
+        'addedAt': DateTime.now().toIso8601String(),
+
       });
     }
   }

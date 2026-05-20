@@ -122,7 +122,10 @@ class _MusicTrimScreenState extends State<MusicTrimScreen>
       );
       await _userService.updateProfileMusic(pm);
       if (mounted) {
-        AppNavigator.pop(context, true);
+        AppNavigator.pop(context, {
+          'startMs': _startMs,
+          'durationMs': _segmentMs,
+        });
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: const Text('Music added to your profile'),
           backgroundColor: _kAccent,
