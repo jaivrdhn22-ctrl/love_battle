@@ -63,6 +63,9 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen>
   static const _purple = Color(0xFFB26DFF);
   static const _bg = Color(0xFF050510);
 
+  /// Scroll padding so content clears the pinned bottom CTA bar.
+  static const _stickyBottomReserve = 168.0;
+
   final _features = const [
     _Feature(
       title: 'See who liked you',
@@ -419,10 +422,20 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen>
               ),
             ),
 
-            // ── Main content ─────────────────────────────────────────────
+            // ── Scrollable premium content ───────────────────────────────
             SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+              bottom: false,
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  0,
+                  20,
+                  _stickyBottomReserve +
+                      MediaQuery.paddingOf(context).bottom,
+                ),
                 child: Column(
                   children: [
                     _buildTopBar(),
@@ -439,21 +452,65 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen>
                     const SizedBox(height: 16),
                     _buildFeaturesLabel(),
                     const SizedBox(height: 10),
-                    Expanded(child: _buildFeaturesList()),
+                    _buildFeaturesList(),
                     const SizedBox(height: 10),
                     _buildSecurityCard(),
-                    const SizedBox(height: 12),
-                    _buildCTA(context),
-                    const SizedBox(height: 6),
-                    _buildRestoreButton(),
-                    const SizedBox(height: 10),
-                    _buildFooter(),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 16),
                   ],
                 ),
               ),
             ),
+
+            // ── Pinned bottom CTA (glass) ────────────────────────────────
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: _buildStickyBottomBar(context),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStickyBottomBar(BuildContext context) {
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                _bg.withValues(alpha: 0.0),
+                _bg.withValues(alpha: 0.72),
+                _bg.withValues(alpha: 0.94),
+              ],
+              stops: const [0.0, 0.42, 1.0],
+            ),
+            border: Border(
+              top: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
+            ),
+          ),
+          child: SafeArea(
+            top: false,
+            minimum: const EdgeInsets.only(bottom: 8),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildCTA(context),
+                  const SizedBox(height: 6),
+                  _buildRestoreButton(),
+                  const SizedBox(height: 10),
+                  _buildFooter(),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -736,6 +793,8 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen>
   // ── Features list ────────────────────────────────────────────────────────
   Widget _buildFeaturesList() {
     return ListView.separated(
+      shrinkWrap: true,
+      primary: false,
       physics: const NeverScrollableScrollPhysics(),
       padding: EdgeInsets.zero,
       itemCount: _features.length,

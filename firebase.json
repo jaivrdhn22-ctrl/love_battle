@@ -1,1 +1,63 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"amor-launch-2026","appId":"1:899506800063:android:2845ca9f29fd108d2d0d0a","fileOutput":"android/app/google-services.json"}},"ios":{"default":{"projectId":"amor-launch-2026","appId":"1:899506800063:ios:18b69b42b9da27822d0d0a","uploadDebugSymbols":false,"fileOutput":"ios/Runner/GoogleService-Info.plist"}},"macos":{"default":{"projectId":"amor-launch-2026","appId":"1:899506800063:ios:bada4fef8deece562d0d0a","uploadDebugSymbols":false,"fileOutput":"macos/Runner/GoogleService-Info.plist"}},"dart":{"lib/firebase_options.dart":{"projectId":"amor-launch-2026","configurations":{"android":"1:899506800063:android:2845ca9f29fd108d2d0d0a","ios":"1:899506800063:ios:18b69b42b9da27822d0d0a","macos":"1:899506800063:ios:bada4fef8deece562d0d0a","web":"1:899506800063:web:1594e9bb5117c3ce2d0d0a","windows":"1:899506800063:web:e5d9feef318ae43b2d0d0a"}}}}},"functions":[{"codebase":"default","disallowLegacyRuntimeConfig":true,"ignore":["node_modules",".git","firebase-debug.log","firebase-debug.*.log","*.local"],"source":"functions"}]}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "amor-launch-2026",
+          "appId": "1:899506800063:android:2845ca9f29fd108d2d0d0a",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "ios": {
+        "default": {
+          "projectId": "amor-launch-2026",
+          "appId": "1:899506800063:ios:18b69b42b9da27822d0d0a",
+          "uploadDebugSymbols": false,
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
+        }
+      },
+      "macos": {
+        "default": {
+          "projectId": "amor-launch-2026",
+          "appId": "1:899506800063:ios:bada4fef8deece562d0d0a",
+          "uploadDebugSymbols": false,
+          "fileOutput": "macos/Runner/GoogleService-Info.plist"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "amor-launch-2026",
+          "configurations": {
+            "android": "1:899506800063:android:2845ca9f29fd108d2d0d0a",
+            "ios": "1:899506800063:ios:18b69b42b9da27822d0d0a",
+            "macos": "1:899506800063:ios:bada4fef8deece562d0d0a",
+            "web": "1:899506800063:web:1594e9bb5117c3ce2d0d0a",
+            "windows": "1:899506800063:web:e5d9feef318ae43b2d0d0a"
+          }
+        }
+      }
+    }
+  },
+  "functions": [
+    {
+      "codebase": "default",
+      "disallowLegacyRuntimeConfig": true,
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
+      ],
+      "source": "functions"
+    }
+  ],
+  "hosting": {
+    "public": "public",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ]
+  }
+}

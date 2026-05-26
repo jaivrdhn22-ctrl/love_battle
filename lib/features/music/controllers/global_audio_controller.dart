@@ -66,7 +66,7 @@ class GlobalAudioController {
   Timer? _visibilityDebounce;
 
   static const Duration _visibilityDebounceDelay =
-      Duration(milliseconds: 120);
+      Duration(milliseconds: 40);
 
   /// ─────────────────────────────────────────────────────────
   /// UI notifiers
@@ -304,7 +304,8 @@ class GlobalAudioController {
     _visibilityDebounce?.cancel();
 
     try {
-      await _player.stop();
+      await _player.pause();
+      await _player.seek(Duration.zero);
     } catch (_) {}
 
     _isPlaying = false;

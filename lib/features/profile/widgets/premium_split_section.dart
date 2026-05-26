@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../premium/services/premium_service.dart';
+import 'profile_dark_glass.dart';
 
 class PremiumSplitSection extends StatefulWidget {
   const PremiumSplitSection({
@@ -44,28 +45,49 @@ class _PremiumSplitSectionState extends State<PremiumSplitSection> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = ProfileDarkGlass.isActive(context);
 
     return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFBBA8FF).withValues(alpha: 0.13),
-            blurRadius: 36,
-            spreadRadius: 0,
-            offset: const Offset(0, 14),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 26, 22, 26),
-        child: Column(
+      decoration: isDark
+          ? ProfileDarkGlass.shell(
+              borderRadius: BorderRadius.circular(28),
+              purpleGlow: 0.16,
+            )
+          : BoxDecoration(
+              borderRadius: BorderRadius.circular(28),
+              color: Colors.white,
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFBBA8FF).withValues(alpha: 0.13),
+                  blurRadius: 36,
+                  spreadRadius: 0,
+                  offset: const Offset(0, 14),
+                ),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+      child: Stack(
+        children: [
+          if (isDark)
+            Positioned(
+              top: -60,
+              right: -40,
+              child: Container(
+                width: 180,
+                height: 180,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: ProfileDarkGlass.accentViolet.withValues(alpha: 0.07),
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 26, 22, 26),
+            child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // ── Hero Section ──────────────────────────────────────────────────
@@ -92,19 +114,22 @@ class _PremiumSplitSectionState extends State<PremiumSplitSection> {
                           fontSize: 25,
                           letterSpacing: -0.9,
                           height: 1.10,
-                          color: const Color(0xFF12112A),
+                          color: isDark
+                              ? ProfileDarkGlass.primaryText()
+                              : const Color(0xFF12112A),
                         ),
                       ),
 
                       const SizedBox(height: 10),
 
-                      // Subtitle
                       Text(
                         _isPremium
                             ? 'Your elevated tools are\nactive and ready to use.'
                             : 'Unlock every premium feature\nand make every moment count.',
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: const Color(0xFFB0B0BA),
+                          color: isDark
+                              ? ProfileDarkGlass.secondaryText()
+                              : const Color(0xFFB0B0BA),
                           height: 1.55,
                           fontSize: 13,
                           letterSpacing: -0.1,
@@ -132,22 +157,29 @@ class _PremiumSplitSectionState extends State<PremiumSplitSection> {
               height: 1,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [
-                    const Color(0xFFF0EEF8).withValues(alpha: 0.0),
-                    const Color(0xFFF0EEF8),
-                    const Color(0xFFF0EEF8).withValues(alpha: 0.0),
-                  ],
+                  colors: isDark
+                      ? [
+                          Colors.white.withValues(alpha: 0.0),
+                          Colors.white.withValues(alpha: 0.10),
+                          Colors.white.withValues(alpha: 0.0),
+                        ]
+                      : [
+                          const Color(0xFFF0EEF8).withValues(alpha: 0.0),
+                          const Color(0xFFF0EEF8),
+                          const Color(0xFFF0EEF8).withValues(alpha: 0.0),
+                        ],
                 ),
               ),
             ),
 
             const SizedBox(height: 22),
 
-            // ── Section label ─────────────────────────────────────────────────
-            const Text(
+            Text(
               'WHAT\'S INCLUDED',
               style: TextStyle(
-                color: Color(0xFFCBC8D8),
+                color: isDark
+                    ? ProfileDarkGlass.secondaryText(0.45)
+                    : const Color(0xFFCBC8D8),
                 fontWeight: FontWeight.w700,
                 fontSize: 10.5,
                 letterSpacing: 1.4,
@@ -281,12 +313,13 @@ class _PremiumSplitSectionState extends State<PremiumSplitSection> {
 
             if (!_isPremium) ...[
               const SizedBox(height: 13),
-              // Sub-label below button
-              const Center(
+              Center(
                 child: Text(
                   'Cancel anytime · No commitment',
                   style: TextStyle(
-                    color: Color(0xFFCBC8D8),
+                    color: isDark
+                        ? ProfileDarkGlass.secondaryText(0.5)
+                        : const Color(0xFFCBC8D8),
                     fontSize: 11.5,
                     fontWeight: FontWeight.w400,
                     letterSpacing: 0.1,
@@ -294,8 +327,10 @@ class _PremiumSplitSectionState extends State<PremiumSplitSection> {
                 ),
               ),
             ],
-          ],
-        ),
+            ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -379,32 +414,53 @@ class _PremiumFeatureCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ProfileDarkGlass.isActive(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAF9FF),
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.06)
+            : const Color(0xFFFAF9FF),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: const Color(0xFFF0EDF8),
+          color: isDark
+              ? ProfileDarkGlass.glassBorder(0.08)
+              : const Color(0xFFF0EDF8),
           width: 1.0,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.028),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        boxShadow: isDark
+            ? [
+                BoxShadow(
+                  color: Colors.purple.withValues(alpha: 0.08),
+                  blurRadius: 16,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.028),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
       ),
       child: Row(
         children: [
-          // ── Icon container ────────────────────────────────────────────────
           Container(
             width: 46,
             height: 46,
             decoration: BoxDecoration(
-              color: iconBgColor.withValues(alpha: 0.10),
+              color: iconBgColor.withValues(alpha: isDark ? 0.18 : 0.10),
               shape: BoxShape.circle,
+              boxShadow: isDark
+                  ? [
+                      BoxShadow(
+                        color: iconColor.withValues(alpha: 0.2),
+                        blurRadius: 12,
+                        spreadRadius: -2,
+                      ),
+                    ]
+                  : null,
             ),
             child: Icon(
               icon,
@@ -415,7 +471,6 @@ class _PremiumFeatureCard extends StatelessWidget {
 
           const SizedBox(width: 14),
 
-          // ── Title + subtitle ──────────────────────────────────────────────
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -423,8 +478,10 @@ class _PremiumFeatureCard extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    color: Color(0xFF12112A),
+                  style: TextStyle(
+                    color: isDark
+                        ? ProfileDarkGlass.primaryText()
+                        : const Color(0xFF12112A),
                     fontWeight: FontWeight.w700,
                     fontSize: 13.5,
                     letterSpacing: -0.25,
@@ -434,8 +491,10 @@ class _PremiumFeatureCard extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   subtitle,
-                  style: const TextStyle(
-                    color: Color(0xFFB0B0BA),
+                  style: TextStyle(
+                    color: isDark
+                        ? ProfileDarkGlass.secondaryText()
+                        : const Color(0xFFB0B0BA),
                     fontWeight: FontWeight.w400,
                     fontSize: 11.5,
                     letterSpacing: -0.1,
@@ -472,11 +531,15 @@ class _CountBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ProfileDarkGlass.isActive(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        color: color.withValues(alpha: 0.10),
+        color: color.withValues(alpha: isDark ? 0.16 : 0.10),
+        border: isDark
+            ? Border.all(color: color.withValues(alpha: 0.22), width: 0.8)
+            : null,
       ),
       child: Text(
         label,
@@ -521,10 +584,10 @@ class _CheckCircle extends StatelessWidget {
 class _DiamondIllustration extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final isDark = ProfileDarkGlass.isActive(context);
     return Stack(
       alignment: Alignment.center,
       children: [
-        // Ambient glow ring
         Container(
           width: 96,
           height: 96,
@@ -532,14 +595,16 @@ class _DiamondIllustration extends StatelessWidget {
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFFFF9DC4).withValues(alpha: 0.22),
+                color: const Color(0xFFFF9DC4)
+                    .withValues(alpha: isDark ? 0.14 : 0.22),
                 blurRadius: 28,
-                spreadRadius: 8,
+                spreadRadius: isDark ? 4 : 8,
               ),
               BoxShadow(
-                color: const Color(0xFFBBA8FF).withValues(alpha: 0.18),
+                color: const Color(0xFFBBA8FF)
+                    .withValues(alpha: isDark ? 0.12 : 0.18),
                 blurRadius: 20,
-                spreadRadius: 4,
+                spreadRadius: isDark ? 2 : 4,
               ),
             ],
           ),

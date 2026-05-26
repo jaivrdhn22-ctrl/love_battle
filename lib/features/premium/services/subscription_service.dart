@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -37,8 +38,14 @@ class SubscriptionService {
     revenueCatMonthlyPackageId,
   ];
 
-  static const String _revenueCatApiKey =
-      'appl_mmzQfgpXEpSOVjoDOydWekGuHUr';
+  static String get revenueCatApiKey {
+    if (Platform.isIOS) {
+      return 'appl_mmzQfgpXEpSOVjoDOydWekGuHUr';
+    } else if (Platform.isAndroid) {
+      return 'goog_fLMrcdGvVoMqVUnUCgWpYqtMrJo';
+    }
+    throw UnsupportedError('Unsupported platform');
+  }
 
   // ---------------------------------------------------------------------------
   // State
@@ -95,7 +102,7 @@ class SubscriptionService {
       await Purchases.setLogLevel(kDebugMode ? LogLevel.debug : LogLevel.warn);
       await Purchases.setLogHandler(_handleRevenueCatLog);
 
-      final configuration = PurchasesConfiguration(_revenueCatApiKey)
+      final configuration = PurchasesConfiguration(revenueCatApiKey)
         ..appUserID = _nonEmpty(appUserId);
 
       await Purchases.configure(configuration);

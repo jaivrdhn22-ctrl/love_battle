@@ -688,6 +688,10 @@ class _AnimatedMessageBubbleState extends State<_AnimatedMessageBubble>
 
   @override
   Widget build(BuildContext context) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final messageTextColor = widget.fromMe
+        ? Colors.white
+        : (isLight ? context.colors.textPrimary : Colors.white70);
     final maxBubbleWidth = (MediaQuery.sizeOf(context).width * 0.75)
         .clamp(200, 340)
         .toDouble();
@@ -708,7 +712,7 @@ class _AnimatedMessageBubbleState extends State<_AnimatedMessageBubble>
           child: Text(
             widget.message.text,
             style: AppThemeKit.bodyMedium(context).copyWith(
-              color: widget.fromMe ? Colors.white : Colors.white70,
+              color: messageTextColor,
               fontSize: 15,
               height: 1.45,
               fontWeight: widget.fromMe ? FontWeight.w500 : FontWeight.w400,

@@ -828,10 +828,30 @@ class SoulmateGuessService {
         }
       }
 
-      // ── Step 4: Fetch / reuse decoys ──────────────────────────────────────
+      // ── Step 4: Fetch / reuse decoys (must all have photos) ───────────────
+      if (_cachedSoulmateCandidate == null ||
+          !_hasDisplayablePhoto(_cachedSoulmateCandidate!)) {
+        if (kDebugMode) {
+          debugPrint(
+            '[SoulmateGuessService] prepareGameData: Soulmate has no photo',
+          );
+        }
+        return null;
+      }
+
+      final needsFreshDecoys = _cachedDecoys == null ||
+          _cachedDecoys!.length < 4 ||
+          _cachedDecoys!.any((p) => !_hasDisplayablePhoto(p));
+      if (needsFreshDecoys) {
+        _cachedDecoys = await _getDecoys(soulmateUid!);
+      }
       if (_cachedDecoys == null || _cachedDecoys!.length < 4) {
-        final decoys = await _getDecoys(soulmateUid!);
-        _cachedDecoys = decoys.take(4).toList();
+        if (kDebugMode) {
+          debugPrint(
+            '[SoulmateGuessService] prepareGameData: Not enough decoys with photos',
+          );
+        }
+        return null;
       }
 
       // ── Step 5: Build 5-profile list with soulmate at constant position ───
@@ -842,13 +862,19 @@ class SoulmateGuessService {
         if (i == soulmatePosition) {
           allProfiles.add(_cachedSoulmateCandidate!);
         } else {
-          if (decoyIndex < _cachedDecoys!.length) {
-            allProfiles.add(_cachedDecoys![decoyIndex]);
-            decoyIndex++;
-          } else {
-            allProfiles.add(_createPlaceholderProfile(decoyIndex));
-          }
+          allProfiles.add(_cachedDecoys![decoyIndex]);
+          decoyIndex++;
         }
+      }
+
+      if (allProfiles.any((p) => !_hasDisplayablePhoto(p))) {
+        if (kDebugMode) {
+          debugPrint(
+            '[SoulmateGuessService] prepareGameData: Profile missing photo after assembly',
+          );
+        }
+        _cachedDecoys = null;
+        return null;
       }
 
       if (kDebugMode) {
@@ -1147,7 +1173,8 @@ class SoulmateGuessService {
           .where((p) =>
               p.id != currentUid &&
               p.id != excludeId &&
-              !likedUserIds.contains(p.id))
+              !likedUserIds.contains(p.id) &&
+              _hasDisplayablePhoto(p))
           .toList();
 
       if (candidatePool.isEmpty) {
@@ -1158,7 +1185,14 @@ class SoulmateGuessService {
       }
 
       candidatePool.shuffle(_random);
-      final decoys = candidatePool.take(4).toList();
+      final decoys = <AmityProfile>[];
+      final usedIds = <String>{};
+      for (final profile in candidatePool) {
+        if (decoys.length >= 4) break;
+        if (usedIds.add(profile.id)) {
+          decoys.add(profile);
+        }
+      }
 
       if (kDebugMode) {
         debugPrint('[SoulmateGuessService] _getDecoys: Found ${decoys.length} decoys');
@@ -1180,24 +1214,9 @@ class SoulmateGuessService {
     return soulmateUid.hashCode.abs() % 5;
   }
 
-  /// Placeholder profile for missing decoy slots (never matches soulmate).
-  AmityProfile _createPlaceholderProfile(int index) {
-    final id =
-        'placeholder_${DateTime.now().millisecondsSinceEpoch}_$index';
-    return AmityProfile(
-      id: id,
-      uid: id,
-      name: 'Placeholder',
-      branch: '',
-      year: '',
-      imageUrl: '',
-      bio: '',
-      photoUrls: const [],
-      interests: const [],
-      isRecommended: false,
-      isSelf: false,
-    );
-  }
+  /// True when the profile has at least one HTTP(S) photo URL for the game UI.
+  bool _hasDisplayablePhoto(AmityProfile profile) =>
+      profile.primaryPhotoUrl.isNotEmpty;
 
   // ── Public query helpers (unchanged signatures) ───────────────────────────
 

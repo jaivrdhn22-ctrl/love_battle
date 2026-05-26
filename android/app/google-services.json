@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "899506800063-l67moekike50th53mpblvr7726acjk1k.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.amor.lovebattle",
+            "certificate_hash": "59f9afdd8a46a69e6ffb91ed489ab5f0de49363a"
+          }
+        },
+        {
           "client_id": "899506800063-v19n3ifvlrd5sglldf5ru2iju7ov8u15.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {

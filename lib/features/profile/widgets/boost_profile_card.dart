@@ -6,6 +6,7 @@ import '../../boost/models/boost_completed_session.dart';
 import '../../boost/services/boost_service.dart';
 import '../../premium/services/paywall_service.dart';
 import '../../premium/services/premium_service.dart';
+import 'profile_dark_glass.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Design Tokens — richness pass
@@ -193,6 +194,7 @@ class _BoostProfileCardState extends State<BoostProfileCard>
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ProfileDarkGlass.isActive(context);
     final isPremium = PremiumService.instance.isPremium;
     final svc       = BoostService.instance;
     final isActive  = svc.isBoostActive;
@@ -249,6 +251,7 @@ class _BoostProfileCardState extends State<BoostProfileCard>
             height: 122,
             child: _CardShell(
               isBoostActive: isActive,
+              isDark: isDark,
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -264,9 +267,14 @@ class _BoostProfileCardState extends State<BoostProfileCard>
                                 builder: (_, __) => _GlowOrb(
                                   activeBoost: true,
                                   pulseT: _pulseCurve.value,
+                                  isDark: isDark,
                                 ),
                               )
-                            : const _GlowOrb(activeBoost: false, pulseT: null),
+                            : _GlowOrb(
+                                activeBoost: false,
+                                pulseT: null,
+                                isDark: isDark,
+                              ),
                       ),
 
                       const SizedBox(width: 16),
@@ -279,18 +287,20 @@ class _BoostProfileCardState extends State<BoostProfileCard>
                           children: [
                             // Title — hidden when active (active body carries its own title)
                             if (!isActive)
-                            const Text(
-                              'Boost',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 18,
-                                letterSpacing: -0.7,
-                                color: _P.ink,
-                                height: 1.1,
+                              Text(
+                                'Boost',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 18,
+                                  letterSpacing: -0.7,
+                                  color: isDark
+                                      ? ProfileDarkGlass.primaryText()
+                                      : _P.ink,
+                                  height: 1.1,
+                                ),
                               ),
-                            ),
 
                             if (!isActive) const SizedBox(height: 6),
 
@@ -318,6 +328,7 @@ class _BoostProfileCardState extends State<BoostProfileCard>
                                                   : 'idle',
                                 ),
                                 child: _buildBody(
+                                  isDark: isDark,
                                   isPremium: isPremium,
                                   isBoostActive: isActive,
                                   remaining: remaining,
@@ -357,19 +368,20 @@ class _BoostProfileCardState extends State<BoostProfileCard>
   // ── Body builder ───────────────────────────────────────────────────────────
 
   Widget _buildBody({
+    required bool isDark,
     required bool isPremium,
     required bool isBoostActive,
     required Duration remaining,
   }) {
     if (!isPremium) {
-      return const Text(
+      return Text(
         'Premium only',
         maxLines: 1,
         style: TextStyle(
           fontWeight: FontWeight.w500,
           fontSize: 13,
           letterSpacing: -0.1,
-          color: _P.violetMid,
+          color: isDark ? ProfileDarkGlass.accentLavender : _P.violetMid,
           height: 1.15,
         ),
       );
@@ -384,18 +396,20 @@ class _BoostProfileCardState extends State<BoostProfileCard>
             height: 13,
             child: CircularProgressIndicator(
               strokeWidth: 1.8,
-              valueColor: const AlwaysStoppedAnimation(_P.violetMid),
+              valueColor: AlwaysStoppedAnimation(
+                isDark ? ProfileDarkGlass.accentLavender : _P.violetMid,
+              ),
             ),
           ),
           const SizedBox(width: 9),
-          const Text(
+          Text(
             'Activating…',
             maxLines: 1,
             style: TextStyle(
               fontWeight: FontWeight.w600,
               fontSize: 13,
               letterSpacing: -0.15,
-              color: _P.violetCore,
+              color: isDark ? ProfileDarkGlass.accentPink : _P.violetCore,
               height: 1.15,
             ),
           ),
@@ -404,45 +418,43 @@ class _BoostProfileCardState extends State<BoostProfileCard>
     }
 
     if (isBoostActive) {
-      // Ultra-minimal active tile — status card, not an analytics panel.
-      // Only "Boost Active" + a compact remaining-time line.
-      // No pill, no views counter, no crowding.
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
+          Text(
             'Boost Active',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontWeight: FontWeight.w700,
               fontSize: 14,
-              color: _P.violetDeep,
+              color: isDark
+                  ? ProfileDarkGlass.primaryText()
+                  : _P.violetDeep,
               letterSpacing: -0.3,
               height: 1.1,
             ),
           ),
-
           const SizedBox(height: 6),
-
           Text(
             _formatRemainingShort(remaining),
             maxLines: 1,
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w500,
               fontSize: 12,
-              color: _P.violetMid,
+              color: isDark
+                  ? ProfileDarkGlass.secondaryText()
+                  : _P.violetMid,
               letterSpacing: -0.1,
               height: 1.1,
-              fontFeatures: [FontFeature.tabularFigures()],
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],
       );
     }
 
-    // Idle
     return ValueListenableBuilder<int>(
       valueListenable: BoostService.instance.boostsRemaining,
       builder: (context, quota, _) {
@@ -450,14 +462,14 @@ class _BoostProfileCardState extends State<BoostProfileCard>
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
+            Text(
               'Tap to activate',
               maxLines: 1,
               style: TextStyle(
                 fontWeight: FontWeight.w600,
                 fontSize: 13,
                 letterSpacing: -0.2,
-                color: _P.roseDeep,
+                color: isDark ? ProfileDarkGlass.accentPink : _P.roseDeep,
                 height: 1.15,
               ),
             ),
@@ -465,11 +477,13 @@ class _BoostProfileCardState extends State<BoostProfileCard>
             Text(
               _boostsRemainingLabel(quota),
               maxLines: 1,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w500,
                 fontSize: 11.5,
                 letterSpacing: -0.05,
-                color: _P.inkFaint,
+                color: isDark
+                    ? ProfileDarkGlass.secondaryText(0.58)
+                    : _P.inkFaint,
                 height: 1.2,
               ),
             ),
@@ -505,9 +519,14 @@ class _BoostProfileCardState extends State<BoostProfileCard>
 // ═══════════════════════════════════════════════════════════════════════════════
 
 class _CardShell extends StatelessWidget {
-  const _CardShell({required this.isBoostActive, required this.child});
+  const _CardShell({
+    required this.isBoostActive,
+    required this.isDark,
+    required this.child,
+  });
 
   final bool isBoostActive;
+  final bool isDark;
   final Widget child;
 
   @override
@@ -516,72 +535,99 @@ class _CardShell extends StatelessWidget {
       duration: const Duration(milliseconds: 380),
       curve: Curves.easeOutCubic,
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        // Gradient surface — pearl top to faint violet-blush base.
-        // Adds warmth and stops the card reading as plain white.
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [_P.cardTop, _P.cardBottom],
-        ),
-        boxShadow: [
-          // Primary lift — stronger presence
-          BoxShadow(
-            color: _P.shadowBase.withValues(alpha: 0.22),
-            blurRadius: 24,
-            spreadRadius: 0,
-            offset: const Offset(0, 6),
-          ),
-          // Violet depth bloom — always present, intensifies when active
-          BoxShadow(
-            color: _P.violetShadow.withValues(
-              alpha: isBoostActive ? 0.14 : 0.07,
+      decoration: isDark
+          ? ProfileDarkGlass.shell(
+              borderRadius: BorderRadius.circular(22),
+              purpleGlow: isBoostActive ? 0.18 : 0.12,
+              gradientColors: const [
+                ProfileDarkGlass.surfaceLift,
+                ProfileDarkGlass.surfaceMid,
+                ProfileDarkGlass.surfaceDeep,
+              ],
+            )
+          : BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [_P.cardTop, _P.cardBottom],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: _P.shadowBase.withValues(alpha: 0.22),
+                  blurRadius: 24,
+                  spreadRadius: 0,
+                  offset: const Offset(0, 6),
+                ),
+                BoxShadow(
+                  color: _P.violetShadow.withValues(
+                    alpha: isBoostActive ? 0.14 : 0.07,
+                  ),
+                  blurRadius: isBoostActive ? 36 : 20,
+                  spreadRadius: 0,
+                  offset: Offset(0, isBoostActive ? 12 : 6),
+                ),
+                BoxShadow(
+                  color: Colors.white.withValues(alpha: 0.80),
+                  blurRadius: 0,
+                  spreadRadius: 0,
+                  offset: const Offset(0, 1),
+                ),
+              ],
             ),
-            blurRadius: isBoostActive ? 36 : 20,
-            spreadRadius: 0,
-            offset: Offset(0, isBoostActive ? 12 : 6),
-          ),
-          // Inner top highlight — glass edge
-          BoxShadow(
-            color: Colors.white.withValues(alpha: 0.80),
-            blurRadius: 0,
-            spreadRadius: 0,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
       child: Stack(
         children: [
-          // Atmospheric orb — top-right violet
-          Positioned(
-            top: -42,
-            right: -32,
-            child: Container(
-              width: 148,
-              height: 148,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                // Richer fill vs prior iteration; still gentle
-                color: _P.atmViolet.withValues(alpha: 0.72),
+          if (isDark) ...[
+            Positioned(
+              top: -42,
+              right: -32,
+              child: Container(
+                width: 148,
+                height: 148,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: ProfileDarkGlass.accentViolet.withValues(alpha: 0.10),
+                ),
               ),
             ),
-          ),
-          // Atmospheric orb — bottom-left blush
-          Positioned(
-            bottom: -38,
-            left: -26,
-            child: Container(
-              width: 122,
-              height: 122,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _P.atmBlush.withValues(alpha: 0.80),
+            Positioned(
+              bottom: -38,
+              left: -26,
+              child: Container(
+                width: 122,
+                height: 122,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: ProfileDarkGlass.accentPink.withValues(alpha: 0.08),
+                ),
               ),
             ),
-          ),
-
-          // Foreground content
+          ] else ...[
+            Positioned(
+              top: -42,
+              right: -32,
+              child: Container(
+                width: 148,
+                height: 148,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _P.atmViolet.withValues(alpha: 0.72),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: -38,
+              left: -26,
+              child: Container(
+                width: 122,
+                height: 122,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _P.atmBlush.withValues(alpha: 0.80),
+                ),
+              ),
+            ),
+          ],
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
             child: child,
@@ -597,20 +643,27 @@ class _CardShell extends StatelessWidget {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 class _GlowOrb extends StatelessWidget {
-  const _GlowOrb({required this.activeBoost, required this.pulseT});
+  const _GlowOrb({
+    required this.activeBoost,
+    required this.pulseT,
+    this.isDark = false,
+  });
 
   static const double _szIdle   = 54;
-  static const double _szActive = 46; // slightly smaller when active — more breathing room in narrow tile
-  final bool   activeBoost;
+  static const double _szActive = 46;
+  final bool activeBoost;
   final double? pulseT;
+  final bool isDark;
 
   @override
   Widget build(BuildContext context) {
     final t         = pulseT ?? 0.0;
     final sz        = activeBoost ? _szActive : _szIdle;
     // Glow amplitude wider — makes the breathing feel more alive
-    final glowAlpha = activeBoost ? (0.26 + 0.10 * t) : 0.16;
-    final blurR     = activeBoost ? (22.0 + 6.0 * t) : 16.0;
+    final glowAlpha = activeBoost
+        ? (isDark ? 0.34 + 0.12 * t : 0.26 + 0.10 * t)
+        : (isDark ? 0.22 : 0.16);
+    final blurR     = activeBoost ? (22.0 + 6.0 * t) : (isDark ? 20.0 : 16.0);
     final offsetY   = activeBoost ? (9.0 + 2.0 * t)  : 7.0;
 
     // Active: rich violet-orchid; idle: warm dusty rose.
@@ -636,12 +689,12 @@ class _GlowOrb extends StatelessWidget {
             blurRadius: blurR,
             offset: Offset(0, offsetY),
           ),
-          // Specular highlight on the upper-left face
-          BoxShadow(
-            color: Colors.white.withValues(alpha: activeBoost ? 0.38 : 0.28),
-            blurRadius: 8,
-            offset: const Offset(-1.5, -2),
-          ),
+          if (!isDark)
+            BoxShadow(
+              color: Colors.white.withValues(alpha: activeBoost ? 0.38 : 0.28),
+              blurRadius: 8,
+              offset: const Offset(-1.5, -2),
+            ),
           // Subtle inner warmth at the bottom edge (depth)
           if (activeBoost)
             BoxShadow(
@@ -835,26 +888,39 @@ class _BoostingBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Dot breathes 40 → 100% — wide range feels alive
+    final isDark = ProfileDarkGlass.isActive(context);
     final dotOpacity = (0.40 + 0.60 * pulseT).clamp(0.0, 1.0);
+    final dotColor =
+        isDark ? ProfileDarkGlass.accentLavender : _P.violetCore;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(100),
-        // Subtle gradient on the badge itself for more material presence
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFEEE3FF), Color(0xFFE4D8FA)],
-        ),
+        gradient: isDark
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  ProfileDarkGlass.surfaceLift.withValues(alpha: 0.95),
+                  ProfileDarkGlass.surfaceMid.withValues(alpha: 0.9),
+                ],
+              )
+            : const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFEEE3FF), Color(0xFFE4D8FA)],
+              ),
         border: Border.all(
-          color: _P.violetSoft.withValues(alpha: 0.38),
+          color: isDark
+              ? ProfileDarkGlass.glassBorder(0.14)
+              : _P.violetSoft.withValues(alpha: 0.38),
           width: 0.9,
         ),
         boxShadow: [
           BoxShadow(
-            color: _P.violetShadow.withValues(alpha: 0.16),
+            color: (isDark ? Colors.purple : _P.violetShadow)
+                .withValues(alpha: isDark ? 0.2 : 0.16),
             blurRadius: 14,
             spreadRadius: 0,
             offset: const Offset(0, 3),
@@ -869,10 +935,10 @@ class _BoostingBadge extends StatelessWidget {
             height: 5,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: _P.violetCore.withValues(alpha: dotOpacity),
+              color: dotColor.withValues(alpha: dotOpacity),
               boxShadow: [
                 BoxShadow(
-                  color: _P.violetCore.withValues(alpha: dotOpacity * 0.50),
+                  color: dotColor.withValues(alpha: dotOpacity * 0.50),
                   blurRadius: 4,
                   spreadRadius: 1,
                 ),
@@ -880,10 +946,12 @@ class _BoostingBadge extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 5),
-          const Text(
+          Text(
             'BOOSTING',
             style: TextStyle(
-              color: _P.violetDeep,
+              color: isDark
+                  ? ProfileDarkGlass.accentLavender
+                  : _P.violetDeep,
               fontSize: 7.5,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.9,
@@ -905,20 +973,25 @@ class _ExclusiveBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ProfileDarkGlass.isActive(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(100),
-        color: _P.violetGhost,
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.06)
+            : _P.violetGhost,
         border: Border.all(
-          color: _P.violetSoft.withValues(alpha: 0.32),
+          color: isDark
+              ? ProfileDarkGlass.glassBorder(0.12)
+              : _P.violetSoft.withValues(alpha: 0.32),
           width: 0.9,
         ),
       ),
-      child: const Text(
+      child: Text(
         'meU+ Exclusive',
         style: TextStyle(
-          color: _P.violetCore,
+          color: isDark ? ProfileDarkGlass.accentLavender : _P.violetCore,
           fontSize: 10,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.1,

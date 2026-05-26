@@ -67,9 +67,10 @@ class AppRoutes {
     final name = settings.name;
     final args = settings.arguments;
 
-    // Navigation guard: Prevent iOS Firebase PhoneAuth from resetting navigation
-    // during OTP verification by redirecting to VerificationScreen if OTP flow is active
-    if (name == root && AuthService().isHandlingOtpFlow == true) {
+    // Navigation guard: iOS reCAPTCHA must not land on welcome/root mid-OTP.
+    final auth = AuthService();
+    if (auth.isHandlingOtpFlow &&
+        (name == root || name == welcome || name == brandPriming)) {
       return AppTransitions.soft(const VerificationScreen());
     }
 
