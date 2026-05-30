@@ -1,6 +1,5 @@
-import Flutter
 import UIKit
-import FirebaseAuth
+import Flutter
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -15,25 +14,6 @@ import FirebaseAuth
     return super.application(
       application,
       didFinishLaunchingWithOptions: launchOptions
-    )
-  }
-
-  // Firebase Phone Auth (reCAPTCHA) callback handling
-  override func application(
-    _ app: UIApplication,
-    open url: URL,
-    options: [UIApplication.OpenURLOptionsKey: Any] = [:]
-  ) -> Bool {
-
-    // Allow FirebaseAuth to handle reCAPTCHA redirect URLs
-    if Auth.auth().canHandle(url) {
-      return true
-    }
-
-    return super.application(
-      app,
-      open: url,
-      options: options
     )
   }
 }
