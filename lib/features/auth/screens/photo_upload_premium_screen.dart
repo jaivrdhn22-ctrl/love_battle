@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/material.dart';
@@ -64,6 +65,7 @@ class _PhotoUploadPremiumScreenState extends State<PhotoUploadPremiumScreen>
     ));
     _entranceController.forward();
     _loadExistingPhotos();
+    unawaited(_userService.persistOnboardingStep(OnboardingSteps.photos));
   }
 
   Future<void> _loadExistingPhotos() async {
@@ -175,10 +177,39 @@ class _PhotoUploadPremiumScreenState extends State<PhotoUploadPremiumScreen>
     });
   }
 
-  void _removeUploadedPhoto(int index) {
+  Future<void> _removeUploadedPhoto(int index) async {
+    if (index < 0 || index >= _uploadedPhotoUrls.length) return;
+
+    final url = _uploadedPhotoUrls[index];
+    try {
+      await _storageService.deleteImage(url);
+    } catch (e) {
+      if (mounted) {
+        _showSnackBar('Failed to delete photo: ${e.toString()}');
+      }
+      return;
+    }
+
+    if (!mounted) return;
     setState(() {
       _uploadedPhotoUrls.removeAt(index);
     });
+
+    final user = _authService.currentUser;
+    if (user == null) return;
+
+    try {
+      final photos = _uploadedPhotoUrls.where((u) => u.isNotEmpty).toList();
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).update({
+        'photos': photos,
+        'profilePhotoUrl': photos.isNotEmpty ? photos.first : '',
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      if (mounted) {
+        _showSnackBar('Photo removed from storage but failed to update profile');
+      }
+    }
   }
 
   Future<List<String>> _uploadPhotos() async {
@@ -189,7 +220,6 @@ class _PhotoUploadPremiumScreenState extends State<PhotoUploadPremiumScreen>
     setState(() => _isUploading = true);
 
     final uploadedUrls = <String>[];
-    final startIndex = _uploadedPhotoUrls.length;
     final List<String> errors = [];
 
     for (int i = 0; i < _selectedPhotos.length; i++) {
@@ -197,7 +227,6 @@ class _PhotoUploadPremiumScreenState extends State<PhotoUploadPremiumScreen>
         final url = await _storageService.uploadUserPhoto(
           _selectedPhotos[i],
           user.uid,
-          startIndex + i + 1,
         );
 
         if (url.isNotEmpty) {
@@ -276,6 +305,11 @@ class _PhotoUploadPremiumScreenState extends State<PhotoUploadPremiumScreen>
           'updatedAt': FieldValue.serverTimestamp(),
         });
       }
+
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .set({'onboardingStep': OnboardingSteps.music}, SetOptions(merge: true));
 
       if (mounted) {
         AppNavigator.pushReplacementNamed(
@@ -683,7 +717,7 @@ class _PhotoUploadPremiumScreenState extends State<PhotoUploadPremiumScreen>
                     child: GestureDetector(
                       onTap: () {
                         if (photoItem.isUploaded) {
-                          _removeUploadedPhoto(photoItem.index);
+                          unawaited(_removeUploadedPhoto(photoItem.index));
                         } else {
                           _removePhoto(
                             photoItem.index - _uploadedPhotoUrls.length,

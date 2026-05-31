@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:love_battle/core/navigation/app_navigator.dart';
@@ -74,6 +75,7 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
     ));
     _entranceController.forward();
     _loadUserData();
+    unawaited(_userService.persistOnboardingStep(OnboardingSteps.profile));
   }
 
 
@@ -163,11 +165,11 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
         interests: [], // Interests removed from this step
       );
 
-      // Update onboarding step to interests
+      // Update onboarding step to photos
       await FirebaseFirestore.instance
         .collection('users')
         .doc(user.uid)
-        .set({'onboardingStep': 'interests'}, SetOptions(merge: true));
+        .set({'onboardingStep': OnboardingSteps.photos}, SetOptions(merge: true));
 
       if (mounted) {
         setState(() {

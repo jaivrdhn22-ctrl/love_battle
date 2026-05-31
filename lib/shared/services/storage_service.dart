@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
 /// Service for handling Supabase Storage operations
 class StorageService {
@@ -44,15 +45,15 @@ class StorageService {
   }
 
   /// Upload user photo to Supabase
-  /// Upload path: user-media/users/{uid}/photo_X.jpg
-  Future<String> uploadUserPhoto(File imageFile, String uid, int photoNumber) async {
+  /// Upload path: user-media/users/{uid}/{uuid}.jpg
+  Future<String> uploadUserPhoto(File imageFile, String uid) async {
     try {
-      final fileName = 'photo_$photoNumber.jpg';
+      final fileName = '${const Uuid().v4()}.jpg';
       final filePath = 'users/$uid/$fileName';
 
       final bytes = await imageFile.readAsBytes();
 
-      final response = await _supabase.storage
+      await _supabase.storage
           .from('user-media')
           .uploadBinary(
             filePath,
@@ -74,17 +75,39 @@ class StorageService {
     }
   }
 
-  /// Delete image from Supabase
-  Future<void> deleteImage(String imageUrl) async {
-    try {
-      // Convert full URL to path
-      final bucketBase =
-          _supabase.storage.from('user-media').getPublicUrl('');
-      final path = imageUrl.replaceFirst(bucketBase, '');
+  /// Resolves a public URL to a bucket-relative storage path.
+  String? _storagePathFromPublicUrl(String imageUrl) {
+    final trimmed = imageUrl.trim();
+    if (trimmed.isEmpty) return null;
 
+    final uri = Uri.tryParse(trimmed.split('?').first);
+    if (uri != null) {
+      const marker = '/user-media/';
+      final idx = uri.path.indexOf(marker);
+      if (idx >= 0) {
+        return Uri.decodeComponent(uri.path.substring(idx + marker.length));
+      }
+    }
+
+    final bucketBase =
+        _supabase.storage.from('user-media').getPublicUrl('');
+    if (trimmed.startsWith(bucketBase)) {
+      return Uri.decodeComponent(trimmed.substring(bucketBase.length));
+    }
+    return null;
+  }
+
+  /// Delete image from Supabase Storage by public URL.
+  Future<void> deleteImage(String imageUrl) async {
+    final path = _storagePathFromPublicUrl(imageUrl);
+    if (path == null || path.isEmpty) {
+      throw Exception('Invalid image URL — cannot resolve storage path');
+    }
+
+    try {
       await _supabase.storage.from('user-media').remove([path]);
-    } catch (_) {
-      // ignore silently
+    } catch (e) {
+      throw Exception('Failed to delete image: ${e.toString()}');
     }
   }
 }

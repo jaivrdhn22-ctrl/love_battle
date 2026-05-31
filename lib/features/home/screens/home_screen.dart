@@ -107,12 +107,19 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// Mark home_seen flag on first visit
+  /// Mark home_seen flag on first visit — only after onboarding is complete.
   Future<void> _markHomeAsSeen() async {
     try {
       final userService = UserService();
       final userData = await userService.getCurrentUserData();
-      final homeSeen = userData?['home_seen'] ?? false;
+      if (userData == null) return;
+
+      if (UserService.resolveOnboardingStep(userData) !=
+          OnboardingSteps.completed) {
+        return;
+      }
+
+      final homeSeen = userData['home_seen'] ?? false;
       
       if (!homeSeen) {
         // First time seeing Home - set flags
@@ -120,7 +127,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (userDoc != null) {
           await userDoc.set({
             'home_seen': true,
-            'q_completed': true, // Ensure it's marked as completed
+            
             'game_unlocked': true, // Unlock game after first Home visit
           }, SetOptions(merge: true));
           

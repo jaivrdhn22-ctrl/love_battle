@@ -562,6 +562,8 @@ class _HeroPhotoBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = scrollProgress.clamp(0.0, 1.0);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final decodeWidth = (screenWidth * dpr).round();
     return ClipRRect(
       borderRadius: const BorderRadius.only(
         bottomLeft: Radius.circular(28),
@@ -598,8 +600,8 @@ class _HeroPhotoBlock extends StatelessWidget {
                     height: height,
                     fit: BoxFit.cover,
                     gaplessPlayback: true,
-                    filterQuality: FilterQuality.low,
-                    cacheWidth: screenWidth.toInt(),
+                    filterQuality: FilterQuality.medium,
+                    cacheWidth: decodeWidth,
                     frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
                       if (wasSynchronouslyLoaded) return child;
                       return AnimatedOpacity(
@@ -771,12 +773,15 @@ class _PhotoBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final displayWidth = screenWidth - 32;
+    final decodeWidth =
+        (displayWidth * MediaQuery.devicePixelRatioOf(context)).round();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(26),
         child: SizedBox(
-          width: screenWidth - 32,
+          width: displayWidth,
           height: height,
           child: GestureDetector(
             onTap: () {
@@ -792,12 +797,12 @@ class _PhotoBlock extends StatelessWidget {
             },
             child: Image.network(
               photoUrl,
-              width: screenWidth - 32,
+              width: displayWidth,
               height: height,
               fit: BoxFit.cover,
               gaplessPlayback: true,
-              filterQuality: FilterQuality.low,
-              cacheWidth: (screenWidth - 32).toInt(),
+              filterQuality: FilterQuality.medium,
+              cacheWidth: decodeWidth,
               frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
                 if (wasSynchronouslyLoaded) return child;
                 return AnimatedOpacity(
@@ -810,7 +815,7 @@ class _PhotoBlock extends StatelessWidget {
               errorBuilder: (context, error, stackTrace) {
                 // Soft neutral placeholder on image load failure (production-safe)
                 return Container(
-                  width: screenWidth - 32,
+                  width: displayWidth,
                   height: height,
                   color: context.colors.textSecondary.withValues(alpha: 0.1),
                 );
@@ -819,7 +824,7 @@ class _PhotoBlock extends StatelessWidget {
                 if (loadingProgress == null) return child;
                 // Subtle loading state
                 return Container(
-                  width: screenWidth - 32,
+                  width: displayWidth,
                   height: height,
                   color: context.colors.textSecondary.withValues(alpha: 0.05),
                   child: child,

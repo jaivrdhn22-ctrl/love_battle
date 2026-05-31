@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:love_battle/core/navigation/app_navigator.dart';
@@ -187,7 +188,6 @@ class _MyProfilePreviewScreenState extends State<MyProfilePreviewScreen>
       final url = await _storageService.uploadUserPhoto(
         file,
         user.uid,
-        index + 1,
       );
 
       if (mounted) {
@@ -210,8 +210,10 @@ class _MyProfilePreviewScreenState extends State<MyProfilePreviewScreen>
     }
   }
 
-  void _removePhoto(int index) {
+  Future<void> _removePhoto(int index) async {
     if (_photos[index].isEmpty) return;
+
+    final urlToDelete = _photos[index];
 
     setState(() {
       _photos[index] = '';
@@ -221,7 +223,22 @@ class _MyProfilePreviewScreenState extends State<MyProfilePreviewScreen>
         _photos.add('');
       }
     });
-    _savePhotos();
+
+    try {
+      await _storageService.deleteImage(urlToDelete);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to delete photo from storage: ${e.toString()}'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      }
+      return;
+    }
+
+    await _savePhotos();
   }
 
   void _reorderPhotos(int oldIndex, int newIndex) {
@@ -782,7 +799,7 @@ class _MyProfilePreviewScreenState extends State<MyProfilePreviewScreen>
                         top: 8,
                         right: 8,
                         child: GestureDetector(
-                          onTap: () => _removePhoto(index),
+                          onTap: () => unawaited(_removePhoto(index)),
                           child: Container(
                             width: 24,
                             height: 24,

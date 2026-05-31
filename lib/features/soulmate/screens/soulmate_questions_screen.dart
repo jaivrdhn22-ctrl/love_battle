@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -202,6 +203,7 @@ class _SoulmateQuestionsScreenState extends State<SoulmateQuestionsScreen>
     super.initState();
     _initAnimations();
     _checkIfAlreadyCompleted();
+    unawaited(_userService.persistOnboardingStep(OnboardingSteps.questions));
   }
 
   void _initAnimations() {

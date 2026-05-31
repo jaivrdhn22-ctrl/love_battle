@@ -262,46 +262,14 @@ class _AmorAppState extends State<AmorApp> {
     final userData = await userService.getCurrentUserData();
 
     if (userData == null) {
-      // Fail-safe: authenticated but Firestore data not yet available
-      _initialRoute = AppRoutes.home;
+      // Authenticated but Firestore doc missing — start onboarding safely.
+      _initialRoute = AppRoutes.genderSelection;
     } else {
-      final gender = userData['gender'] ?? 'female';
-      final faceVerified = userData['faceVerified'] == true;
-      final qCompleted = userData['q_completed'] == true ||
-          userData['onboardingStep'] == 'music' ||
-          userData['onboardingStep'] == 'completed';
-      final onboardingCompleted = userData['onboardingStep'] == 'completed';
+      final resolved = UserService.resolveOnboardingRoute(userData);
+      _initialRoute = resolved.route;
+      _routeArguments = resolved.arguments;
 
-      // Check profile photo — both photoUrls list and profilePhotoUrl field
-      final photos = (userData['photos'] as List<dynamic>?)
-          ?.map((e) => e.toString())
-          .where((e) => e.isNotEmpty)
-          .toList();
-
-      final profilePhotoUrl = userData['profilePhotoUrl']?.toString();
-
-      final hasProfilePhoto = (photos != null && photos.isNotEmpty) ||
-          (profilePhotoUrl != null && profilePhotoUrl.isNotEmpty);
-
-      
-      // 🚫 Face verification temporarily disabled
-      // final shouldRequireFaceVerification = false;
-
-      if (onboardingCompleted || userData['q_completed'] == true) {
-        _initialRoute = AppRoutes.home;
-        _routeArguments = gender;
-      } else if (false) {
-        _initialRoute = AppRoutes.faceVerification;
-      }
-      // 🚨 ROUTE ONLY USING onboardingStep
-      else if (userData['onboardingStep'] == 'interests') {
-        _initialRoute = AppRoutes.interests;
-      } else if (userData['onboardingStep'] == 'questions') {
-        _initialRoute = AppRoutes.soulmateQuestions;
-      } else {
-        _initialRoute = AppRoutes.home;
-        _routeArguments = gender;
-
+      if (_initialRoute == AppRoutes.home) {
         // 💎 SAFE SOULMATE COUNT — non-blocking, runs after full onboarding
         Future.microtask(() async {
           try {

@@ -1,9 +1,29 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import '../../core/constants/app_routes.dart';
 import '../../features/profile/models/profile_model.dart';
 import '../../features/soulmate/services/soulmate_service.dart';
 import 'auth_service.dart';
 import 'algorithm_score_service.dart';
+
+/// Canonical Firestore values for `users/{uid}.onboardingStep`.
+abstract final class OnboardingSteps {
+  static const gender = 'gender';
+  static const profile = 'profile';
+  static const photos = 'photos';
+  static const music = 'music';
+  static const interests = 'interests';
+  static const questions = 'questions';
+  static const completed = 'completed';
+}
+
+/// Resolved cold-start / resume destination for a partially onboarded user.
+class OnboardingRouteResult {
+  final String route;
+  final Object? arguments;
+
+  const OnboardingRouteResult(this.route, [this.arguments]);
+}
 
 /// Service for managing user data in Firestore
 class UserService {
@@ -110,7 +130,7 @@ class UserService {
         // New user - set createdAt and default flags
         userData['createdAt'] = FieldValue.serverTimestamp();
         userData['lastActiveAt'] = FieldValue.serverTimestamp();
-        userData['onboardingStep'] = 'gender';
+        userData['onboardingStep'] = OnboardingSteps.gender;
         userData['isPremium'] = false;
         userData['plan'] = 'free';
         userData['premiumExpiry'] = null;
@@ -484,7 +504,7 @@ class UserService {
       // Update both q_completed and onboardingStep together ALWAYS
       await userDoc.set({
         'q_completed': true,
-        'onboardingStep': 'completed'
+        'onboardingStep': OnboardingSteps.completed,
       }, SetOptions(merge: true));
       
       // Link permanent soulmates after saving answers
@@ -498,6 +518,145 @@ class UserService {
       }
     } catch (e) {
       throw Exception('Failed to save soulmate answers: ${e.toString()}');
+    }
+  }
+
+  /// Stamp the screen the user is actively viewing so cold-start resume works
+  /// even if the app is killed before tapping Continue.
+  Future<void> persistOnboardingStep(String step) async {
+    final userDoc = currentUserDoc;
+    if (userDoc == null) return;
+
+    try {
+      final existing = await userDoc.get();
+      final data = existing.data();
+      if (data?['q_completed'] == true ||
+          data?['onboardingStep'] == OnboardingSteps.completed) {
+        return;
+      }
+
+      await userDoc.set({
+        'onboardingStep': step,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('[UserService] persistOnboardingStep($step) failed: $e');
+      }
+    }
+  }
+
+  static int _onboardingStepIndex(String? step) {
+    switch (step) {
+      case OnboardingSteps.gender:
+        return 0;
+      case OnboardingSteps.profile:
+        return 1;
+      case OnboardingSteps.photos:
+        return 2;
+      case OnboardingSteps.music:
+        return 3;
+      case OnboardingSteps.interests:
+        return 4;
+      case OnboardingSteps.questions:
+        return 5;
+      default:
+        return -1;
+    }
+  }
+
+  static bool _hasProfilePhotos(Map<String, dynamic> userData) {
+    final photos = (userData['photos'] as List<dynamic>?)
+        ?.map((e) => e.toString())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final profilePhotoUrl = userData['profilePhotoUrl']?.toString();
+    return (photos != null && photos.isNotEmpty) ||
+        (profilePhotoUrl != null && profilePhotoUrl.isNotEmpty);
+  }
+
+  /// Earliest required onboarding step inferred from profile data alone.
+  /// Music is optional and is never inferred here.
+  static String inferRequiredOnboardingStep(Map<String, dynamic> userData) {
+    final gender = userData['gender']?.toString().trim();
+    if (gender == null || gender.isEmpty) {
+      return OnboardingSteps.gender;
+    }
+
+    final name = userData['name']?.toString().trim();
+    final branch = userData['branch']?.toString().trim() ??
+        userData['course']?.toString().trim();
+    if (name == null ||
+        name.isEmpty ||
+        branch == null ||
+        branch.isEmpty) {
+      return OnboardingSteps.profile;
+    }
+
+    if (!_hasProfilePhotos(userData)) {
+      return OnboardingSteps.photos;
+    }
+
+    final interestsCompleted = userData['interestsCompleted'] == true;
+    final interests = userData['interests'] as List<dynamic>?;
+    if (!interestsCompleted &&
+        (interests == null || interests.length < 3)) {
+      return OnboardingSteps.interests;
+    }
+
+    return OnboardingSteps.questions;
+  }
+
+  /// Single source of truth for onboarding resume routing.
+  static String resolveOnboardingStep(Map<String, dynamic> userData) {
+    if (userData['q_completed'] == true ||
+        userData['onboardingStep'] == OnboardingSteps.completed) {
+      return OnboardingSteps.completed;
+    }
+
+    final storedStep = userData['onboardingStep']?.toString();
+    if (storedStep == OnboardingSteps.music) {
+      return OnboardingSteps.music;
+    }
+
+    final requiredStep = inferRequiredOnboardingStep(userData);
+    final storedIdx = _onboardingStepIndex(storedStep);
+    final requiredIdx = _onboardingStepIndex(requiredStep);
+
+    if (storedStep != null && storedIdx >= 0) {
+      if (requiredIdx >= 0 && requiredIdx < storedIdx) {
+        return requiredStep;
+      }
+      return storedStep;
+    }
+
+    return requiredStep;
+  }
+
+  /// Map resolved onboarding step → app route (+ optional args).
+  static OnboardingRouteResult resolveOnboardingRoute(
+    Map<String, dynamic> userData,
+  ) {
+    final gender = userData['gender']?.toString() ?? 'female';
+    final step = resolveOnboardingStep(userData);
+
+    switch (step) {
+      case OnboardingSteps.completed:
+        return OnboardingRouteResult(AppRoutes.home, gender);
+      case OnboardingSteps.gender:
+        return const OnboardingRouteResult(AppRoutes.genderSelection);
+      case OnboardingSteps.profile:
+        return const OnboardingRouteResult(AppRoutes.profileSetup);
+      case OnboardingSteps.photos:
+        return const OnboardingRouteResult(AppRoutes.photoUploadPremium);
+      case OnboardingSteps.music:
+        return const OnboardingRouteResult(AppRoutes.profileMusicOnboarding);
+      case OnboardingSteps.interests:
+        return const OnboardingRouteResult(AppRoutes.interests);
+      case OnboardingSteps.questions:
+        return const OnboardingRouteResult(AppRoutes.soulmateQuestions);
+      default:
+        return OnboardingRouteResult(AppRoutes.home, gender);
     }
   }
 

@@ -26,6 +26,7 @@ dependencies:
   # Image handling
   image_picker: ^1.1.2
   image: ^4.3.0
+  uuid: ^4.5.2
   
   # Camera & Face Detection
   camera: ^0.11.0+1

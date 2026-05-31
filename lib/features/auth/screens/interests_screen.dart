@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -87,6 +88,7 @@ class _InterestsScreenState extends State<InterestsScreen>
     _ctaScaleController.value = 1.0;
 
     _loadExistingInterests();
+    unawaited(_userService.persistOnboardingStep(OnboardingSteps.interests));
   }
 
   Future<void> _loadExistingInterests() async {
@@ -193,7 +195,7 @@ class _InterestsScreenState extends State<InterestsScreen>
           'interestsCompleted': true,
 
   
-          'onboardingStep': 'questions',
+          'onboardingStep': OnboardingSteps.questions,
 
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));

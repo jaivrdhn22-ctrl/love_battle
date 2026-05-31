@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -64,6 +65,7 @@ class _ProfileMusicOnboardingScreenState
     );
     _entranceController.forward();
     _loadExistingMusic();
+    unawaited(_userService.persistOnboardingStep(OnboardingSteps.music));
   }
 
   @override
@@ -175,7 +177,7 @@ class _ProfileMusicOnboardingScreenState
           .collection('users')
           .doc(user.uid)
           .set({
-        'onboardingStep': 'interests',
+        'onboardingStep': OnboardingSteps.interests,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 

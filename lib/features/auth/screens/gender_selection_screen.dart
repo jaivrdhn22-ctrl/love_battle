@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -88,6 +89,7 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
     if (_selectedGender != null) {
       _buttonController.value = 1.0;
     }
+    unawaited(_userService.persistOnboardingStep(OnboardingSteps.gender));
   }
 
   @override
@@ -137,7 +139,7 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
         await FirebaseFirestore.instance
             .collection('users')
             .doc(user.uid)
-            .set({'onboardingStep': 'profile'}, SetOptions(merge: true));
+            .set({'onboardingStep': OnboardingSteps.profile}, SetOptions(merge: true));
       } catch (_) {
         // Even if Firestore slow/fails → continue navigation
       }

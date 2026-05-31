@@ -69,52 +69,17 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> with 
     });
 
     try {
-      // Check onboarding step - single source of truth for routing
       final userData = await _userService.getCurrentUserData();
-      
+
       if (mounted) {
         if (userData != null) {
-          final step = userData['onboardingStep'] ?? 'gender';
-          
-          // If onboarding is completed, go to home
-          if (step != 'gender' && step != 'profile' && step != 'interests' && step != 'questions') {
-            final gender = userData['gender']?.toString() ?? 'female';
-            AppNavigator.pushReplacementNamed(
-              context,
-              AppRoutes.home,
-              arguments: gender,
-            );
-          } else {
-            // Continue onboarding flow based on step
-            if (step == 'gender') {
-              AppNavigator.pushReplacementNamed(
-                context,
-                AppRoutes.genderSelection,
-              );
-            } else if (step == 'profile') {
-              AppNavigator.pushReplacementNamed(
-                context,
-                AppRoutes.profileSetup,
-              );
-            } else if (step == 'interests') {
-              AppNavigator.pushReplacementNamed(
-                context,
-                AppRoutes.interests,
-              );
-            } else if (step == 'questions') {
-              AppNavigator.pushReplacementNamed(
-                context,
-                AppRoutes.soulmateQuestions,
-              );
-            } else {
-              AppNavigator.pushReplacementNamed(
-                context,
-                AppRoutes.genderSelection,
-              );
-            }
-          }
+          final resolved = UserService.resolveOnboardingRoute(userData);
+          AppNavigator.pushReplacementNamed(
+            context,
+            resolved.route,
+            arguments: resolved.arguments,
+          );
         } else {
-          // No user data - start onboarding
           AppNavigator.pushReplacementNamed(
             context,
             AppRoutes.genderSelection,
