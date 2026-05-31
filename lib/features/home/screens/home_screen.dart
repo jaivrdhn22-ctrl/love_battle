@@ -249,22 +249,19 @@ class HomeScreenState extends State<HomeScreen> {
   }
 
   /// Check for destiny popup trigger
-  /// 
-  /// Uses Firebase-based destiny queue service:
-  /// - Checks if user can play today (24h cooldown)
-  /// - Gets next eligible profile from queue (highest tier first)
-  /// - Shows popup if conditions are met
+  ///
+  /// Uses [SoulmateGuessService.isEligible] (same as Profile tab) for play
+  /// eligibility, then [DestinyQueueService] to pick the next destiny profile.
   Future<void> _checkAndShowDestinyPopup(List<AmityProfile> profiles) async {
     if (!mounted) return;
     
     try {
-      final destinyQueueService = DestinyQueueService();
-      
-      // Check if user can play today
-      final canPlay = await destinyQueueService.canPlayToday();
+      final canPlay = await SoulmateGuessService().isEligible();
       if (!canPlay) {
         return;
       }
+
+      final destinyQueueService = DestinyQueueService();
       
       // Get next eligible profile from queue
       final eligibleData = await destinyQueueService.getNextEligibleProfile();

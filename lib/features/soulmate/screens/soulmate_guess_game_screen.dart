@@ -288,6 +288,17 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
   // ── Game logic (fully preserved) ──────────────────────────────────────────
   Future<void> _loadGameData() async {
     try {
+      final canPlay = await _guessService.isEligible();
+      if (!canPlay) {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+            _gameProfiles = null;
+          });
+        }
+        return;
+      }
+
       final profiles = await _guessService.prepareGameData(
         destinyProfileId: widget.destinyProfileId,
       );

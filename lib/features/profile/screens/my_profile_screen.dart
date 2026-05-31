@@ -7,6 +7,7 @@ import '../../../core/state/user_state.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../soulmate/screens/soulmate_guess_game_screen.dart';
+import '../../soulmate/services/soulmate_guess_service.dart';
 import '../models/profile_model.dart';
 import '../widgets/boost_profile_card.dart';
 import '../widgets/premium_split_section.dart';
@@ -69,6 +70,9 @@ class _MyProfileScreenState extends State<MyProfileScreen>
   void _openExclusive()  => AppNavigator.pushNamed(context, AppRoutes.premiumPaywall);
 
   Future<void> _openSoulmateGame() async {
+    final canPlay = await SoulmateGuessService().isEligible();
+    if (!canPlay || !mounted) return;
+
     await AppNavigator.pushRoute(
       context,
       AppTransitions.fadeSlide(const SoulmateGuessGameScreen()),
