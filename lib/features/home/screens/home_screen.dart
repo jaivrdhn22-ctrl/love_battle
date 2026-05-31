@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:flutter/services.dart';
@@ -35,15 +36,22 @@ import '../../../shared/widgets/amor_loader.dart';
 import '../../../features/music/widgets/expandable_music_button.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({
+    super.key,
+    this.onDiscoverProfileVisible,
+  });
 
-  
+  final void Function(
+    AmityProfile? profile,
+    List<AmityProfile> profiles,
+    int currentIndex,
+  )? onDiscoverProfileVisible;
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  State<HomeScreen> createState() => HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class HomeScreenState extends State<HomeScreen> {
   final RecommendationService _recommendationService = RecommendationService();
   final SoulmateGuessService _guessService = SoulmateGuessService();
   final UserService _userService = UserService();
@@ -58,8 +66,10 @@ class _HomeScreenState extends State<HomeScreen> {
   bool? _canSwipe; // null = checking, true = can swipe, false = blocked
   bool _eligibilityChecked = false; // Guard flag to prevent repeated eligibility checks
   bool _isPopupShowing = false; // Global popup lock to prevent overlap
-  
-  
+
+  void reportCurrentProfileForPlayback() {
+    _swipeKey.currentState?.reportProfileForPlayback();
+  }
 
   @override
   void initState() {
@@ -686,8 +696,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 musicButtonKey: _musicButtonKey,
                 isPopupShowing: () => _isPopupShowing,
                 setPopupShowing: (value) => _isPopupShowing = value,
-                
                 onSparkTap: _openSparkFromTop,
+                onDiscoverProfileVisible: widget.onDiscoverProfileVisible,
               ),
             ),
 
@@ -820,7 +830,7 @@ class _FullScreenSwipeView extends StatefulWidget {
     required this.isPopupShowing,
     required this.setPopupShowing,
     required this.onSparkTap,
-    this.onProfileChanged,
+    this.onDiscoverProfileVisible,
   });
 
   final List<AmityProfile> profiles;
@@ -830,7 +840,11 @@ class _FullScreenSwipeView extends StatefulWidget {
   final bool Function() isPopupShowing;
   final ValueChanged<bool> setPopupShowing;
   final Future Function()? onSparkTap;
-  final ValueChanged<AmityProfile>? onProfileChanged;
+  final void Function(
+    AmityProfile? profile,
+    List<AmityProfile> profiles,
+    int currentIndex,
+  )? onDiscoverProfileVisible;
 
   @override
   State<_FullScreenSwipeView> createState() => _FullScreenSwipeViewState();
@@ -907,20 +921,47 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
     });
   }
 
+  void reportProfileForPlayback() {
+    _notifyDiscoverProfileVisible();
+  }
+
+  void _notifyDiscoverProfileVisible() {
+    if (kDebugMode) {
+      debugPrint(
+        '[MusicTrace] _FullScreenSwipeView._notifyDiscoverProfileVisible '
+        'profileId=${_currentProfile?.id} index=$_currentIndex '
+        'hasCallback=${widget.onDiscoverProfileVisible != null}',
+      );
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (kDebugMode) {
+        debugPrint(
+          '[MusicTrace] _FullScreenSwipeView postFrame callback '
+          'profileId=${_currentProfile?.id} index=$_currentIndex',
+        );
+      }
+      widget.onDiscoverProfileVisible?.call(
+        _currentProfile,
+        widget.profiles,
+        _currentIndex,
+      );
+    });
+  }
+
   void _syncProfileWindow() {
     if (widget.profiles.isEmpty || _currentIndex >= widget.profiles.length) {
       _currentProfile = null;
       _nextProfile = null;
       _maybeTrackBoostImpressionForTopCard();
+      _notifyDiscoverProfileVisible();
       return;
     }
 
     _currentProfile = _profileAt(_currentIndex);
-    if (_currentProfile != null) {
-      widget.onProfileChanged?.call(_currentProfile!);
-    }
     _nextProfile = _profileAt(_currentIndex + 1);
     _maybeTrackBoostImpressionForTopCard();
+    _notifyDiscoverProfileVisible();
   }
 
   @override
@@ -975,6 +1016,7 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
     _scrollProgress.value = 0.0; // Reset scroll progress for new profile
 
     _maybeTrackBoostImpressionForTopCard();
+    _notifyDiscoverProfileVisible();
 
     widget.onSwipe();
 

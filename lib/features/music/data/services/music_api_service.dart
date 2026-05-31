@@ -118,6 +118,10 @@ class MusicApiService {
     try {
       final uri = Uri.parse('$_baseUrl/api/music/prepare');
 
+      if (kDebugMode) {
+        debugPrint('[MusicTrace] MusicApiService.prepareTrack videoId=$videoId');
+      }
+
       final response = await http.post(
         uri,
         headers: {'Content-Type': 'application/json'},
@@ -132,18 +136,28 @@ class MusicApiService {
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         if (data is Map<String, dynamic>) {
-          return MusicPackage.fromJson(data);
+          final package = MusicPackage.fromJson(data);
+          if (kDebugMode) {
+            debugPrint(
+              '[MusicTrace] MusicApiService.prepareTrack OK '
+              'streamUrl=${package.streamUrl}',
+            );
+          }
+          return package;
         }
       }
 
       if (kDebugMode) {
-        debugPrint('MusicApiService: Prepare failed with status ${response.statusCode}');
+        debugPrint(
+          '[MusicTrace] MusicApiService.prepareTrack FAILED '
+          'status=${response.statusCode} body=${response.body}',
+        );
       }
 
       return null;
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('MusicApiService: Prepare error: $e');
+        debugPrint('[MusicTrace] MusicApiService.prepareTrack error: $e');
       }
       return null;
     }

@@ -7,8 +7,6 @@ import '../../core/theme/theme.dart';
 import '../../core/theme/theme_extensions.dart';
 import '../../features/profile/models/profile_model.dart';
 import '../../features/profile/screens/photo_viewer_screen.dart';
-import '../../features/music/controllers/global_audio_controller.dart';
-import '../../features/music/data/models/profile_music_model.dart' as audio_model;
 
 /// Bumble-like Discover Profile Card
 /// Clean, deterministic layout with content-driven sizing
@@ -34,9 +32,6 @@ class _PremiumProfileCardState extends State<PremiumProfileCard>
 
   // 🔴 STEP 1 — ADDED THIS VARIABLE
   final ValueNotifier<double> _scrollNotifier = ValueNotifier(0.0);
-  
-  // Audio controller instance
-  final GlobalAudioController _audio = GlobalAudioController();
 
   @override
   bool get wantKeepAlive => true;
@@ -46,30 +41,6 @@ class _PremiumProfileCardState extends State<PremiumProfileCard>
     super.initState();
     _scrollController = ScrollController();
     _scrollController.addListener(_onScroll);
-    
-    // Start music when card becomes visible (postFrameCallback prevents UI rebuild conflict)
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      
-      final ProfileMusic? music = widget.profile.music;
-      
-      if (music != null) {
-        // Convert ProfileMusic from profile_model to audio_model.ProfileMusic
-        final audioMusic = audio_model.ProfileMusic(
-          trackId: music.trackId,
-          title: music.title,
-          artist: music.artist,
-          previewUrl: music.previewUrl,
-          imageUrl: music.imageUrl ?? '',
-          startMs: music.startMs ?? 0,
-          durationMs: music.durationMs,
-          addedAt: music.addedAt?.toIso8601String() ?? DateTime.now().toIso8601String(),
-        );
-        _audio.onProfileVisible(widget.profile.id, audioMusic);
-      } else {
-        _audio.stop();
-      }
-    });
   }
 
   // 🔴 STEP 2 — MODIFIED _onScroll() (MOST IMPORTANT)
@@ -88,7 +59,6 @@ class _PremiumProfileCardState extends State<PremiumProfileCard>
 
   @override
   void dispose() {
-    _audio.stopForSwipe();
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     _scrollNotifier.dispose(); // 🔴 STEP 3 — ADDED THIS

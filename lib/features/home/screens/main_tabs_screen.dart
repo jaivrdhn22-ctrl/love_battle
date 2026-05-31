@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:love_battle/core/navigation/app_navigator.dart';
@@ -12,6 +13,10 @@ import '../../../core/theme/theme_extensions.dart';
 import '../../../shared/services/user_service.dart';
 import '../../chats/screens/chats_screen.dart';
 import '../../interests/screens/interests_screen.dart';
+import '../../music/controllers/global_audio_controller.dart';
+import '../../music/data/models/profile_music_model.dart' as music_model;
+import '../../music/utils/profile_music_mapper.dart';
+import '../../profile/models/profile_model.dart';
 import '../../profile/screens/my_profile_screen.dart';
 import 'home_screen.dart';
 
@@ -24,26 +29,105 @@ class MainTabsScreen extends StatefulWidget {
   State<MainTabsScreen> createState() => _MainTabsScreenState();
 }
 
-class _MainTabsScreenState extends State<MainTabsScreen> {
+class _MainTabsScreenState extends State<MainTabsScreen>
+    with WidgetsBindingObserver {
   int _currentIndex = 0;
   late List<Widget> _tabs;
   late final PageController _controller;
   bool _hasScheduledAuthRedirect = false;
   DateTime? _lastBackPress;
+  final GlobalKey<HomeScreenState> _homeKey = GlobalKey<HomeScreenState>();
+  final GlobalAudioController _audio = GlobalAudioController();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _controller = PageController(initialPage: _currentIndex);
+    _audio.setDiscoverTabActive(true);
     startProfileStreamListener();
     _refreshSoulmateCount();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _audio.setDiscoverTabActive(false);
     _controller.dispose();
     stopProfileStreamListener();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _audio.onAppLifecycleState(state);
+  }
+
+  void _onDiscoverProfileVisible(
+    AmityProfile? profile,
+    List<AmityProfile> profiles,
+    int currentIndex,
+  ) {
+    if (kDebugMode) {
+      debugPrint(
+        '[MusicTrace] MainTabs._onDiscoverProfileVisible '
+        'tabIndex=$_currentIndex profileId=${profile?.id} '
+        'profileIndex=$currentIndex callbackReached=true',
+      );
+    }
+
+    if (_currentIndex != 0) {
+      if (kDebugMode) {
+        debugPrint(
+          '[MusicTrace] MainTabs._onDiscoverProfileVisible BLOCKED '
+          '(tabIndex=$_currentIndex != 0)',
+        );
+      }
+      return;
+    }
+
+    if (profile == null) {
+      if (kDebugMode) {
+        debugPrint('[MusicTrace] MainTabs._onDiscoverProfileVisible profile=null → stop');
+      }
+      _audio.stop();
+      return;
+    }
+
+    final music = profileMusicFromAmity(profile);
+    if (kDebugMode) {
+      debugPrint(
+        '[MusicTrace] MainTabs profile.music=${profile.music} '
+        'mappedMusic=$music trackId=${music?.trackId} '
+        'startMs=${music?.startMs} durationMs=${music?.durationMs}',
+      );
+    }
+    final allProfiles = profiles
+        .map(profileMusicFromAmity)
+        .whereType<music_model.ProfileMusic>()
+        .toList();
+
+    _audio.onProfileVisible(
+      profile.id,
+      music,
+      allProfiles: allProfiles,
+      currentIndex: currentIndex,
+    );
+  }
+
+  void _activateDiscoverTab() {
+    if (kDebugMode) {
+      debugPrint('[MusicTrace] MainTabs._activateDiscoverTab');
+    }
+    _audio.setDiscoverTabActive(true);
+    _homeKey.currentState?.reportCurrentProfileForPlayback();
+  }
+
+  void _deactivateDiscoverTab() {
+    if (kDebugMode) {
+      debugPrint('[MusicTrace] MainTabs._deactivateDiscoverTab');
+    }
+    _audio.setDiscoverTabActive(false);
   }
 
   Future<void> _refreshSoulmateCount() async {
@@ -56,6 +140,20 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
 
   void _handleNavTap(int index) {
     if (_currentIndex == index) return;
+
+    if (_currentIndex == 0 && index != 0) {
+      _deactivateDiscoverTab();
+    } else if (_currentIndex != 0 && index == 0) {
+      setState(() => _currentIndex = index);
+      _controller.animateToPage(
+        index,
+        duration: AppUI.med,
+        curve: AppUI.curve,
+      );
+      _activateDiscoverTab();
+      return;
+    }
+
     setState(() => _currentIndex = index);
     _controller.animateToPage(
       index,
@@ -78,7 +176,10 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
     _tabs = <Widget>[
       Container(
         color: Colors.transparent,
-        child: HomeScreen(),
+        child: HomeScreen(
+          key: _homeKey,
+          onDiscoverProfileVisible: _onDiscoverProfileVisible,
+        ),
       ),
       Container(
         color: Colors.transparent,
@@ -103,6 +204,7 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
             duration: AppUI.med,
             curve: AppUI.curve,
           );
+          _activateDiscoverTab();
           return false;
         }
 

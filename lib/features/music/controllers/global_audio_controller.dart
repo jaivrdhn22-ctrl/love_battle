@@ -2,6 +2,7 @@
 
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../data/models/profile_music_model.dart';
@@ -40,6 +41,13 @@ class GlobalAudioController {
   bool _isMuted = false;
   bool _isPlaying = false;
   bool _isDisposed = false;
+
+  /// Playback gate — both must be true for [onProfileVisible] to start audio.
+  bool _discoverTabActive = false;
+  bool _appPlaybackAllowed = true;
+
+  bool get _canPlay =>
+      !_isDisposed && _discoverTabActive && _appPlaybackAllowed;
 
   /// ─────────────────────────────────────────────────────────
   /// Fade-in
@@ -123,6 +131,53 @@ class GlobalAudioController {
   }
 
   /// ─────────────────────────────────────────────────────────
+  /// Playback gate (orchestrated by MainTabsScreen)
+  /// ─────────────────────────────────────────────────────────
+
+  void setDiscoverTabActive(bool active) {
+    if (kDebugMode) {
+      debugPrint(
+        '[MusicTrace] setDiscoverTabActive($active) '
+        'was=$_discoverTabActive _canPlay=$_canPlay',
+      );
+    }
+    if (_discoverTabActive == active) return;
+    _discoverTabActive = active;
+
+    if (!active) {
+      unawaited(_haltPlayback());
+    }
+  }
+
+  void onAppLifecycleState(AppLifecycleState state) {
+    if (kDebugMode) {
+      debugPrint(
+        '[MusicTrace] onAppLifecycleState($state) '
+        'discoverTabActive=$_discoverTabActive '
+        'appPlaybackAllowed=$_appPlaybackAllowed _canPlay=$_canPlay',
+      );
+    }
+    switch (state) {
+      case AppLifecycleState.resumed:
+        _appPlaybackAllowed = true;
+        break;
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.paused:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.detached:
+        _appPlaybackAllowed = false;
+        unawaited(_haltPlayback());
+        break;
+    }
+    if (kDebugMode) {
+      debugPrint(
+        '[MusicTrace] onAppLifecycleState after '
+        'appPlaybackAllowed=$_appPlaybackAllowed _canPlay=$_canPlay',
+      );
+    }
+  }
+
+  /// ─────────────────────────────────────────────────────────
   /// Discover entry
   /// ─────────────────────────────────────────────────────────
 
@@ -137,14 +192,45 @@ class GlobalAudioController {
 
     _visibilityDebounce?.cancel();
 
+    if (kDebugMode) {
+      debugPrint(
+        '[MusicTrace] onProfileVisible profileId=$profileId '
+        'music=$music discoverTabActive=$_discoverTabActive '
+        'appPlaybackAllowed=$_appPlaybackAllowed _canPlay=$_canPlay',
+      );
+    }
+
+    if (!_canPlay) {
+      if (kDebugMode) {
+        debugPrint(
+          '[MusicTrace] onProfileVisible BLOCKED by _canPlay '
+          '(discoverTabActive=$_discoverTabActive '
+          'appPlaybackAllowed=$_appPlaybackAllowed)',
+        );
+      }
+      return;
+    }
+
     _visibilityDebounce = Timer(
       _visibilityDebounceDelay,
       () async {
 
-        if (_isDisposed) return;
+        if (_isDisposed || !_canPlay) {
+          if (kDebugMode) {
+            debugPrint(
+              '[MusicTrace] onProfileVisible debounce BLOCKED '
+              '_canPlay=$_canPlay discoverTabActive=$_discoverTabActive '
+              'appPlaybackAllowed=$_appPlaybackAllowed',
+            );
+          }
+          return;
+        }
 
         if (music == null) {
-          await stop();
+          if (kDebugMode) {
+            debugPrint('[MusicTrace] onProfileVisible music=null → halt');
+          }
+          await _haltPlayback();
           return;
         }
 
@@ -179,7 +265,25 @@ class GlobalAudioController {
     int currentIndex = 0,
   }) async {
 
-    if (_isDisposed) return;
+    if (kDebugMode) {
+      debugPrint(
+        '[MusicTrace] playProfileMusic profileId=$profileId '
+        'trackId=${music.trackId} videoId=${music.videoId} '
+        'startMs=${music.startMs} durationMs=${music.durationMs} '
+        '_canPlay=$_canPlay discoverTabActive=$_discoverTabActive '
+        'appPlaybackAllowed=$_appPlaybackAllowed',
+      );
+    }
+
+    if (_isDisposed || !_canPlay) {
+      if (kDebugMode) {
+        debugPrint(
+          '[MusicTrace] playProfileMusic BLOCKED at entry '
+          '_canPlay=$_canPlay',
+        );
+      }
+      return;
+    }
 
     await _stopInternal();
 
@@ -208,18 +312,48 @@ class GlobalAudioController {
 
         if (kDebugMode) {
           debugPrint(
-              "[Music] Cache miss → fetching ${music.trackId}");
+              "[MusicTrace] Cache miss → prepareTrack(${music.trackId})");
         }
 
         musicPackage =
             await MusicApiService.prepareTrack(music.trackId);
+        if (kDebugMode) {
+          debugPrint(
+            '[MusicTrace] prepareTrack response=$musicPackage',
+          );
+        }
       }
 
-      if (musicPackage == null) return;
+      if (musicPackage == null) {
+        if (kDebugMode) {
+          debugPrint('[MusicTrace] playProfileMusic STOP: musicPackage=null');
+        }
+        return;
+      }
 
       final streamUrl = musicPackage.streamUrl;
 
-      if (streamUrl.isEmpty) return;
+      if (streamUrl.isEmpty) {
+        if (kDebugMode) {
+          debugPrint('[MusicTrace] playProfileMusic STOP: streamUrl empty');
+        }
+        return;
+      }
+
+      if (!_canPlay) {
+        if (kDebugMode) {
+          debugPrint(
+            '[MusicTrace] playProfileMusic STOP after prepare: _canPlay=false '
+            'discoverTabActive=$_discoverTabActive '
+            'appPlaybackAllowed=$_appPlaybackAllowed',
+          );
+        }
+        return;
+      }
+
+      if (kDebugMode) {
+        debugPrint('[MusicTrace] setAudioSource url=$streamUrl');
+      }
 
       /// Configure player
 
@@ -232,12 +366,27 @@ class GlobalAudioController {
         AudioSource.uri(Uri.parse(streamUrl)),
       );
 
+      if (kDebugMode) {
+        final state = _player.playerState;
+        debugPrint(
+          '[MusicTrace] after setAudioSource '
+          'processingState=${state.processingState} '
+          'playing=${state.playing} duration=${_player.duration}',
+        );
+      }
+
       /// Segment playback - seek before play
 
       if (music.startMs > 0) {
         _segmentStartMs = music.startMs;
         _segmentEndMs = music.startMs + music.durationMs;
 
+        if (kDebugMode) {
+          debugPrint(
+            '[MusicTrace] seek before play → ${music.startMs}ms '
+            'segmentEnd=$_segmentEndMs',
+          );
+        }
         await _player.seek(
           Duration(milliseconds: _segmentStartMs!),
         );
@@ -246,13 +395,24 @@ class GlobalAudioController {
         _segmentEndMs = null;
       }
 
+      if (kDebugMode) {
+        debugPrint(
+          '[MusicTrace] play() position=${_player.position} '
+          'processingState=${_player.playerState.processingState}',
+        );
+      }
       await _player.play();
 
       isPlaying.value = true;
 
       if (kDebugMode) {
+        final state = _player.playerState;
         debugPrint(
-            "[Music] Playing profile=$profileId");
+          '[MusicTrace] playProfileMusic SUCCESS profile=$profileId '
+          'playing=${state.playing} '
+          'processingState=${state.processingState} '
+          'position=${_player.position} duration=${_player.duration}',
+        );
       }
 
     } catch (e) {
@@ -276,9 +436,18 @@ class GlobalAudioController {
   /// Stop for swipe
   /// ─────────────────────────────────────────────────────────
 
-  Future<void> stopForSwipe() async {
+  Future<void> stopForSwipe() => _haltPlayback();
 
+  /// ─────────────────────────────────────────────────────────
+  /// Full stop
+  /// ─────────────────────────────────────────────────────────
+
+  Future<void> stop() => _haltPlayback();
+
+  Future<void> _haltPlayback() async {
     if (_isDisposed) return;
+
+    _visibilityDebounce?.cancel();
 
     try {
       await _player.stop();
@@ -293,12 +462,6 @@ class GlobalAudioController {
     _currentProfileId = null;
     _currentMusic = null;
   }
-
-  /// ─────────────────────────────────────────────────────────
-  /// Full stop
-  /// ─────────────────────────────────────────────────────────
-
-  Future<void> stop() => _stopInternal();
 
   Future<void> _stopInternal() async {
     _visibilityDebounce?.cancel();
@@ -336,8 +499,8 @@ class GlobalAudioController {
     // ── If unmuting ─────────────────────────────────────────────────────────────
     _player.setVolume(_targetVolume);
 
-    // ── When unmuting: if player is idle or not playing, restart profile music ──
-    if (_currentProfileId != null && _currentMusic != null) {
+    // ── When unmuting: restart only if playback gate allows ──
+    if (_canPlay && _currentProfileId != null && _currentMusic != null) {
       final state = _player.playerState;
       if (state.processingState == ProcessingState.idle || !state.playing) {
         try {
@@ -367,9 +530,8 @@ class GlobalAudioController {
     // ── If unmuting ─────────────────────────────────────────────────────────────
     _player.setVolume(_targetVolume);
 
-    // ── If unmuting and player has a source but is not playing, resume ──────────
-    if (_currentProfileId != null && _currentMusic != null) {
-      // Check if player has a source and is ready but not playing
+    // ── If unmuting and gate allows, resume when ready ──────────
+    if (_canPlay && _currentProfileId != null && _currentMusic != null) {
       final state = _player.playerState;
       if (state.processingState == ProcessingState.ready && !state.playing) {
         _player.play();
