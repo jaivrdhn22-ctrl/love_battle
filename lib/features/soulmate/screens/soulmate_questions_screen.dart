@@ -10,7 +10,6 @@ import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_ui.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
-import '../../../shared/widgets/creating_universe_overlay.dart';
 import '../../../shared/widgets/amor_loader.dart';
 import '../models/soulmate_questions.dart';
 
@@ -173,7 +172,6 @@ class _SoulmateQuestionsScreenState extends State<SoulmateQuestionsScreen>
   final Map<String, int> _answers = {};
   bool _isSaving = false;
   bool _isChecking = true;
-  bool _showCreatingUniverseOverlay = false;
   double _previousProgress = 0.0;
 
   // ── Animation controllers ────────────────────────────────────────────────
@@ -300,7 +298,6 @@ class _SoulmateQuestionsScreenState extends State<SoulmateQuestionsScreen>
     _answers[_currentQuestion.id] = answer;
 
     if (_isLastQuestion) {
-      setState(() => _showCreatingUniverseOverlay = true);
       await _saveAnswersAndComplete();
       return;
     }
@@ -345,17 +342,8 @@ class _SoulmateQuestionsScreenState extends State<SoulmateQuestionsScreen>
       }
 
       if (!mounted) return;
-      final userData = await _userService.getCurrentUserData();
-      if (!mounted) return;
 
-      if (mounted) {
-        final gender = userData?['gender']?.toString() ?? 'female';
-        AppNavigator.pushNamedAndClearStack(
-          context,
-          AppRoutes.home,
-          arguments: gender,
-        );
-      }
+      AppNavigator.pushNamedAndClearStack(context, AppRoutes.universe);
     } catch (e) {
       if (mounted) {
         _showError('Failed to save answers: ${e.toString()}');
@@ -504,9 +492,6 @@ class _SoulmateQuestionsScreenState extends State<SoulmateQuestionsScreen>
               ),
             ),
           ),
-
-          // ── 3. Overlay ────────────────────────────────────────────────────
-          if (_showCreatingUniverseOverlay) const CreatingUniverseOverlay(),
         ],
       ),
     );
