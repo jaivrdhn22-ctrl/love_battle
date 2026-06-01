@@ -14,7 +14,6 @@ import '../../../shared/services/user_service.dart';
 import '../../chats/screens/chats_screen.dart';
 import '../../interests/screens/interests_screen.dart';
 import '../../music/controllers/global_audio_controller.dart';
-import '../../music/data/models/profile_music_model.dart' as music_model;
 import '../../music/utils/profile_music_mapper.dart';
 import '../../profile/models/profile_model.dart';
 import '../../profile/screens/my_profile_screen.dart';
@@ -102,15 +101,10 @@ class _MainTabsScreenState extends State<MainTabsScreen>
         'startMs=${music?.startMs} durationMs=${music?.durationMs}',
       );
     }
-    final allProfiles = profiles
-        .map(profileMusicFromAmity)
-        .whereType<music_model.ProfileMusic>()
-        .toList();
-
     _audio.onProfileVisible(
       profile.id,
       music,
-      allProfiles: allProfiles,
+      discoverProfiles: profiles,
       currentIndex: currentIndex,
     );
   }

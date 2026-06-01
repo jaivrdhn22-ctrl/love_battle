@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:love_battle/core/navigation/app_navigator.dart';
 import 'package:flutter/services.dart';
 import '../../music/data/models/profile_music_model.dart' as music_model;
+import '../../music/services/audio_preload_manager.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/constants/app_routes.dart';
@@ -938,6 +939,11 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
           'profileId=${_currentProfile?.id} index=$_currentIndex',
         );
       }
+      AudioPreloadManager.instance.preloadDiscoverDeck(
+        widget.profiles,
+        _currentIndex,
+      );
+
       widget.onDiscoverProfileVisible?.call(
         _currentProfile,
         widget.profiles,

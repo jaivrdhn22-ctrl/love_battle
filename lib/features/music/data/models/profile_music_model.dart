@@ -1,3 +1,5 @@
+import '../services/music_api_service.dart';
+
 /// Production-ready immutable model for profile music data.
 /// 
 /// Represents a music track associated with a user profile.
@@ -59,6 +61,24 @@ class ProfileMusic {
     int? durationMs,
     required this.addedAt,
   }) : durationMs = (durationMs ?? 15000).clamp(0, 15000);
+
+  /// YouTube video id used for VPS [MusicApiService.prepareTrack].
+  ///
+  /// Prefer explicit [videoId]; otherwise derive from [trackId] or [previewUrl].
+  String get prepareVideoId {
+    final explicit = videoId?.trim();
+    if (explicit != null && explicit.isNotEmpty) return explicit;
+
+    final tid = trackId.trim();
+    if (tid.startsWith('track:') && tid.length > 6) {
+      return tid.substring(6);
+    }
+
+    final fromPreview = MusicApiService.extractVideoIdFromUrl(previewUrl);
+    if (fromPreview.isNotEmpty) return fromPreview;
+
+    return tid;
+  }
 
   /// Creates ProfileMusic from Firestore/JSON map.
   /// 

@@ -21,8 +21,8 @@ import '../../shared/services/user_service.dart';
 import '../../shared/widgets/match_popup.dart';
 import '../../shared/widgets/presence_indicator.dart';
 import '../../features/music/controllers/global_audio_controller.dart';
-import '../../features/music/data/models/profile_music_model.dart' as music_model;
-import '../../features/music/services/audio_preload_manager.dart'; // ← NEW
+import '../../features/music/services/audio_preload_manager.dart';
+import '../../features/music/utils/profile_music_mapper.dart';
 
 /// Reusable swipe engine widget for Tinder-style card swiping
 /// Handles like/pass actions, match detection, and popups
@@ -104,76 +104,15 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
 
   /// Schedules background preload for the next 2 profiles after [fromIndex].
   ///
-  /// Converts each [AmityProfile] to a [music_model.ProfileMusic] exactly the
-  /// same way as the playback path does, so the preload manager always stores
-  /// data that is ready to hand straight to [GlobalAudioController].
-  ///
   /// Fire-and-forget — never awaited, never blocks the UI frame.
   void _triggerPreload(int fromIndex) {
     if (widget.profiles.isEmpty) return;
 
-    // Build a list of ProfileMusic from the raw profiles so the preload
-    // manager receives typed data rather than raw AmityProfile objects.
-    final List<music_model.ProfileMusic> musicProfiles = [];
-
-    for (final profile in widget.profiles) {
-      final music = _extractProfileMusic(profile);
-      if (music != null) {
-        musicProfiles.add(music);
-      }
-    }
-
-    if (musicProfiles.isEmpty) return;
-
-    // Clamp index to valid range.
-    final safeIndex = fromIndex.clamp(0, musicProfiles.length - 1);
-
-    // Fire-and-forget — AudioPreloadManager uses Future.microtask internally.
-    AudioPreloadManager.instance.preloadProfiles(musicProfiles, safeIndex);
-  }
-
-  // ── MUSIC EXTRACTION (single source of truth) ─────────────────────────────
-
-  /// Converts an [AmityProfile] to a [music_model.ProfileMusic].
-  ///
-  /// Extracted into its own method so both the preload path and the playback
-  /// path use identical conversion logic — no drift between what is cached
-  /// and what is played.
-  music_model.ProfileMusic? _extractProfileMusic(AmityProfile profile) {
-    try {
-      Map<String, dynamic>? musicDataMap;
-
-      final profileDynamic = profile as dynamic;
-      if (profileDynamic.musicData != null &&
-          profileDynamic.musicData is Map) {
-        musicDataMap = Map<String, dynamic>.from(profileDynamic.musicData);
-      } else if (profile.music != null) {
-        musicDataMap = profile.music!.toMap();
-
-        if (musicDataMap['addedAt'] != null) {
-          if (musicDataMap['addedAt'] is Timestamp) {
-            musicDataMap['addedAt'] =
-                (musicDataMap['addedAt'] as Timestamp).toDate().toIso8601String();
-          } else if (musicDataMap['addedAt'] is DateTime) {
-            musicDataMap['addedAt'] =
-                (musicDataMap['addedAt'] as DateTime).toIso8601String();
-          }
-        } else {
-          musicDataMap['addedAt'] = DateTime.now().toIso8601String();
-        }
-
-        musicDataMap['imageUrl']   ??= '';
-        musicDataMap['startMs']    ??= 0;
-        musicDataMap['durationMs'] ??= 15000;
-      }
-
-      if (musicDataMap != null) {
-        return music_model.ProfileMusic.fromMap(musicDataMap);
-      }
-    } catch (_) {
-      // Silent — if conversion fails, preload is simply skipped for this profile.
-    }
-    return null;
+    final safeIndex = fromIndex.clamp(0, widget.profiles.length - 1);
+    AudioPreloadManager.instance.preloadDiscoverDeck(
+      widget.profiles,
+      safeIndex,
+    );
   }
 
   // ── ACTION HANDLER ─────────────────────────────────────────────────────────
@@ -433,18 +372,12 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
 
-        // Use the shared extractor — identical conversion to preload path.
-        final music = _extractProfileMusic(activeProfile);
+        final music = profileMusicFromAmity(activeProfile);
 
-        // Pass allProfiles + currentIndex so GlobalAudioController can
-        // trigger its own preload call (belt-and-suspenders approach).
         _audioController.onProfileVisible(
           activeProfile.id,
           music,
-          allProfiles: widget.profiles
-              .map(_extractProfileMusic)
-              .whereType<music_model.ProfileMusic>()
-              .toList(),
+          discoverProfiles: widget.profiles,
           currentIndex: _currentIndex,
         );
       });

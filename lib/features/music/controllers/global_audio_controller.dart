@@ -5,8 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../../profile/models/profile_model.dart' show AmityProfile;
 import '../data/models/profile_music_model.dart';
-import '../data/services/music_api_service.dart';
 import '../services/audio_preload_manager.dart';
 
 class GlobalAudioController {
@@ -184,7 +184,7 @@ class GlobalAudioController {
   Future<void> onProfileVisible(
     String profileId,
     ProfileMusic? music, {
-    List<ProfileMusic> allProfiles = const [],
+    List<AmityProfile> discoverProfiles = const [],
     int currentIndex = 0,
   }) async {
 
@@ -247,7 +247,7 @@ class GlobalAudioController {
         await playProfileMusic(
           profileId,
           music,
-          allProfiles: allProfiles,
+          discoverProfiles: discoverProfiles,
           currentIndex: currentIndex,
         );
       },
@@ -261,7 +261,7 @@ class GlobalAudioController {
   Future<void> playProfileMusic(
     String profileId,
     ProfileMusic music, {
-    List<ProfileMusic> allProfiles = const [],
+    List<AmityProfile> discoverProfiles = const [],
     int currentIndex = 0,
   }) async {
 
@@ -292,36 +292,27 @@ class GlobalAudioController {
       _currentProfileId = profileId;
       _currentMusic = music;
 
-      /// Seed preload pipeline
-
-      if (allProfiles.isNotEmpty) {
-        unawaited(
-          AudioPreloadManager.instance
-              .preloadProfiles(allProfiles, currentIndex),
+      /// Preload N+1 / N+2 on the Discover deck (fire-and-forget).
+      if (discoverProfiles.isNotEmpty) {
+        AudioPreloadManager.instance.preloadDiscoverDeck(
+          discoverProfiles,
+          currentIndex,
         );
       }
 
-      /// Cache-first lookup
+      /// Cache-first, then shared in-flight prepare (one VPS call per track).
+      if (kDebugMode) {
+        debugPrint(
+          '[MusicTrace] getOrPrepare trackId=${music.trackId} '
+          'videoId=${music.prepareVideoId}',
+        );
+      }
 
-      var musicPackage =
-          await AudioPreloadManager.instance.getCachedTrack(
-        music.trackId,
-      );
+      final musicPackage =
+          await AudioPreloadManager.instance.getOrPrepare(music);
 
-      if (musicPackage == null) {
-
-        if (kDebugMode) {
-          debugPrint(
-              "[MusicTrace] Cache miss → prepareTrack(${music.trackId})");
-        }
-
-        musicPackage =
-            await MusicApiService.prepareTrack(music.trackId);
-        if (kDebugMode) {
-          debugPrint(
-            '[MusicTrace] prepareTrack response=$musicPackage',
-          );
-        }
+      if (kDebugMode) {
+        debugPrint('[MusicTrace] getOrPrepare result=$musicPackage');
       }
 
       if (musicPackage == null) {

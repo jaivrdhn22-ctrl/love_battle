@@ -15,6 +15,9 @@ import '../../data/models/music_package_model.dart';
 class MusicApiService {
   static const String _baseUrl = 'https://meu.in.net';
 
+  /// In-flight [prepareTrack] calls keyed by video id (one VPS request per id).
+  static final Map<String, Future<MusicPackage?>> _prepareInFlight = {};
+
   /// Extracts video ID from YouTube URL.
   /// 
   /// Supports formats:
@@ -22,7 +25,7 @@ class MusicApiService {
   /// - https://www.youtube.com/watch?v=ABC123
   /// - https://youtu.be/ABC123
   /// Returns videoId or empty string if extraction fails
-  static String _extractVideoId(String? url) {
+  static String extractVideoIdFromUrl(String? url) {
     if (url == null || url.isEmpty) {
       return '';
     }
@@ -115,6 +118,28 @@ class MusicApiService {
   static Future<MusicPackage?> prepareTrack(String videoId) async {
     if (videoId.isEmpty) return null;
 
+    final inFlight = _prepareInFlight[videoId];
+    if (inFlight != null) {
+      if (kDebugMode) {
+        debugPrint(
+          '[MusicTrace] MusicApiService.prepareTrack DEDUP videoId=$videoId',
+        );
+      }
+      return inFlight;
+    }
+
+    final future = _prepareTrackOnce(videoId);
+    _prepareInFlight[videoId] = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_prepareInFlight[videoId], future)) {
+        _prepareInFlight.remove(videoId);
+      }
+    }
+  }
+
+  static Future<MusicPackage?> _prepareTrackOnce(String videoId) async {
     try {
       final uri = Uri.parse('$_baseUrl/api/music/prepare');
 
