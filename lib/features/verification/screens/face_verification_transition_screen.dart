@@ -103,9 +103,9 @@ class _FaceVerificationTransitionScreenState
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 24),
-                  // Subtext: "This keeps AMOR safe & genuine"
+                  // Subtext: "This keeps meU safe & genuine"
                   Text(
-                    'This keeps AMOR safe & genuine',
+                    'This keeps meU safe & genuine',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           fontSize: 16,
                           fontWeight: FontWeight.w400,

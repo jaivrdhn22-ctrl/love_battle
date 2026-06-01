@@ -14,6 +14,77 @@ import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/buttons.dart';
 
+// ─── Design tokens ────────────────────────────────────────────────────────────
+class _C {
+  // Backgrounds
+  static const chipBg         = Color(0x0FFFFFFF); // ~6% white
+  static const chipBorder     = Color(0x18FFFFFF); // ~9% white
+  static const chipSelBg      = Color(0x288963F5); // 16% accent
+  static const chipSelBorder  = Color(0x608963F5); // 38% accent
+  static const chipSelGlow    = Color(0x1A6B3FD8);
+
+  // Text
+  static const textH          = Color(0xFFF2EEFF); // heading
+  static const textSub        = Color(0xFF9A90BE); // subtitle / labels
+  static const textChip       = Color(0xFFBFB8DC); // unselected chip
+  static const textChipSel    = Color(0xFFD6C8FF); // selected chip
+  static const textMuted      = Color(0xFF5E5580); // very muted
+
+  // Accent
+  static const accent         = Color(0xFF8963F5);
+  static const accentMid      = Color(0xFFA56BF7);
+  static const accentEnd      = Color(0xFFBF72FF);
+  static const accentGlow     = Color(0xFF5530BB);
+
+  // Tray
+  static const trayBg         = Color(0x0CFFFFFF);
+  static const trayBorder     = Color(0x14FFFFFF);
+  static const trayPillBg     = Color(0x308963F5);
+  static const trayPillBorder = Color(0x508963F5);
+  static const trayPillText   = Color(0xFFBBA6FF);
+
+  // Section label
+  static const sectionLbl     = Color(0xFF4E4870);
+
+  // Check circle
+  static const checkCircle    = Color(0xCC8963F5);
+}
+
+// ─── Interest model ───────────────────────────────────────────────────────────
+class _Item {
+  final String   label;
+  final IconData icon;
+  const _Item(this.label, this.icon);
+}
+
+const _kPopular = <_Item>[
+  _Item('Coffee',      Icons.coffee_outlined),
+  _Item('Coding',      Icons.code_rounded),
+  _Item('Gym',         Icons.fitness_center_outlined),
+  _Item('Music',       Icons.music_note_outlined),
+  _Item('Dance',       Icons.self_improvement_outlined),
+  _Item('Photography', Icons.camera_alt_outlined),
+  _Item('Movies',      Icons.movie_filter_outlined),
+  _Item('K-dramas',    Icons.tv_outlined),
+];
+
+const _kMore = <_Item>[
+  _Item('Sports',       Icons.sports_outlined),
+  _Item('Basketball',   Icons.sports_basketball_outlined),
+  _Item('Cricket',      Icons.sports_cricket_outlined),
+  _Item('Travel',       Icons.flight_takeoff_outlined),
+  _Item('Reading',      Icons.menu_book_outlined),
+  _Item('Startups',     Icons.rocket_launch_outlined),
+  _Item('Fashion',      Icons.checkroom_outlined),
+  _Item('Food',         Icons.restaurant_outlined),
+  _Item('Campus fests', Icons.celebration_outlined),
+  _Item('Night walks',  Icons.nightlight_outlined),
+  _Item('Robotics',     Icons.smart_toy_outlined),
+  _Item('Guitar',       Icons.music_note_outlined),
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+
 class InterestsScreen extends StatefulWidget {
   const InterestsScreen({super.key});
 
@@ -23,391 +94,253 @@ class InterestsScreen extends StatefulWidget {
 
 class _InterestsScreenState extends State<InterestsScreen>
     with TickerProviderStateMixin, SafeStateResetMixin {
-  final AuthService _authService = AuthService();
-  final UserService _userService = UserService();
 
-  final Set<String> _selectedInterests = {};
-  bool _isLoading = false;
+  final AuthService _auth  = AuthService();
+  final UserService _users = UserService();
 
-  @override
-  bool get isLoadingActive => _isLoading;
+  final Set<String> _sel = {};
+  bool _loading = false;
 
-  @override
-  void resetLoadingState() {
-    setState(() {
-      _isLoading = false;
-    });
-  }
+  @override bool get isLoadingActive => _loading;
+  @override void resetLoadingState() => setState(() => _loading = false);
 
-  late AnimationController _entranceController;
-  late Animation<double> _fadeAnimation;
-  late Animation<Offset> _slideAnimation;
+  // Entrance
+  late AnimationController _entCtrl;
+  late Animation<double>   _fadeA;
+  late Animation<Offset>   _slideA;
 
-  // Animation controllers for chip scale-in effects
-  final Map<String, AnimationController> _chipControllers = {};
+  // Per-chip scale
+  final Map<String, AnimationController> _chipCtrl = {};
 
-  // Animation controller for CTA scale feedback
-  late AnimationController _ctaScaleController;
-  late Animation<double> _ctaScaleAnimation;
+  // CTA pulse
+  late AnimationController _ctaCtrl;
+  late Animation<double>   _ctaA;
+
+  // Tray slide-up
+  late AnimationController _trayCtrl;
+  late Animation<Offset>   _trayA;
+  bool _trayShown = false;
 
   @override
   void initState() {
     super.initState();
-    _entranceController = AnimationController(
-      duration: AppUI.med,
-      vsync: this,
-    );
-    _fadeAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _entranceController,
-      curve: AppUI.curve,
-    ));
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.08),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _entranceController,
-      curve: AppUI.curve,
-    ));
-    _entranceController.forward();
 
-    // Initialize CTA scale animation
-    _ctaScaleController = AnimationController(
-      duration: AppUI.med,
-      vsync: this,
-    );
-    _ctaScaleAnimation = Tween<double>(
-      begin: 1.0,
-      end: 1.02,
-    ).animate(CurvedAnimation(
-      parent: _ctaScaleController,
-      curve: AppUI.curve,
-    ));
-    _ctaScaleController.value = 1.0;
+    _entCtrl = AnimationController(vsync: this,
+        duration: const Duration(milliseconds: 500));
+    _fadeA  = CurvedAnimation(parent: _entCtrl, curve: AppUI.curve)
+        .drive(Tween(begin: 0.0, end: 1.0));
+    _slideA = CurvedAnimation(parent: _entCtrl, curve: AppUI.curve)
+        .drive(Tween(begin: const Offset(0, 0.05), end: Offset.zero));
+    _entCtrl.forward();
 
-    _loadExistingInterests();
-    unawaited(_userService.persistOnboardingStep(OnboardingSteps.interests));
+    _ctaCtrl = AnimationController(vsync: this, duration: AppUI.med);
+    _ctaA    = CurvedAnimation(parent: _ctaCtrl, curve: AppUI.curve)
+        .drive(Tween(begin: 1.0, end: 1.03));
+
+    _trayCtrl = AnimationController(vsync: this,
+        duration: const Duration(milliseconds: 360));
+    _trayA    = CurvedAnimation(parent: _trayCtrl,
+        curve: Curves.easeOutCubic)
+        .drive(Tween(begin: const Offset(0, 1), end: Offset.zero));
+
+    _loadExisting();
+    unawaited(_users.persistOnboardingStep(OnboardingSteps.interests));
   }
 
-  Future<void> _loadExistingInterests() async {
+  Future<void> _loadExisting() async {
     try {
-      final userData = await _userService.getCurrentUserData();
-      if (userData != null && userData['interests'] != null) {
-        final existingInterests = List<String>.from(
-          (userData['interests'] as List).map((e) => _toTitleCase(e.toString())),
-        );
-        if (mounted) {
-          setState(() {
-            _selectedInterests.addAll(existingInterests);
-            for (final interest in existingInterests) {
-              _initializeChipAnimation(interest);
-            }
-          });
-        }
+      final data = await _users.getCurrentUserData();
+      if (data != null && data['interests'] != null) {
+        final list = (data['interests'] as List)
+            .map((e) => _tc(e.toString()))
+            .toList();
+        if (!mounted) return;
+        setState(() {
+          _sel.addAll(list);
+          for (final i in list) _ensureChipCtrl(i);
+          if (_sel.isNotEmpty && !_trayShown) {
+            _trayShown = true;
+            _trayCtrl.forward();
+          }
+        });
       }
-    } catch (e) {
-      // Ignore errors, start fresh
-    }
+    } catch (_) {}
   }
 
-  void _initializeChipAnimation(String interest) {
-    if (!_chipControllers.containsKey(interest)) {
-      final controller = AnimationController(
-        duration: AppUI.fast,
-        vsync: this,
-      );
-      _chipControllers[interest] = controller;
-      controller.value = 1.0;
+  void _ensureChipCtrl(String s) {
+    if (!_chipCtrl.containsKey(s)) {
+      _chipCtrl[s] = AnimationController(vsync: this, duration: AppUI.fast)
+        ..value = 1.0;
     }
   }
 
   @override
   void dispose() {
-    _entranceController.dispose();
-    _ctaScaleController.dispose();
-    for (final controller in _chipControllers.values) {
-      controller.dispose();
-    }
-    _chipControllers.clear();
+    _entCtrl.dispose();
+    _ctaCtrl.dispose();
+    _trayCtrl.dispose();
+    for (final c in _chipCtrl.values) c.dispose();
     super.dispose();
   }
 
-  String _toTitleCase(String text) {
-    if (text.isEmpty) return text;
-    return text.split(' ').map((word) {
-      if (word.isEmpty) return word;
-      return word[0].toUpperCase() + word.substring(1).toLowerCase();
-    }).join(' ');
-  }
+  String _tc(String t) => t.split(' ')
+      .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+      .join(' ');
 
-  void _toggleInterest(String interest) {
-    final normalizedInterest = _toTitleCase(interest.trim());
-    final wasSelected = _selectedInterests.contains(normalizedInterest);
-
-    final previousCanComplete = _canComplete;
+  void _toggle(String raw) {
+    final s = _tc(raw.trim());
+    final was = _sel.contains(s);
+    final prevOk = _canGo;
 
     setState(() {
-      if (wasSelected) {
-        _selectedInterests.remove(normalizedInterest);
-        _chipControllers[normalizedInterest]?.reverse();
+      if (was) {
+        _sel.remove(s);
+        _chipCtrl[s]?.reverse();
       } else {
-        _selectedInterests.add(normalizedInterest);
-        if (!_chipControllers.containsKey(normalizedInterest)) {
-          final controller = AnimationController(
-            duration: AppUI.fast,
-            vsync: this,
-          );
-          _chipControllers[normalizedInterest] = controller;
+        _sel.add(s);
+        _ensureChipCtrl(s);
+        _chipCtrl[s]?.forward(from: 0.0);
+        if (!_trayShown) {
+          _trayShown = true;
+          _trayCtrl.forward();
         }
-        _chipControllers[normalizedInterest]?.forward(from: 0.0);
       }
     });
 
-    if (!previousCanComplete && _canComplete) {
-      _ctaScaleController.forward(from: 0.0).then((_) {
-        _ctaScaleController.reverse();
-      });
+    if (!prevOk && _canGo) {
+      _ctaCtrl.forward(from: 0.0).then((_) => _ctaCtrl.reverse());
     }
   }
 
-  bool get _canComplete => _selectedInterests.length >= 3;
+  bool get _canGo => _sel.length >= 3;
 
-  Future<void> _completeProfile() async {
-    if (!_canComplete) return;
-
-    setState(() {
-      _isLoading = true;
-    });
-
+  Future<void> _save() async {
+    if (!_canGo) return;
+    setState(() => _loading = true);
     try {
-      final user = _authService.currentUser;
-      if (user == null) throw Exception('No authenticated user');
+      final user = _auth.currentUser;
+      if (user == null) throw Exception('No user');
+      final data = await _users.getCurrentUserData();
+      if (data == null) throw Exception('No user data');
 
-      final userData = await _userService.getCurrentUserData();
-      if (userData == null) throw Exception('User data not found');
-
-      final userDoc = _userService.currentUserDoc;
-      if (userDoc != null) {
-        await userDoc.set({
-          'interests': _selectedInterests.toList(),
-          'interestsCompleted': true,
-
-  
-          'onboardingStep': OnboardingSteps.questions,
-
-          'updatedAt': FieldValue.serverTimestamp(),
+      final doc = _users.currentUserDoc;
+      if (doc != null) {
+        await doc.set({
+          'interests'          : _sel.toList(),
+          'interestsCompleted' : true,
+          'onboardingStep'     : OnboardingSteps.questions,
+          'updatedAt'          : FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
       }
-
       if (mounted) {
-        if (!mounted) return;
-        AppNavigator.pushReplacementNamed(
-          context,
-          AppRoutes.soulmateQuestions,
-        );
+        AppNavigator.pushReplacementNamed(context, AppRoutes.soulmateQuestions);
       }
     } catch (e) {
       if (mounted) {
-        _showSnackBar('Failed to save interests: ${e.toString()}');
-        setState(() {
-          _isLoading = false;
-        });
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Failed to save: $e'),
+          behavior: SnackBarBehavior.floating,
+        ));
+        setState(() => _loading = false);
       }
     }
   }
 
-  Future<void> _showAddCustomInterestSheet() async {
-    final controller = TextEditingController();
-    // Capture colorScheme before async gap
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
+  // ─── Add-custom bottom sheet ──────────────────────────────────────────────
+  Future<void> _addCustomSheet() async {
+    final ctrl = TextEditingController();
     await showModalBottomSheet(
       context: context,
-      // ── STEP 6: transparent so our BackdropFilter shows ──
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (context) {
-        return ClipRRect(
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(AppUI.r24),
-            topRight: Radius.circular(AppUI.r24),
-          ),
-          child: BackdropFilter(
-            // ── STEP 6: glass-style blur ──
-            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-            child: Container(
-              decoration: BoxDecoration(
-                // ── STEP 6: colorScheme.surface replaces AppColors.surface ──
-                color: colorScheme.surface.withOpacity(
-                  Theme.of(context).brightness == Brightness.dark ? 0.88 : 0.97,
-                ),
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(AppUI.r24),
-                  topRight: Radius.circular(AppUI.r24),
-                ),
-                border: Border(
-                  top: BorderSide(
-                    // subtle top separator
-                    color: colorScheme.outlineVariant.withOpacity(0.4),
-                    width: 0.5,
-                  ),
-                ),
+      builder: (ctx) => ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Color(0xF00D0F1E),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+              border: Border(
+                top: BorderSide(color: Color(0x1AFFFFFF), width: 0.5),
               ),
-              padding: EdgeInsets.only(
-                left: AppUI.lg,
-                right: AppUI.lg,
-                top: AppUI.lg,
-                bottom: MediaQuery.of(context).viewInsets.bottom + AppUI.lg,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Drag handle
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: AppUI.lg),
-                      decoration: BoxDecoration(
-                        // ── STEP 7: no hardcoded colors ──
-                        color: colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
+            ),
+            padding: EdgeInsets.fromLTRB(
+              24, 24, 24,
+              MediaQuery.of(ctx).viewInsets.bottom + 28,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Handle
+                Center(
+                  child: Container(
+                    width: 38, height: 3.5,
+                    margin: const EdgeInsets.only(bottom: 24),
+                    decoration: BoxDecoration(
+                      color: const Color(0x44FFFFFF),
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                  // Title
-                  Text(
-                    'Add your interest',
-                    // ── STEP 2: textTheme replaces AppThemeKit ──
-                    style: textTheme.headlineSmall?.copyWith(
-                      fontSize: 22,
-                      color: colorScheme.onSurface,
-                    ),
+                ),
+                const Text('Add your interest',
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700,
+                    color: _C.textH, letterSpacing: -0.4, height: 1.2)),
+                const SizedBox(height: 6),
+                const Text('Something unique to you',
+                  style: TextStyle(fontSize: 14, color: _C.textSub,
+                    fontWeight: FontWeight.w400)),
+                const SizedBox(height: 22),
+                // Field
+                Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0x0CFFFFFF),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0x18FFFFFF)),
                   ),
-                  const SizedBox(height: AppUI.lg),
-                  // TextField
-                  TextField(
-                    controller: controller,
+                  child: TextField(
+                    controller: ctrl,
                     autofocus: true,
                     textCapitalization: TextCapitalization.words,
                     maxLength: 24,
-                    // ── STEP 6: textfield colors from colorScheme ──
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onSurface,
-                    ),
-                    decoration: InputDecoration(
+                    style: const TextStyle(color: _C.textH, fontSize: 16,
+                      fontWeight: FontWeight.w500),
+                    decoration: const InputDecoration(
                       hintText: 'e.g. Street photography',
-                      hintStyle: textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
+                      hintStyle: TextStyle(color: _C.textMuted, fontSize: 16),
                       counterText: '',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppUI.r16),
-                        borderSide: BorderSide(
-                          color: colorScheme.outlineVariant,
-                          width: 1.2,
-                        ),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppUI.r16),
-                        borderSide: BorderSide(
-                          color: colorScheme.outlineVariant,
-                          width: 1.2,
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppUI.r16),
-                        borderSide: BorderSide(
-                          color: colorScheme.primary,
-                          width: 1.2,
-                        ),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppUI.md,
-                        vertical: AppUI.md,
-                      ),
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 16),
                     ),
                   ),
-                  const SizedBox(height: AppUI.lg),
-                  // Add button
-                  Container(
-                    decoration: BoxDecoration(
-                      color: colorScheme.primary,
-                      borderRadius: BorderRadius.circular(AppUI.r20),
-                    ),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () {
-                          final trimmed = controller.text.trim();
-                          if (trimmed.isNotEmpty) {
-                            final normalizedInterest = _toTitleCase(trimmed);
-                            if (context.mounted) {
-                              AppNavigator.pop(context);
-                            }
-                            if (kInterestOptions.contains(normalizedInterest) ||
-                                _selectedInterests.contains(normalizedInterest)) {
-                              if (!_selectedInterests.contains(normalizedInterest)) {
-                                _toggleInterest(normalizedInterest);
-                              }
-                            } else {
-                              _toggleInterest(normalizedInterest);
-                            }
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(AppUI.r20),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: AppUI.sm + 2,
-                          ),
-                          child: Center(
-                            child: Text(
-                              'Add',
-                              style: textTheme.bodyMedium?.copyWith(
-                                // ── STEP 8: always onPrimary on primary bg ──
-                                color: colorScheme.onPrimary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    height: MediaQuery.of(context).viewInsets.bottom > 0
-                        ? AppUI.md
-                        : 0,
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 16),
+                // Button
+                _GradientButton(
+                  label: 'Add interest',
+                  onTap: () {
+                    final v = ctrl.text.trim();
+                    if (v.isNotEmpty) {
+                      if (ctx.mounted) AppNavigator.pop(ctx);
+                      final n = _tc(v);
+                      if (!_sel.contains(n)) _toggle(n);
+                    }
+                  },
+                ),
+              ],
             ),
           ),
-        );
-      },
-    );
-  }
-
-  void _showSnackBar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
+        ),
       ),
     );
   }
 
+  // ─── BUILD ────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
-    // ── STEP 1: colorScheme hoisted at build root ──
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
+    final bp = MediaQuery.of(context).padding.bottom;
     return Scaffold(
       backgroundColor: Colors.transparent,
       extendBody: true,
@@ -418,170 +351,39 @@ class _InterestsScreenState extends State<InterestsScreen>
       ),
       body: GlobalBackground(
         child: SafeArea(
-          child: Column(
+          bottom: false,
+          child: Stack(
             children: [
-              // Scrollable content
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppUI.lg,
-                    AppUI.xs,
-                    AppUI.lg,
-                    AppUI.lg,
-                  ),
-                  child: FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: SlideTransition(
-                      position: _slideAnimation,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Header Section
-                          Text(
-                            'What are you into?',
-                            // ── STEP 2: textTheme replaces AppThemeKit ──
-                            style: textTheme.headlineMedium?.copyWith(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w600,
-                              color: colorScheme.onBackground,
-                            ),
-                          ),
-                          const SizedBox(height: AppUI.xs),
-                          Text(
-                            'Choose at least 3 things you genuinely enjoy',
-                            style: textTheme.bodyMedium?.copyWith(
-                              fontSize: 14,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: AppUI.md),
-                          // Step indicator
-                          Text(
-                            'Step 2 of 2',
-                            style: textTheme.bodySmall?.copyWith(
-                              fontSize: 12,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: AppUI.xl + AppUI.sm),
-
-                          // Interest Chips
-                          Wrap(
-                            spacing: AppUI.md,
-                            runSpacing: AppUI.md + 5,
-                            children: [
-                              // Predefined interests
-                              ...kInterestOptions.map((interest) {
-                                final isSelected =
-                                    _selectedInterests.contains(interest);
-                                return _buildInterestChip(
-                                  interest: interest,
-                                  isSelected: isSelected,
-                                  onTap: () => _toggleInterest(interest),
-                                  colorScheme: colorScheme,
-                                  textTheme: textTheme,
-                                );
-                              }),
-                              // Custom interests
-                              ..._selectedInterests
-                                  .where((i) => !kInterestOptions.contains(i))
-                                  .map((interest) {
-                                return _buildInterestChip(
-                                  interest: interest,
-                                  isSelected: true,
-                                  onTap: () => _toggleInterest(interest),
-                                  colorScheme: colorScheme,
-                                  textTheme: textTheme,
-                                );
-                              }),
-                              // "Add your own" chip
-                              _buildAddCustomChip(
-                                onTap: _showAddCustomInterestSheet,
-                                colorScheme: colorScheme,
-                                textTheme: textTheme,
-                              ),
-                            ],
-                          ),
-
-                          const SizedBox(height: AppUI.xl + AppUI.md),
-                        ],
-                      ),
+              // ── Scrollable content ───────────────────────────────────────
+              FadeTransition(
+                opacity: _fadeA,
+                child: SlideTransition(
+                  position: _slideA,
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: EdgeInsets.fromLTRB(24, 8, 24, bp + 220),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _header(),
+                        const SizedBox(height: 32),
+                        _sectionLabel('Popular picks'),
+                        const SizedBox(height: 14),
+                        _chipWrap(_kPopular),
+                        const SizedBox(height: 28),
+                        _sectionLabel('More options'),
+                        const SizedBox(height: 14),
+                        _chipWrap(_kMore, withAddOwn: true),
+                      ],
                     ),
                   ),
                 ),
               ),
 
-              // ── STEP 3: Glass-style fixed bottom CTA panel ──
-              ClipRect(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                  child: Container(
-                    padding: EdgeInsets.only(
-                      left: AppUI.lg,
-                      right: AppUI.lg,
-                      top: AppUI.md + AppUI.xs,
-                      bottom: MediaQuery.of(context).padding.bottom + AppUI.md,
-                    ),
-                    decoration: BoxDecoration(
-                      // ── STEP 3: adaptive opacity for dark/light ──
-                      color: isDark
-                          ? colorScheme.surface.withOpacity(0.85)
-                          : colorScheme.surface.withOpacity(0.95),
-                      boxShadow: [
-                        BoxShadow(
-                          // ── STEP 3: shadow from colorScheme ──
-                          color: colorScheme.shadow
-                              .withOpacity(isDark ? 0.40 : 0.08),
-                          blurRadius: 12,
-                          offset: const Offset(0, -2),
-                        ),
-                      ],
-                      border: Border(
-                        top: BorderSide(
-                          color: colorScheme.outlineVariant.withOpacity(0.3),
-                          width: 0.5,
-                        ),
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Helper text above CTA when disabled
-                        AnimatedOpacity(
-                          duration: AppUI.fast,
-                          opacity: _canComplete ? 0.0 : 1.0,
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: AppUI.sm),
-                            child: Text(
-                              'Select at least 3 to continue',
-                              style: textTheme.bodySmall?.copyWith(
-                                fontSize: 12,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        ),
-                        // ── STEP 8: disabled uses opacity, not color swap ──
-                        AnimatedOpacity(
-                          duration: AppUI.fast,
-                          opacity: _canComplete ? 1.0 : 0.6,
-                          child: ScaleTransition(
-                            scale: _ctaScaleAnimation,
-                            child: PremiumCTAButton(
-                              label: _isLoading
-                                  ? 'Saving...'
-                                  : _canComplete
-                                      ? 'Complete Profile'
-                                      : 'Select at least 3',
-                              onPressed:
-                                  (_isLoading || !_canComplete) ? null : _completeProfile,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              // ── Bottom panel ─────────────────────────────────────────────
+              Positioned(
+                left: 0, right: 0, bottom: 0,
+                child: _bottomPanel(bp),
               ),
             ],
           ),
@@ -590,118 +392,132 @@ class _InterestsScreenState extends State<InterestsScreen>
     );
   }
 
-  Widget _buildInterestChip({
-    required String interest,
-    required bool isSelected,
-    required VoidCallback onTap,
-    required ColorScheme colorScheme,
-    required TextTheme textTheme,
-  }) {
-    // Get or create animation controller for this chip
-    if (!_chipControllers.containsKey(interest)) {
-      final controller = AnimationController(
-        duration: AppUI.fast,
-        vsync: this,
-      );
-      _chipControllers[interest] = controller;
-      if (isSelected) controller.value = 1.0;
-    }
+  // ─── Header ───────────────────────────────────────────────────────────────
+  Widget _header() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const Text('What are\nyou into?',
+        style: TextStyle(
+          fontSize: 36,
+          fontWeight: FontWeight.w800,
+          color: _C.textH,
+          height: 1.10,
+          letterSpacing: -0.8,
+        ),
+      ),
+      const SizedBox(height: 10),
+      const Text('Choose at least 3 things you genuinely enjoy',
+        style: TextStyle(
+          fontSize: 15.5,
+          color: _C.textSub,
+          fontWeight: FontWeight.w400,
+          height: 1.45,
+        ),
+      ),
+    ],
+  );
 
-    final animationController = _chipControllers[interest]!;
-    final scaleAnimation = Tween<double>(begin: 0.85, end: 1.0).animate(
-      CurvedAnimation(parent: animationController, curve: AppUI.curve),
+  // ─── Section label ────────────────────────────────────────────────────────
+  Widget _sectionLabel(String t) => Text(
+    t.toUpperCase(),
+    style: const TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w700,
+      color: _C.sectionLbl,
+      letterSpacing: 1.6,
+    ),
+  );
+
+  // ─── Chip wrap ────────────────────────────────────────────────────────────
+  Widget _chipWrap(List<_Item> items, {bool withAddOwn = false}) {
+    final customs = withAddOwn
+        ? _sel.where((s) =>
+            !_kPopular.any((p) => p.label == s) &&
+            !_kMore.any((m) => m.label == s)).toList()
+        : <String>[];
+
+    return Wrap(
+      spacing: 10,
+      runSpacing: 12,
+      children: [
+        for (final item in items)
+          _chip(item.label, item.icon, _sel.contains(item.label)),
+        for (final c in customs)
+          _chip(c, Icons.favorite_border_rounded, true, isCustom: true),
+        if (withAddOwn) _addOwnChip(),
+      ],
     );
+  }
 
-    return GestureDetector(
-      onTap: onTap,
-      child: ScaleTransition(
-        scale: scaleAnimation,
+  // ─── Single chip ──────────────────────────────────────────────────────────
+  Widget _chip(String label, IconData icon, bool sel, {bool isCustom = false}) {
+    _ensureChipCtrl(label);
+    final ctrl = _chipCtrl[label]!;
+    final scaleA = CurvedAnimation(parent: ctrl, curve: Curves.easeOutBack)
+        .drive(Tween(begin: 0.78, end: 1.0));
+
+    return ScaleTransition(
+      scale: scaleA,
+      child: GestureDetector(
+        onTap: () => _toggle(label),
         child: AnimatedContainer(
-          duration: AppUI.fast,
-          curve: AppUI.curve,
-          padding: EdgeInsets.symmetric(
-            horizontal: AppUI.md,
-            vertical: isSelected ? AppUI.sm + 2 : AppUI.sm,
-          ),
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          // ── KEY FIX: generous padding so chips look substantial ──
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           decoration: BoxDecoration(
-            // ── STEP 4: surface/selected colors from colorScheme ──
-            color: isSelected
-                ? colorScheme.primary.withOpacity(0.15)
-                : colorScheme.surfaceVariant,
-            borderRadius: BorderRadius.circular(AppUI.r20),
+            color: sel ? _C.chipSelBg : _C.chipBg,
+            borderRadius: BorderRadius.circular(50), // fully pill-shaped
             border: Border.all(
-              color: isSelected
-                  ? colorScheme.primary.withOpacity(0.3)
-                  : colorScheme.outlineVariant,
+              color: sel ? _C.chipSelBorder : _C.chipBorder,
               width: 1.2,
             ),
-            // ── STEP 4: subtle elevation shadow ──
-            boxShadow: [
-              BoxShadow(
-                color: colorScheme.shadow.withOpacity(0.05),
-                blurRadius: 4,
-                offset: const Offset(0, 1),
-              ),
-            ],
-          ),
-          child: Text(
-            interest,
-            style: textTheme.bodyMedium?.copyWith(
-              fontSize: 14,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-              // ── STEP 4: text color from colorScheme ──
-              color: isSelected
-                  ? colorScheme.primary
-                  : colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAddCustomChip({
-    required VoidCallback onTap,
-    required ColorScheme colorScheme,
-    required TextTheme textTheme,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: AppUI.fast,
-        curve: AppUI.curve,
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppUI.md,
-          vertical: 8,
-        ),
-        decoration: BoxDecoration(
-          // ── STEP 5: slightly lower opacity than normal chips ──
-          color: colorScheme.surfaceVariant.withOpacity(0.6),
-          borderRadius: BorderRadius.circular(AppUI.r20),
-        ),
-        child: CustomPaint(
-          painter: _DashedBorderPainter(
-            // ── STEP 5: border from colorScheme ──
-            color: colorScheme.outlineVariant,
-            strokeWidth: 1.2,
+            boxShadow: sel
+                ? [BoxShadow(
+                    color: _C.chipSelGlow,
+                    blurRadius: 14,
+                    offset: const Offset(0, 3),
+                  )]
+                : null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.add_rounded,
-                size: 19,
-                // ── STEP 5: icon from colorScheme ──
-                color: colorScheme.onSurfaceVariant,
+              // Icon
+              Icon(icon,
+                size: 18,
+                color: sel
+                    ? _C.accent.withOpacity(0.95)
+                    : _C.textChip.withOpacity(0.55),
               ),
-              const SizedBox(width: AppUI.xs),
-              Text(
-                'Add your own',
-                style: textTheme.bodyMedium?.copyWith(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: colorScheme.onSurfaceVariant,
+              const SizedBox(width: 8),
+              // Label
+              Text(label,
+                style: TextStyle(
+                  fontSize: 15,           // ← up from 13.5
+                  fontWeight: sel ? FontWeight.w600 : FontWeight.w500,
+                  color: sel ? _C.textChipSel : _C.textChip,
+                  height: 1,
                 ),
+              ),
+              // Check mark
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
+                child: sel
+                    ? Padding(
+                        padding: const EdgeInsets.only(left: 7),
+                        child: Container(
+                          width: 18, height: 18,
+                          decoration: const BoxDecoration(
+                            color: _C.checkCircle,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.check_rounded,
+                              size: 11, color: Colors.white),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
               ),
             ],
           ),
@@ -709,54 +525,303 @@ class _InterestsScreenState extends State<InterestsScreen>
       ),
     );
   }
+
+  // ─── "Add your own" chip ──────────────────────────────────────────────────
+  Widget _addOwnChip() => GestureDetector(
+    onTap: _addCustomSheet,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0x07FFFFFF),
+        borderRadius: BorderRadius.circular(50),
+        // Dashed border via painter
+      ),
+      child: CustomPaint(
+        painter: _DashedPill(
+          color: _C.textMuted.withOpacity(0.35),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 20, height: 20,
+              decoration: BoxDecoration(
+                color: _C.textMuted.withOpacity(0.15),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: _C.textMuted.withOpacity(0.25), width: 1),
+              ),
+              child: const Icon(Icons.add_rounded, size: 13,
+                  color: _C.textSub),
+            ),
+            const SizedBox(width: 9),
+            const Text('Add your own',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: _C.textSub,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  // ─── Bottom panel ─────────────────────────────────────────────────────────
+  Widget _bottomPanel(double bp) => ClipRect(
+    child: BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: [
+              const Color(0xFF07080F).withOpacity(0.98),
+              const Color(0xFF07080F).withOpacity(0.95),
+              const Color(0xFF07080F).withOpacity(0.0),
+            ],
+            stops: const [0.0, 0.72, 1.0],
+          ),
+          border: const Border(
+            top: BorderSide(color: Color(0x08FFFFFF), width: 0.5),
+          ),
+        ),
+        padding: EdgeInsets.fromLTRB(20, 18, 20, bp + 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Tray
+            SlideTransition(
+              position: _trayA,
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOutCubic,
+                child: _sel.isNotEmpty ? _tray() : const SizedBox.shrink(),
+              ),
+            ),
+            // Spacer between tray and CTA
+            if (_sel.isNotEmpty) const SizedBox(height: 14),
+
+            // Helper text
+            AnimatedOpacity(
+              duration: const Duration(milliseconds: 200),
+              opacity: _canGo ? 0.0 : 1.0,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  _sel.isEmpty
+                      ? 'Select at least 3 to continue'
+                      : 'Select ${3 - _sel.length.clamp(0, 3)} more to continue',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 13, color: _C.textMuted,
+                    fontWeight: FontWeight.w400),
+                ),
+              ),
+            ),
+
+            // CTA
+            ScaleTransition(
+              scale: _ctaA,
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 200),
+                opacity: _canGo ? 1.0 : 0.42,
+                child: _GradientButton(
+                  label: _loading
+                      ? ''
+                      : _canGo ? 'Continue' : 'Select at least 3',
+                  loading: _loading,
+                  onTap: (_loading || !_canGo) ? null : _save,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  // ─── Selection tray ───────────────────────────────────────────────────────
+  Widget _tray() {
+    final n = _sel.length;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      decoration: BoxDecoration(
+        color: _C.trayBg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _C.trayBorder, width: 0.8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text("You've selected $n",
+                style: const TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w600,
+                  color: _C.textMuted, letterSpacing: 0.2)),
+              GestureDetector(
+                onTap: () => setState(() {
+                  for (final i in _sel) _chipCtrl[i]?.reverse();
+                  _sel.clear();
+                }),
+                child: const Text('Clear all',
+                  style: TextStyle(
+                    fontSize: 12, fontWeight: FontWeight.w600,
+                    color: _C.accent)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 7, runSpacing: 7,
+            children: _sel.map(_trayPill).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _trayPill(String label) => Container(
+    padding: const EdgeInsets.only(left: 12, right: 8, top: 6, bottom: 6),
+    decoration: BoxDecoration(
+      color: _C.trayPillBg,
+      borderRadius: BorderRadius.circular(50),
+      border: Border.all(color: _C.trayPillBorder, width: 0.8),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label,
+          style: const TextStyle(
+            fontSize: 13, fontWeight: FontWeight.w600,
+            color: _C.trayPillText)),
+        const SizedBox(width: 6),
+        GestureDetector(
+          onTap: () => _toggle(label),
+          child: Container(
+            width: 18, height: 18,
+            decoration: BoxDecoration(
+              color: _C.accent.withOpacity(0.18),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.close_rounded, size: 11,
+              color: _C.trayPillText.withOpacity(0.80)),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
-/// Custom painter for dashed border — unchanged
-class _DashedBorderPainter extends CustomPainter {
-  final Color color;
-  final double strokeWidth;
-  static const double _dashWidth = 4.0;
-  static const double _dashSpace = 3.0;
+// ─── Gradient CTA button ──────────────────────────────────────────────────────
+class _GradientButton extends StatelessWidget {
+  final String   label;
+  final VoidCallback? onTap;
+  final bool     loading;
 
-  _DashedBorderPainter({
-    required this.color,
-    this.strokeWidth = 1.0,
+  const _GradientButton({
+    required this.label,
+    this.onTap,
+    this.loading = false,
   });
 
   @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: onTap,
+    child: Container(
+      height: 58,           // ← taller, more presence
+      width: double.infinity,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [_C.accent, _C.accentMid, _C.accentEnd],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        borderRadius: BorderRadius.circular(29),
+        boxShadow: onTap != null
+            ? [
+                BoxShadow(color: _C.accentGlow.withOpacity(0.50),
+                    blurRadius: 24, offset: const Offset(0, 6)),
+                BoxShadow(color: _C.accentGlow.withOpacity(0.20),
+                    blurRadius: 40, spreadRadius: 4),
+              ]
+            : null,
+      ),
+      child: Stack(
+        children: [
+          // Top sheen
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(29),
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.white.withOpacity(0.11),
+                    Colors.transparent,
+                  ],
+                  stops: const [0, 0.5],
+                ),
+              ),
+            ),
+          ),
+          Center(
+            child: loading
+                ? const SizedBox(width: 22, height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2, color: Colors.white))
+                : Text(label,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,           // ← bigger label
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.2,
+                    )),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+// ─── Dashed pill border painter ───────────────────────────────────────────────
+class _DashedPill extends CustomPainter {
+  final Color color;
+  const _DashedPill({required this.color});
+
+  @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color.withOpacity(0.75)
-      ..strokeWidth = strokeWidth
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = 1.2
       ..style = PaintingStyle.stroke;
 
+    const radius = 50.0;
+    const dw = 4.5, dg = 3.5;
+
     final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(0, 0, size.width, size.height),
-          const Radius.circular(AppUI.r20),
-        ),
-      );
+      ..addRRect(RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, 0, size.width, size.height),
+        const Radius.circular(radius),
+      ));
 
-    canvas.drawPath(_getDashedPath(path, _dashWidth, _dashSpace), paint);
-  }
-
-  Path _getDashedPath(Path path, double dashWidth, double dashSpace) {
-    final dashPath = Path();
-    final metrics = path.computeMetrics();
-    for (final metric in metrics) {
-      double distance = 0.0;
-      while (distance < metric.length) {
-        dashPath.addPath(
-          metric.extractPath(distance, distance + dashWidth),
-          Offset.zero,
-        );
-        distance += dashWidth + dashSpace;
+    final dashed = Path();
+    for (final m in path.computeMetrics()) {
+      double d = 0;
+      while (d < m.length) {
+        dashed.addPath(m.extractPath(d, d + dw), Offset.zero);
+        d += dw + dg;
       }
     }
-    return dashPath;
+    canvas.drawPath(dashed, p);
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(_DashedPill o) => o.color != color;
 }

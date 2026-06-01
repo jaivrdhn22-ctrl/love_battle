@@ -7,7 +7,7 @@ import '../../services/paywall_service.dart';
 class PremiumPopup extends StatelessWidget {
   const PremiumPopup({
     super.key,
-    this.title = 'AMOR Premium',
+    this.title = 'meU+ Premium',
     this.subtitle,
     this.message = 'Upgrade to unlock premium features.',
     this.onUnlock,
@@ -20,7 +20,7 @@ class PremiumPopup extends StatelessWidget {
 
   static Future<void> show(
     BuildContext context, {
-    String title = 'AMOR Premium',
+    String title = 'meU+ Premium',
     String message = 'Upgrade to unlock premium features.',
   }) {
     return showDialog<void>(

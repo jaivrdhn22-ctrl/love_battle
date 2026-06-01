@@ -9,7 +9,7 @@ class PremiumBlurOverlay extends StatelessWidget {
   const PremiumBlurOverlay({
     super.key,
     required this.child,
-    this.message = 'Unlock with AMOR Premium',
+    this.message = 'Unlock with meU+ Premium',
   });
 
   final Widget child;

@@ -1321,7 +1321,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen>
 
                         // Subtitle - Soft, reassuring
                         Text(
-                          "This keeps AMOR real & fake-free",
+                          "This keeps meU real & fake-free",
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w400,

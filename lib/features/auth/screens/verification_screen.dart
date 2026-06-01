@@ -592,21 +592,50 @@ class _VerificationScreenState extends State<VerificationScreen>
         Text(
           'Enter the 6-digit code sent to\n+91 ${_phoneController.text}',
           textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
           style: textTheme.bodyMedium?.copyWith(
             color: colorScheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: 32),
 
-        // ── OTP digit boxes ────────────────────────────────────────────────
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(6, (index) {
-            return Container(
-              width: 48,
-              height: 56,
-              margin: EdgeInsets.only(right: index < 5 ? 8 : 0),
-              child: TextField(
+        // ── OTP digit boxes (width scales to avoid horizontal overflow) ───
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const boxCount = 6;
+            const maxBoxWidth = 48.0;
+            const minBoxWidth = 30.0;
+            const maxGap = 8.0;
+
+            var gap = maxGap;
+            var boxWidth =
+                (constraints.maxWidth - (boxCount - 1) * gap) / boxCount;
+
+            if (boxWidth > maxBoxWidth) {
+              boxWidth = maxBoxWidth;
+              gap = ((constraints.maxWidth - boxCount * boxWidth) /
+                      (boxCount - 1))
+                  .clamp(2.0, maxGap);
+            }
+
+            for (final candidateGap in [4.0, 2.0]) {
+              if (boxWidth >= minBoxWidth) break;
+              gap = candidateGap;
+              boxWidth =
+                  (constraints.maxWidth - (boxCount - 1) * gap) / boxCount;
+            }
+            boxWidth = boxWidth.clamp(minBoxWidth, maxBoxWidth);
+            final boxHeight = boxWidth * (56 / 48);
+
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(boxCount, (index) {
+                return Container(
+                  width: boxWidth,
+                  height: boxHeight,
+                  margin: EdgeInsets.only(right: index < boxCount - 1 ? gap : 0),
+                  child: TextField(
                 controller: _otpControllers[index],
                 focusNode: _otpFocusNodes[index],
                 keyboardType: TextInputType.number,
@@ -658,8 +687,10 @@ class _VerificationScreenState extends State<VerificationScreen>
                   );
                 },
               ),
+                );
+              }),
             );
-          }),
+          },
         ),
 
         const SizedBox(height: 16),
@@ -671,6 +702,8 @@ class _VerificationScreenState extends State<VerificationScreen>
             child: Text(
               _errorMessage!,
               textAlign: TextAlign.center,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
               style: AppThemeKit.errorText(context),
             ),
           ),
@@ -682,6 +715,8 @@ class _VerificationScreenState extends State<VerificationScreen>
             child: Text(
               _resendHint!,
               textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurfaceVariant.withOpacity(0.65),
                     fontWeight: FontWeight.w300,

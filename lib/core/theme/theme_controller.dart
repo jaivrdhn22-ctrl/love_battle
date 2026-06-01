@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class ThemeController extends ChangeNotifier {
   static const String _themePreferenceKey = 'isDarkMode';
 
-  bool _isDarkMode = false;
+  bool _isDarkMode = true;
   SharedPreferences? _prefs;
 
   ThemeController() {
@@ -25,10 +25,10 @@ class ThemeController extends ChangeNotifier {
   Future<void> _loadSavedTheme() async {
     try {
       _prefs ??= await SharedPreferences.getInstance();
-      _isDarkMode = _prefs?.getBool(_themePreferenceKey) ?? false;
+      _isDarkMode = _prefs?.getBool(_themePreferenceKey) ?? true;
       notifyListeners();
     } catch (_) {
-      _isDarkMode = false;
+      _isDarkMode = true;
       notifyListeners();
     }
   }

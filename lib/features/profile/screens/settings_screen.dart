@@ -239,7 +239,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   Padding(
                     padding: const EdgeInsets.only(bottom: 28),
                     child: Text(
-                      'AMOR v1.0 • Amity Edition',
+                      'meU v1.0 • Amity Edition',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontSize: 12,

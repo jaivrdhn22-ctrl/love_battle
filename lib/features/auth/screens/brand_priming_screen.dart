@@ -4,7 +4,7 @@ import '../../../core/constants/app_routes.dart';
 import '../../../core/theme/theme.dart';
 
 /// Brand Priming Page (2.5 seconds)
-/// Center wordmark logo text → "amor" with subtle entrance animation
+/// Center wordmark logo text → "meU" with subtle entrance animation
 /// After 2.5 seconds → auto navigate to Welcome/Front page
 class BrandPrimingScreen extends StatefulWidget {
   const BrandPrimingScreen({super.key});
@@ -91,7 +91,7 @@ class _BrandPrimingScreenState extends State<BrandPrimingScreen>
                     child: Opacity(
                       opacity: _fadeAnimation.value,
                       child: Text(
-                        'amor',
+                        'meU',
                         style: AppThemeKit.headlineLarge(context).copyWith(
                           fontSize: 60,
                           fontWeight: FontWeight.w900,

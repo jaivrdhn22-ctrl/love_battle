@@ -524,6 +524,10 @@ class _MyProfilePreviewScreenState extends State<MyProfilePreviewScreen>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final appBarIconColor = isDark ? Colors.white : AppColors.textPrimary;
+    final appBarTitleColor =
+        isDark ? Colors.white.withOpacity(0.95) : AppColors.textPrimary;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -533,7 +537,7 @@ class _MyProfilePreviewScreenState extends State<MyProfilePreviewScreen>
         leading: IconButton(
           icon: Icon(
             Icons.arrow_back_rounded,
-            color: AppColors.textPrimary,
+            color: appBarIconColor,
           ),
           onPressed: () => AppNavigator.pop(context),
         ),
@@ -541,7 +545,7 @@ class _MyProfilePreviewScreenState extends State<MyProfilePreviewScreen>
           'Profile Preview',
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
+            color: appBarTitleColor,
             letterSpacing: -0.3,
           ),
         ),
@@ -678,6 +682,15 @@ class _MyProfilePreviewScreenState extends State<MyProfilePreviewScreen>
 
   Widget _buildPhotoSlot(ThemeData theme, int index) {
     final hasPhoto = _photos[index].isNotEmpty;
+    final isDark = theme.brightness == Brightness.dark;
+    final emptySlotBackground =
+        isDark ? const Color(0xFF1B1B2F) : AppColors.surfaceVariant;
+    final emptySlotBorder = isDark
+        ? Colors.white.withOpacity(0.10)
+        : theme.colorScheme.outlineVariant.withOpacity(0.3);
+    final emptySlotIconColor =
+        isDark ? Colors.white54 : AppColors.textSecondary;
+    final emptySlotTextColor = isDark ? Colors.white60 : AppColors.textSecondary;
 
     return LongPressDraggable<int>(
       data: index,
@@ -702,14 +715,14 @@ class _MyProfilePreviewScreenState extends State<MyProfilePreviewScreen>
                     fit: BoxFit.cover,
                   )
                 : null,
-            color: hasPhoto ? null : AppColors.surfaceVariant,
+            color: hasPhoto ? null : emptySlotBackground,
           ),
           child: hasPhoto
               ? null
               : Icon(
                   Icons.add_photo_alternate_rounded,
                   size: 32,
-                  color: AppColors.textSecondary,
+                  color: emptySlotIconColor,
                 ),
         ),
       ),
@@ -734,7 +747,9 @@ class _MyProfilePreviewScreenState extends State<MyProfilePreviewScreen>
                 border: Border.all(
                   color: isDraggingOver
                       ? AppThemeKit.rosePink
-                      : theme.colorScheme.outlineVariant.withOpacity(0.3),
+                      : hasPhoto
+                          ? theme.colorScheme.outlineVariant.withOpacity(0.3)
+                          : emptySlotBorder,
                   width: isDraggingOver ? 2 : 1,
                 ),
                 boxShadow: isDragged
@@ -774,7 +789,7 @@ class _MyProfilePreviewScreenState extends State<MyProfilePreviewScreen>
                       )
                     else
                       Container(
-                        color: AppColors.surfaceVariant,
+                        color: emptySlotBackground,
                         alignment: Alignment.center,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -782,13 +797,13 @@ class _MyProfilePreviewScreenState extends State<MyProfilePreviewScreen>
                             Icon(
                               Icons.add_photo_alternate_rounded,
                               size: 32,
-                              color: AppColors.textSecondary,
+                              color: emptySlotIconColor,
                             ),
                             const SizedBox(height: 8),
                             Text(
                               'Add',
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: AppColors.textSecondary,
+                                color: emptySlotTextColor,
                               ),
                             ),
                           ],

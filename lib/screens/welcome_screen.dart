@@ -5,7 +5,7 @@ import '../core/constants/app_routes.dart';
 
 /// Welcome / Front Page — GLOBAL PREMIUM MINIMALIST EDITION
 /// Design language: Calm luxury, soft romantic, Apple-level minimal
-/// White background, soft pink/lavender accents, elegant typography
+/// Dark-friendly background (global gradient), soft pink/lavender accents
 /// Motion: Simple fade + scale entrance only (~700ms)
 class WelcomeScreen extends StatefulWidget {
   final bool autoPass;
@@ -111,15 +111,16 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         body: Stack(
           children: [
             // ── Soft corner atmosphere ─────────────────────────────────────
-            _buildAtmosphere(size),
+            _buildAtmosphere(size, isDark: isDark),
 
             // ── Main layout ────────────────────────────────────────────────
             SafeArea(
@@ -234,7 +235,10 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: const Color.fromARGB(255, 147, 131, 211).withOpacity(0.70),
+                                color: isDark
+                                    ? _softLavender.withOpacity(0.82)
+                                    : const Color.fromARGB(255, 147, 131, 211)
+                                        .withOpacity(0.70),
                                 letterSpacing: 5.5,
                                 height: 3.4,
                               ),
@@ -273,7 +277,9 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   }
 
   // ── Soft radial atmosphere in corners ──────────────────────────────────────
-  Widget _buildAtmosphere(Size size) {
+  Widget _buildAtmosphere(Size size, {required bool isDark}) {
+    final glowStrength = isDark ? 0.22 : 0.12;
+
     return Positioned.fill(
       child: Stack(
         children: [
@@ -288,7 +294,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    _softPink.withOpacity(0.12),
+                    _softPink.withOpacity(glowStrength),
                     Colors.transparent,
                   ],
                 ),
@@ -306,7 +312,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    _softLavender.withOpacity(0.12),
+                    _softLavender.withOpacity(glowStrength),
                     Colors.transparent,
                   ],
                 ),

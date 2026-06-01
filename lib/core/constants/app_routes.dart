@@ -126,7 +126,7 @@ class AppRoutes {
                       year: '3rd Year',
                       imageUrl:
                           'https://images.pexels.com/photos/614810/pexels-photo-614810.jpeg',
-                      bio: 'Amor profile.',
+                      bio: 'meU profile.',
                       interests: ['Campus', 'Clubs', 'Sports'],
                     ),
                   );

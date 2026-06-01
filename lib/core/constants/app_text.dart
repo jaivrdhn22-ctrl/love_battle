@@ -2,7 +2,7 @@ class AppText {
   AppText._();
 
   // App Name
-  static const String appName = 'Amor';
+  static const String appName = 'meU';
 
   // Welcome Screen
   static const String welcomeTagline = 'Find your perfect match at Amity';

@@ -212,6 +212,13 @@ class _ProfileMusicOnboardingScreenState
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final headingColor =
+        isDark ? Colors.white.withOpacity(0.95) : AppThemeKit.textPrimary;
+    final subtitleColor = isDark ? Colors.white70 : AppThemeKit.textSecondary;
+    final skipForegroundColor =
+        isDark ? Colors.white70 : AppThemeKit.textPrimary;
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Container(
@@ -250,7 +257,7 @@ class _ProfileMusicOnboardingScreenState
                             style: AppThemeKit.headlineLarge(context).copyWith(
                               fontSize: 32,
                               fontWeight: FontWeight.w700,
-                              color: AppThemeKit.textPrimary,
+                              color: headingColor,
                               letterSpacing: -0.5,
                               height: 1.1,
                             ),
@@ -261,7 +268,7 @@ class _ProfileMusicOnboardingScreenState
                             'This plays when your profile appears',
                             style: AppThemeKit.bodyLarge(context).copyWith(
                               fontSize: 16,
-                              color: AppThemeKit.textSecondary,
+                              color: subtitleColor,
                               letterSpacing: 0.2,
                               height: 1.5,
                             ),
@@ -302,9 +309,22 @@ class _ProfileMusicOnboardingScreenState
                         ),
                         const SizedBox(height: 12),
                         // Skip button
-                        SecondaryTextButton(
-                          label: 'Skip for now',
+                        TextButton(
                           onPressed: _isLoading ? null : _handleSkip,
+                          style: TextButton.styleFrom(
+                            foregroundColor: skipForegroundColor,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppThemeKit.spacingMD,
+                              vertical: AppThemeKit.spacingSM,
+                            ),
+                          ),
+                          child: const Text(
+                            'Skip for now',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
                         ),
                       ],
                     ),

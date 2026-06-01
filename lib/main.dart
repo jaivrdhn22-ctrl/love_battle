@@ -299,7 +299,7 @@ class _AmorAppState extends State<AmorApp> {
 
     return MaterialApp(
       navigatorKey: _navigatorKey,
-      title: 'Amor',
+      title: 'meU',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,

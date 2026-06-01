@@ -31,7 +31,7 @@ class AmorLoader extends StatefulWidget {
     this.color,
   });
 
-  /// Show "Loading AMOR..." text below the heart
+  /// Show "Loading meU..." text below the heart
   final bool showText;
 
   /// Full screen loading state with premium message
@@ -152,7 +152,7 @@ class _AmorLoaderState extends State<AmorLoader>
           heartWidget,
           const SizedBox(height: 12),
           Text(
-            'Loading AMOR...',
+            'Loading meU...',
             style: TextStyle(
               fontSize: 13,
               color: Colors.grey.shade500,

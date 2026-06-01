@@ -391,8 +391,9 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) {
-        return Container(
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Container(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
           decoration: const BoxDecoration(
             color: _kDarkPurple,
@@ -422,7 +423,9 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
                     ? "You still have $guessesLeft chance${guessesLeft == 1 ? '' : 's'} to find your soulmate 💫"
                     : "No guesses left this month",
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(sheetContext).textTheme.bodyMedium?.copyWith(
                   color: _kTextSecondary,
                 ),
               ),
@@ -452,6 +455,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
               ),
             ],
           ),
+        ),
         );
       },
     ).whenComplete(() {
@@ -728,50 +732,67 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
   }
 
   Widget _buildMainContent(bool isPremium, int guessesLeft) {
+    final media = MediaQuery.of(context);
+    final isCompactHeight = media.size.height < 700;
+    final headlineSize = isCompactHeight ? 22.0 : 26.0;
+    final sectionHPad = media.size.width < 360 ? 20.0 : 32.0;
+    final carouselHeight = (_kCardH + 56) * (isCompactHeight ? 0.92 : 1.0);
+
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          minHeight: MediaQuery.of(context).size.height -
-              MediaQuery.of(context).padding.top -
-              56, // appbar height
+          minHeight: media.size.height -
+              media.padding.top -
+              media.padding.bottom -
+              kToolbarHeight,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 12),
+            SizedBox(height: isCompactHeight ? 6 : 12),
 
             // ── Hero headline ─────────────────────────────────────────────
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
+              padding: EdgeInsets.symmetric(horizontal: sectionHPad),
               child: Column(
                 children: [
                   // Eyebrow label
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Container(
-                        width: 28, height: 0.5,
-                        color: _kRoseDim.withOpacity(0.5),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        'S O U L M A T E   G A M E',
-                        style: TextStyle(
-                          color: _kRoseDim.withOpacity(0.8),
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 2.6,
+                      Flexible(
+                        child: Container(
+                          height: 0.5,
+                          color: _kRoseDim.withOpacity(0.5),
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      Container(
-                        width: 28, height: 0.5,
-                        color: _kRoseDim.withOpacity(0.5),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'S O U L M A T E   G A M E',
+                            style: TextStyle(
+                              color: _kRoseDim.withOpacity(0.8),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 2.6,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Container(
+                          height: 0.5,
+                          color: _kRoseDim.withOpacity(0.5),
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                  SizedBox(height: isCompactHeight ? 10 : 14),
                   // Main headline — two lines with gradient
                   ShaderMask(
                     shaderCallback: (bounds) => const LinearGradient(
@@ -779,11 +800,11 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ).createShader(bounds),
-                    child: const Text(
+                    child: Text(
                       'One soul among them\nalready chose you.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 26,
+                        fontSize: headlineSize,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
                         height: 1.25,
@@ -791,13 +812,13 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
                       ),
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  SizedBox(height: isCompactHeight ? 6 : 10),
                   Text(
                     'Pick the one you feel the\nstrongest connection with.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: _kTextSecondary,
-                      fontSize: 13.5,
+                      fontSize: isCompactHeight ? 12.5 : 13.5,
                       height: 1.55,
                       letterSpacing: 0.15,
                     ),
@@ -808,17 +829,27 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
               ),
             ),
 
-            const SizedBox(height: 12),
+            SizedBox(height: isCompactHeight ? 8 : 12),
 
             // ── Cinematic carousel ────────────────────────────────────────
             SizedBox(
-              height: _kCardH + 56,
-              child: _buildCinematicCarousel(),
+              height: carouselHeight,
+              child: isCompactHeight
+                  ? FittedBox(
+                      fit: BoxFit.fitHeight,
+                      alignment: Alignment.topCenter,
+                      child: SizedBox(
+                        height: _kCardH + 56,
+                        width: media.size.width,
+                        child: _buildCinematicCarousel(),
+                      ),
+                    )
+                  : _buildCinematicCarousel(),
             ),
 
             // ── Ambient hint ──────────────────────────────────────────────
             if (!_hasGuessed) ...[
-              const SizedBox(height: 14),
+              SizedBox(height: isCompactHeight ? 10 : 14),
               _SwipeExploreHint(
                 motion: _cardMotionController,
                 showSwipeMotion: _carouselHintActive,
@@ -827,7 +858,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
 
             // ── Post-guess banners ────────────────────────────────────────
             if (_hasGuessed && !_isCorrectGuess) ...[
-              const SizedBox(height: 16),
+              SizedBox(height: isCompactHeight ? 12 : 16),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: PremiumWrongBanner(
@@ -838,7 +869,7 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
             ],
 
             if (_hasGuessed && _isCorrectGuess && _soulmateCandidate != null) ...[
-              const SizedBox(height: 20),
+              SizedBox(height: isCompactHeight ? 14 : 20),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: FadeTransition(
@@ -852,11 +883,13 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
               ),
             ],
 
-            const SizedBox(height: 32),
+            SizedBox(height: isCompactHeight ? 20 : 32),
 
             // ── Privacy footer ────────────────────────────────────────────
             Padding(
-              padding: const EdgeInsets.only(bottom: 28),
+              padding: EdgeInsets.only(
+                bottom: 28 + media.padding.bottom,
+              ),
               child: Column(
                 children: [
                   Icon(
@@ -1025,10 +1058,16 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
 
   // ── Error card ─────────────────────────────────────────────────────────────
   Widget _buildErrorCard() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Container(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Container(
           padding: const EdgeInsets.all(32),
           decoration: BoxDecoration(
             color: _kDarkPurple,
@@ -1051,6 +1090,8 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
               const Text(
                 'No rare destiny detected right now.',
                 textAlign: TextAlign.center,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
@@ -1061,6 +1102,8 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
               const Text(
                 'Keep swiping… something magical might appear soon.',
                 textAlign: TextAlign.center,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: _kTextSecondary,
                   height: 1.5,
@@ -1086,7 +1129,11 @@ class _SoulmateGuessGameScreenState extends State<SoulmateGuessGameScreen>
             ],
           ),
         ),
-      ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -1650,6 +1697,9 @@ class _GuessCountBadge extends StatelessWidget {
       ),
       child: Text(
         label,
+        textAlign: TextAlign.center,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
         style: const TextStyle(
           color: _kRoseWhisper,
           fontSize: 12,
@@ -1718,32 +1768,40 @@ class _SwipeExploreHint extends StatelessWidget {
               ),
               const SizedBox(height: 8),
             ],
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 20,
-                  height: 0.4,
-                  color: _kTextSecondary.withOpacity(0.25),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  showSwipeMotion
-                      ? 'Then tap the one you feel drawn to'
-                      : 'Trust your heart. You\'ll know.',
-                  style: TextStyle(
-                    color: _kTextSecondary.withOpacity(0.6),
-                    fontSize: 12,
-                    letterSpacing: 0.8,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 20,
+                    height: 0.4,
+                    color: _kTextSecondary.withOpacity(0.25),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  width: 20,
-                  height: 0.4,
-                  color: _kTextSecondary.withOpacity(0.25),
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      showSwipeMotion
+                          ? 'Then tap the one you feel drawn to'
+                          : 'Trust your heart. You\'ll know.',
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _kTextSecondary.withOpacity(0.6),
+                        fontSize: 12,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    width: 20,
+                    height: 0.4,
+                    color: _kTextSecondary.withOpacity(0.25),
+                  ),
+                ],
+              ),
             ),
           ],
         );

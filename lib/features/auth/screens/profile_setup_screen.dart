@@ -223,7 +223,7 @@ class _ProfileBasicsScreenState extends State<ProfileBasicsScreen>
 
                       // STEP 6: Fixed heading text color — adaptive onBackground
                       Text(
-                        'Create your AMOR profile ✨',
+                        'Create your meU profile ✨',
                         style: TextStyle(
                           fontSize: 36,
                           fontWeight: FontWeight.w700,

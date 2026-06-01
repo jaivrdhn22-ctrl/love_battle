@@ -90,7 +90,7 @@ const List<AmityProfile> kMaleProfiles = [
       'https://images.pexels.com/photos/2379004/pexels-photo-2379004.jpeg',
       'https://images.pexels.com/photos/614810/pexels-photo-614810.jpeg',
     ],
-    bio: 'New on campus. Exploring everything, including Amor.',
+    bio: 'New on campus. Exploring everything, including meU.',
     interests: ['Photography', 'Campus fests', 'Food'],
   ),
   AmityProfile(

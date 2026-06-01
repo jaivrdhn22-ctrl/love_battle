@@ -100,6 +100,8 @@ class LikedYouSection extends StatelessWidget {
       children: [
         Text(
           'Liked You 🔒',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w700,
             color: _premiumPink,
@@ -109,6 +111,8 @@ class LikedYouSection extends StatelessWidget {
         const SizedBox(height: 3),
         Text(
           subtitle,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
           style: theme.textTheme.bodyMedium?.copyWith(
               color: context.colors.textSecondary,
             height: 1.3,
@@ -184,6 +188,8 @@ class LikedYouSection extends StatelessWidget {
           Expanded(
             child: Text(
               'Keep swiping — your admirers are on their way',
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: context.colors.textSecondary.withOpacity(0.75),
                 height: 1.4,
@@ -231,41 +237,51 @@ class _ShimmerAvatarRowState extends State<_ShimmerAvatarRow>
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 72,
-      child: AnimatedBuilder(
-        animation: _opacity,
-        builder: (context, _) {
-          return Row(
-            children: List.generate(4, (i) {
-              final staggered =
-                  (_opacity.value - i * 0.06).clamp(0.2, 1.0);
-              return Padding(
-                padding: EdgeInsets.only(right: i == 3 ? 0 : 10),
-                child: AspectRatio(
-                  aspectRatio: 1,
-                  child: Opacity(
-                    opacity: staggered,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            Colors.grey.shade200,
-                            Colors.grey.shade300,
-                          ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const count = 4;
+        const gap = 10.0;
+        final diameter = ((constraints.maxWidth - (count - 1) * gap) / count)
+            .clamp(44.0, 60.0);
+
+        return SizedBox(
+          height: 72,
+          child: AnimatedBuilder(
+            animation: _opacity,
+            builder: (context, _) {
+              return Row(
+                children: List.generate(count, (i) {
+                  final staggered =
+                      (_opacity.value - i * 0.06).clamp(0.2, 1.0);
+                  return Padding(
+                    padding: EdgeInsets.only(right: i == count - 1 ? 0 : gap),
+                    child: SizedBox(
+                      width: diameter,
+                      height: diameter,
+                      child: Opacity(
+                        opacity: staggered,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Colors.grey.shade200,
+                                Colors.grey.shade300,
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
+                  );
+                }),
               );
-            }),
-          );
-        },
-      ),
+            },
+          ),
+        );
+      },
     );
   }
 }
@@ -349,6 +365,8 @@ class _OverflowBadgeState extends State<_OverflowBadge>
             child: Center(
               child: Text(
                 '+${widget.count}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: LikedYouSection._premiumPink,
                   fontWeight: FontWeight.w700,
