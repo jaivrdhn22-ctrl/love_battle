@@ -5,6 +5,7 @@ import '../../../core/constants/app_text.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/ui/global_background.dart';
 import '../../../core/utils/safe_state_reset_mixin.dart';
+import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/widgets/buttons.dart';
 import '../../../shared/widgets/app_textfield.dart';
@@ -22,6 +23,7 @@ class EmailVerificationScreen extends StatefulWidget {
 
 class _EmailVerificationScreenState extends State<EmailVerificationScreen> with SafeStateResetMixin {
   final TextEditingController _emailController = TextEditingController();
+  final AuthService _authService = AuthService();
   final UserService _userService = UserService();
   bool _isLoading = false;
   String? _errorMessage;
@@ -52,13 +54,11 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> with 
       return;
     }
 
-    // Only allow Amity emails
-    if (!email.endsWith("@amity.edu") &&
-        !email.endsWith("@amityuniversity.edu")) {
+    if (!_authService.isValidAmityEmail(email)) {
       setState(() {
         _errorMessage =
             'Only Amity University email addresses are allowed.\n'
-            'Please use an email ending with @amity.edu or @amityuniversity.edu';
+            'Please use an email ending with @amity.edu, @s.amity.edu, or @amityuniversity.edu';
       });
       return;
     }

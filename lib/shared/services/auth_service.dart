@@ -405,6 +405,7 @@ class AuthService {
   bool isValidAmityEmail(String email) {
     final normalized = email.trim().toLowerCase();
     return normalized.endsWith('@amity.edu') ||
+        normalized.endsWith('@s.amity.edu') ||
         normalized.endsWith('@amityuniversity.edu');
   }
 
@@ -412,7 +413,7 @@ class AuthService {
     if (!isValidAmityEmail(email)) {
       throw Exception(
         'Only Amity University email addresses are allowed.\n'
-        'Please use an email ending with @amity.edu or @amityuniversity.edu',
+        'Please use an email ending with @amity.edu, @s.amity.edu, or @amityuniversity.edu',
       );
     }
     try {
