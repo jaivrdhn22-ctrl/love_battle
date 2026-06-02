@@ -9,14 +9,15 @@ class CinematicScrubber extends StatefulWidget {
     required this.startMs,
     required this.isPlaying,
     required this.onChanged,
+    this.onDragEnd,
   });
 
   final Duration totalDuration;
   final int      segmentDurationMs;
   final int      startMs;
   final bool     isPlaying;
+  final ValueChanged<int>? onDragEnd;
   final ValueChanged<int> onChanged;
-
   @override
   State<CinematicScrubber> createState() => _CinematicScrubberState();
 }
@@ -55,6 +56,7 @@ class _CinematicScrubberState extends State<CinematicScrubber> {
   }
 
   void _onDragEnd(DragEndDetails _) {
+    widget.onDragEnd?.call(widget.startMs);
     _dragStartX  = null;
     _dragStartMs = null;
   }

@@ -99,12 +99,17 @@ class _MusicTrimScreenState extends State<MusicTrimScreen>
   // Called on every drag update from the scrubber
   void _onStartPositionChanged(int newStartMs) {
     setState(() => _startMs = newStartMs);
-    // Seamlessly restart playback at new position while scrubbing
-    if (_isPlaying) {
-      _trimController.playSegment(startMs: newStartMs, durationMs: _segmentMs);
+    
+  }
+  Future<void> _onScrubEnd(int newStartMs) async {
+    _startMs = newStartMs;
+
+    await _playFrom(newStartMs);
+
+    if (mounted) {
+      setState(() => _isPlaying = true);
     }
   }
-
   Future<void> _confirmSelection() async {
     if (_isSaving) return;
     setState(() => _isSaving = true);
@@ -340,6 +345,7 @@ class _MusicTrimScreenState extends State<MusicTrimScreen>
           startMs:           _startMs,
           isPlaying:         _isPlaying,
           onChanged:         _onStartPositionChanged,
+          onDragEnd: _onScrubEnd,
         ),
       ),
       const SizedBox(height: 8),
