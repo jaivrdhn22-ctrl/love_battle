@@ -57,6 +57,26 @@ class UserService {
     return 'female';
   }
 
+  /// True when [gender] was already saved on the user document.
+  static bool isGenderLocked(Map<String, dynamic>? data) {
+    if (data == null) return false;
+    final gender = data['gender']?.toString().trim();
+    return gender != null && gender.isNotEmpty;
+  }
+
+  void _applyGenderFieldsIfUnset(
+    Map<String, dynamic> userData,
+    String gender,
+    Map<String, dynamic>? existingData,
+  ) {
+    if (isGenderLocked(existingData)) return;
+    final normalizedGender = gender.toLowerCase().trim();
+    userData['gender'] = normalizedGender;
+    userData['interestedIn'] = _calculateInterestedIn(normalizedGender);
+    userData['campus'] = 'Amity';
+    userData['amityVerified'] = true;
+  }
+
   /// Ensure default flags exist in user document
   /// Returns map of flags to set if missing
   Map<String, dynamic> _getDefaultFlags() {
@@ -106,25 +126,20 @@ class UserService {
 
       if (email != null) userData['email'] = email;
       if (name != null) userData['name'] = name;
-      
-      // If gender is provided, set gender, interestedIn, campus, and amityVerified
-      if (gender != null) {
-        final normalizedGender = gender.toLowerCase().trim();
-        userData['gender'] = normalizedGender;
-        userData['interestedIn'] = _calculateInterestedIn(normalizedGender);
-        userData['campus'] = 'Amity'; // Always set to "Amity" as default
-        userData['amityVerified'] = true;
-      }
-      
+
       if (branch != null) userData['branch'] = branch;
       if (year != null) userData['year'] = year;
       if (bio != null) userData['bio'] = bio;
       if (profilePhotoUrl != null) userData['profilePhotoUrl'] = profilePhotoUrl;
       if (interests != null) userData['interests'] = interests;
 
-      // Check if document exists
       final docSnapshot = await userDoc.get();
       final existingData = docSnapshot.data();
+
+      // Gender / interestedIn are write-once; only set when not already stored.
+      if (gender != null) {
+        _applyGenderFieldsIfUnset(userData, gender, existingData);
+      }
       
       if (!docSnapshot.exists) {
         // New user - set createdAt and default flags
@@ -377,8 +392,6 @@ class UserService {
         "name": name,
         "email": email,
         "phone": phone,
-        "gender": gender.toLowerCase(),
-        "interestedIn": interestedIn.toLowerCase(),
         "campus": campus,
         "course": course, // Legacy field - maintain for backward compatibility
         "branch": course, // Standardized field - always set when course is provided
@@ -390,10 +403,11 @@ class UserService {
         "updatedAt": FieldValue.serverTimestamp(),
       };
 
-      // Only set createdAt if document doesn't exist
       final docSnapshot = await userDoc.get();
       final existingData = docSnapshot.data();
-      
+
+      _applyGenderFieldsIfUnset(userData, gender, existingData);
+
       if (!docSnapshot.exists) {
         userData["createdAt"] = FieldValue.serverTimestamp();
         userData.addAll(_getDefaultFlags());
@@ -434,17 +448,10 @@ class UserService {
       final docSnapshot = await userDoc.get();
       final existingData = docSnapshot.data();
       
-      // Normalize gender and calculate interestedIn
-      final normalizedGender = gender.toLowerCase().trim();
-      final interestedIn = _calculateInterestedIn(normalizedGender);
-      
       final userData = <String, dynamic>{
         'uid': uid,
         'name': name,
         'email': email,
-        'gender': normalizedGender,
-        'interestedIn': interestedIn,
-        'campus': 'Amity', // Always set to "Amity" as default
         'photos': photos,
         'profilePhotoUrl': photos.isNotEmpty ? photos.first : '',
         'course': course, // Legacy field - maintain for backward compatibility
@@ -461,6 +468,8 @@ class UserService {
       if (existingData != null && existingData['phoneNumber'] != null) {
         userData['phoneNumber'] = existingData['phoneNumber'];
       }
+
+      _applyGenderFieldsIfUnset(userData, gender, existingData);
 
       // Only set createdAt if document doesn't exist
       if (!docSnapshot.exists) {
@@ -627,6 +636,11 @@ class UserService {
       if (requiredIdx >= 0 && requiredIdx < storedIdx) {
         return requiredStep;
       }
+      if (isGenderLocked(userData) && storedStep == OnboardingSteps.gender) {
+        return requiredStep == OnboardingSteps.gender
+            ? OnboardingSteps.profile
+            : requiredStep;
+      }
       return storedStep;
     }
 
@@ -644,6 +658,9 @@ class UserService {
       case OnboardingSteps.completed:
         return OnboardingRouteResult(AppRoutes.home, gender);
       case OnboardingSteps.gender:
+        if (isGenderLocked(userData)) {
+          return const OnboardingRouteResult(AppRoutes.profileSetup);
+        }
         return const OnboardingRouteResult(AppRoutes.genderSelection);
       case OnboardingSteps.profile:
         return const OnboardingRouteResult(AppRoutes.profileSetup);

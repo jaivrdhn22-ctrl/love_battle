@@ -438,36 +438,12 @@ class _MyProfilePreviewScreenState extends State<MyProfilePreviewScreen>
           : _bioController.text.trim();
       final interests = _selectedInterests.toList()..sort();
 
-      final existingUserData = await _userService.getCurrentUserData();
-      final gender = currentGender.isNotEmpty
-          ? currentGender
-          : (existingUserData?['gender']?.toString() ?? 'female');
-      final interestedIn = existingUserData?['interestedIn']?.toString() ??
-          (gender.toLowerCase() == 'female' ? 'male' : 'female');
-      final campus = existingUserData?['campus']?.toString() ?? '';
-      final email =
-          user.email ?? existingUserData?['email']?.toString() ?? '';
-      final phone =
-          user.phoneNumber ?? existingUserData?['phone']?.toString() ?? '';
-      final photoUrl = cleanedPhotos.isNotEmpty
-          ? cleanedPhotos.first
-          : (existingUserData?['photoUrl']?.toString() ??
-              existingUserData?['profilePhotoUrl']?.toString() ??
-              '');
-
-      await _userService.saveUserProfile(
-        uid: FirebaseAuth.instance.currentUser!.uid,
+      await _userService.updateProfile(
         name: name,
-        email: email,
-        phone: phone,
-        gender: gender,
-        interestedIn: interestedIn,
-        campus: campus,
-        course: branch,
+        branch: branch,
         year: year,
         bio: bio,
         interests: interests,
-        photoUrl: photoUrl,
       );
 
       if (cleanedPhotos.isNotEmpty) {

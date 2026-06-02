@@ -28,6 +28,7 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
   final UserService _userService = UserService();
   String? _selectedGender = selectedGenderNotifier.value;
   bool _isLoading = false;
+  bool _genderLocked = false;
 
   @override
   bool get isLoadingActive => _isLoading;
@@ -90,6 +91,23 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
       _buttonController.value = 1.0;
     }
     unawaited(_userService.persistOnboardingStep(OnboardingSteps.gender));
+    unawaited(_loadLockedGender());
+  }
+
+  Future<void> _loadLockedGender() async {
+    try {
+      final userData = await _userService.getCurrentUserData();
+      if (!mounted || userData == null) return;
+      if (!UserService.isGenderLocked(userData)) return;
+
+      final locked = userData['gender']!.toString().toLowerCase().trim();
+      setState(() {
+        _genderLocked = true;
+        _selectedGender = locked;
+      });
+      setSelectedGender(locked);
+      _buttonController.forward();
+    } catch (_) {}
   }
 
   @override
@@ -100,6 +118,7 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
   }
 
   void _onGenderTap(String gender) {
+    if (_genderLocked) return;
     setState(() {
       _selectedGender = gender;
     });
@@ -129,12 +148,14 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
       }
 
       try {
-        await _userService.createOrUpdateUser(
-          uid: user.uid,
-          phoneNumber: user.phoneNumber ?? '',
-          email: user.email,
-          gender: _selectedGender!,
-        ).timeout(const Duration(seconds: 8));
+        if (!_genderLocked) {
+          await _userService.createOrUpdateUser(
+            uid: user.uid,
+            phoneNumber: user.phoneNumber ?? '',
+            email: user.email,
+            gender: _selectedGender!,
+          ).timeout(const Duration(seconds: 8));
+        }
 
         await FirebaseFirestore.instance
             .collection('users')
@@ -207,7 +228,9 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                'Select your gender to continue',
+                                _genderLocked
+                                    ? 'Your gender is set and cannot be changed'
+                                    : 'Select your gender to continue',
                                 textAlign: TextAlign.center,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   // ── STEP 2: textSecondary → onSurfaceVariant ─
@@ -219,14 +242,18 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
                                 label: 'Female',
                                 icon: Icons.female,
                                 isSelected: _selectedGender == 'female',
-                                onTap: () => _onGenderTap('female'),
+                                onTap: _genderLocked
+                                    ? () {}
+                                    : () => _onGenderTap('female'),
                               ),
                               const SizedBox(height: 20),
                               _GenderCard(
                                 label: 'Male',
                                 icon: Icons.male,
                                 isSelected: _selectedGender == 'male',
-                                onTap: () => _onGenderTap('male'),
+                                onTap: _genderLocked
+                                    ? () {}
+                                    : () => _onGenderTap('male'),
                               ),
                               const SizedBox(height: 32),
                             ],
@@ -278,17 +305,17 @@ class _GenderSelectionScreenState extends State<GenderSelectionScreen>
                       ),
 
                       const SizedBox(height: 16),
-                      FadeTransition(
-                        opacity: _fadeAnimation,
-                        child: Text(
-                          'You can always update this later in your profile.',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            // ── STEP 2: textSecondary → onSurfaceVariant ────────
-                            color: colorScheme.onSurfaceVariant,
+                      if (!_genderLocked)
+                        FadeTransition(
+                          opacity: _fadeAnimation,
+                          child: Text(
+                            'Gender cannot be changed after you continue.',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
-                      ),
                       const SizedBox(height: 16),
                     ],
                   ),
