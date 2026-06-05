@@ -912,7 +912,7 @@ class RecommendationService {
             ..sort((a, b) => b.visibilityScore.compareTo(a.visibilityScore));
           
           // Calculate top 60% threshold
-          final top60PercentCount = (sortedByVisibility.length * 0.6).ceil();
+          final top60PercentCount = (sortedByVisibility.length * 0.95).ceil();
           
           // Get top 60% visibility scores
           final top60Percent = sortedByVisibility.take(top60PercentCount).toList();
