@@ -1436,19 +1436,31 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
           .collection('chats')
           .doc(currentUid);
 
+      final myChatSnap = await myChatRef.get();
+      final myChatData = myChatSnap.data() ?? {};
+
       batch.set(
         myChatRef,
         {
           'isMatched': true,
           'isSparkPending': false,
+          'isIncomingKhat': false,
         },
         SetOptions(merge: true),
       );
+      // Sender may have no chat doc until acceptance — create it now.
       batch.set(
         theirChatRef,
         {
+          'otherUserId': currentUid,
+          'lastMessage': myChatData['lastMessage'] ?? '',
+          'lastMessageAt': myChatData['lastMessageAt'],
+          'serverLastMessageAt': myChatData['serverLastMessageAt'],
+          'isSpark': myChatData['isSpark'] ?? false,
           'isMatched': true,
           'isSparkPending': false,
+          'isIncomingKhat': false,
+          'unreadCount': 1,
         },
         SetOptions(merge: true),
       );

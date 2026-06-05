@@ -16,6 +16,7 @@ import '../../../shared/widgets/app_empty_state.dart';
 import '../../../shared/widgets/presence_indicator.dart';
 import '../../../shared/widgets/amor_loader.dart';
 import 'chat_detail_screen.dart';
+import 'khat_request_screen.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  DESIGN TOKENS — all tuning in one place
@@ -151,14 +152,15 @@ class _ChatsScreenState extends State<ChatsScreen>
                   final chats = snapshot.data ?? [];
                   final sparkChats = chats
                       .where((c) =>
-                          c['isSpark'] == true && c['isMatched'] == false)
+                          c['isSpark'] == true &&
+                          c['isMatched'] == false &&
+                          c['isIncomingKhat'] == true)
                       .toList();
                   final normalChats = chats
-                      .where((c) =>
-                          c['isSpark'] != true || c['isMatched'] == true)
+                      .where((c) => c['isMatched'] == true)
                       .toList();
 
-                  if (chats.isEmpty) {
+                  if (sparkChats.isEmpty && normalChats.isEmpty) {
                     return const AppEmptyState(
                       icon: Icons.chat_bubble_rounded,
                       title: 'No chats yet',
@@ -458,14 +460,14 @@ class _SparkSectionHeader extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('🔥', style: TextStyle(fontSize: 14)),
+              const Text('💌', style: TextStyle(fontSize: 14)),
               const SizedBox(width: 7),
               ShaderMask(
                 shaderCallback: (bounds) => const LinearGradient(
                   colors: [_DT.sparkA, _DT.sparkB],
                 ).createShader(bounds),
                 child: Text(
-                  'Spark Requests',
+                  'Khat Requests',
                   style: AppThemeKit.bodySmall(context).copyWith(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -626,11 +628,43 @@ class _ChatListItemState extends State<_ChatListItem>
               _pressController.reverse();
               HapticFeedback.lightImpact();
               widget.onTap();
-              AppNavigator.pushNamed(
-                context,
-                AppRoutes.chatDetail,
-                arguments: ChatDetailArgs(profile: profile),
-              );
+              if (widget.isSpark) {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => KhatRequestScreen(
+                      request: KhatRequest(
+                        senderId: profile.uid,
+                        senderName: profile.name,
+                        senderAvatarUrl: profile.primaryPhotoUrl.trim().isNotEmpty
+                            ? profile.primaryPhotoUrl.trim()
+                            : null,
+                        message: widget.lastMessage.isNotEmpty
+                            ? widget.lastMessage
+                            : '✨ Someone wrote you a Khat. Tap to read it.',
+                        sentAt: widget.lastMessageAt ?? DateTime.now(),
+                      ),
+                      onAccept: () {
+                        Navigator.of(context).pop();
+                        AppNavigator.pushNamed(
+                          context,
+                          AppRoutes.chatDetail,
+                          arguments: ChatDetailArgs(profile: profile),
+                        );
+                      },
+                      onIgnore: () async {
+                        await ChatService().ignoreSpark(profile.uid);
+                        if (context.mounted) Navigator.of(context).pop();
+                      },
+                    ),
+                  ),
+                );
+              } else {
+                AppNavigator.pushNamed(
+                  context,
+                  AppRoutes.chatDetail,
+                  arguments: ChatDetailArgs(profile: profile),
+                );
+              }
             },
             onTapCancel: () => _pressController.reverse(),
             child: _buildCard(context, avatarUrl, profile),

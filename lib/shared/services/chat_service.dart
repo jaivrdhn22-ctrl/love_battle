@@ -147,29 +147,32 @@ class ChatService {
           SetOptions(merge: true),
         );
         
-        // 2. Update sender's chat list with optimistic timestamp and match status
-        batch.set(
-          _firestore
-              .collection('userChats')
-              .doc(currentUid)
-              .collection('chats')
-              .doc(otherUserId),
-          {
-            'otherUserId': otherUserId,
-            'lastMessage': trimmedText,
-            'isSpark': isSpark,
-            'isSparkPending': isSpark && !isMatched,
-            // 🔥 THIS IS THE KEY: Both timestamps for instant UI + consistency
-            'lastMessageAt': clientNow,        // instant UI (optimistic)
-            'serverLastMessageAt': serverNow,  // eventual consistency
+        // 2. Update chat list entries.
+        // Pending Khats are receiver-only: sender must not see a chat thread.
+        final isPendingKhat = isSpark && !isMatched;
 
-            'unreadCount': 0,
-            'isMatched': isMatched, // ✅ Store match status in chat document
-          },
-          SetOptions(merge: true),
-        );
+        if (!isPendingKhat) {
+          batch.set(
+            _firestore
+                .collection('userChats')
+                .doc(currentUid)
+                .collection('chats')
+                .doc(otherUserId),
+            {
+              'otherUserId': otherUserId,
+              'lastMessage': trimmedText,
+              'isSpark': isSpark,
+              'isSparkPending': false,
+              'lastMessageAt': clientNow,
+              'serverLastMessageAt': serverNow,
+              'unreadCount': 0,
+              'isMatched': isMatched,
+            },
+            SetOptions(merge: true),
+          );
+        }
 
-        // 3. Update receiver's chat list with optimistic timestamp and match status
+        // 3. Receiver always gets the chat entry (incoming Khat or normal message).
         batch.set(
           _firestore
               .collection('userChats')
@@ -180,13 +183,12 @@ class ChatService {
             'otherUserId': currentUid,
             'lastMessage': trimmedText,
             'isSpark': isSpark,
-            'isSparkPending': isSpark && !isMatched,
-            // 🔥 SAME HERE: Both timestamps for instant UI + consistency
-            'lastMessageAt': clientNow,        // instant UI (optimistic)
-            'serverLastMessageAt': serverNow,  // eventual consistency
-
+            'isSparkPending': isPendingKhat,
+            'isIncomingKhat': isPendingKhat,
+            'lastMessageAt': clientNow,
+            'serverLastMessageAt': serverNow,
             'unreadCount': FieldValue.increment(1),
-            'isMatched': isMatched, // ✅ Store match status in chat document
+            'isMatched': isMatched,
           },
           SetOptions(merge: true),
         );
@@ -603,8 +605,26 @@ class ChatService {
             if (otherUserId == null || otherUserId.isEmpty) continue;
 
             // Use stored isMatched or check dynamically
-            final isMatched = data['isMatched'] as bool? ?? 
-                             await MatchService().areMatched(uid, otherUserId);
+            final isMatched = data['isMatched'] as bool? ??
+                await MatchService().areMatched(uid, otherUserId);
+            final isSpark = data['isSpark'] as bool? ?? false;
+            final isIncomingKhat = data['isIncomingKhat'] as bool? ?? false;
+
+            // Legacy: pending Khat entries created for senders before this flow.
+            if (isSpark && !isMatched && !isIncomingKhat) {
+              final sortedUids = [uid, otherUserId]..sort();
+              final chatId = '${sortedUids[0]}_${sortedUids[1]}';
+              final sparkSnap = await _messagesCollection
+                  .where('chatId', isEqualTo: chatId)
+                  .where('isSpark', isEqualTo: true)
+                  .limit(1)
+                  .get();
+              if (sparkSnap.docs.isNotEmpty) {
+                final from = sparkSnap.docs.first.data()['from'] as String?;
+                if (from == uid) continue;
+              }
+            }
+
             final lastMessageAt = data['lastMessageAt'] as Timestamp?;
 
             chats.add({
@@ -613,8 +633,10 @@ class ChatService {
               'lastMessageAt': lastMessageAt,
               'serverLastMessageAt': data['serverLastMessageAt'],
               'unreadCount': data['unreadCount'] ?? 0,
-              'isSpark': data['isSpark'] ?? false,
+              'isSpark': isSpark,
               'isMatched': isMatched,
+              'isIncomingKhat': isIncomingKhat ||
+                  (isSpark && !isMatched), // legacy receiver entries
             });
           }
 
