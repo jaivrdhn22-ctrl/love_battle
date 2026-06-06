@@ -76,11 +76,14 @@ class KhatRequestScreen extends StatefulWidget {
   /// Called when user taps Ignore — close request using existing logic here.
   final VoidCallback? onIgnore;
 
+  final bool embedInModal;
+
   const KhatRequestScreen({
     super.key,
     required this.request,
     this.onAccept,
     this.onIgnore,
+    this.embedInModal = false,
   });
 
   @override
@@ -280,7 +283,7 @@ class _KhatRequestScreenState extends State<KhatRequestScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _C.bg0,
+      backgroundColor: widget.embedInModal ? Colors.transparent : _C.bg0,
       body: Stack(
         fit: StackFit.expand,
         children: [

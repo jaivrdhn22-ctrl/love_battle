@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import '../../music/data/models/profile_music_model.dart' as music_model;
 import '../../music/services/audio_preload_manager.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:love_battle/features/chats/screens/khat_compose_screen.dart';
+import 'package:love_battle/features/chats/widgets/khat_modal_sheet.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/navigation/app_transitions.dart';
 import '../../../core/state/social_state.dart';
@@ -343,15 +343,10 @@ class HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    final message = await Navigator.push<String>(
+    final message = await showKhatComposeModal(
       context,
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => KhatComposeScreen(
-          recipientName: profile.name,
-          recipientPhotoUrl: profile.primaryPhotoUrl,
-        ),
-      ),
+      recipientName: profile.name,
+      recipientPhotoUrl: profile.primaryPhotoUrl,
     );
 
     if (message == null || message.isEmpty) return;

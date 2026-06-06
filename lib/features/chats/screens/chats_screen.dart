@@ -16,6 +16,7 @@ import '../../../shared/widgets/app_empty_state.dart';
 import '../../../shared/widgets/presence_indicator.dart';
 import '../../../shared/widgets/amor_loader.dart';
 import 'chat_detail_screen.dart';
+import '../widgets/khat_modal_sheet.dart';
 import 'khat_request_screen.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -629,34 +630,31 @@ class _ChatListItemState extends State<_ChatListItem>
               HapticFeedback.lightImpact();
               widget.onTap();
               if (widget.isSpark) {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => KhatRequestScreen(
-                      request: KhatRequest(
-                        senderId: profile.uid,
-                        senderName: profile.name,
-                        senderAvatarUrl: profile.primaryPhotoUrl.trim().isNotEmpty
-                            ? profile.primaryPhotoUrl.trim()
-                            : null,
-                        message: widget.lastMessage.isNotEmpty
-                            ? widget.lastMessage
-                            : '✨ Someone wrote you a Khat. Tap to read it.',
-                        sentAt: widget.lastMessageAt ?? DateTime.now(),
-                      ),
-                      onAccept: () {
-                        Navigator.of(context).pop();
-                        AppNavigator.pushNamed(
-                          context,
-                          AppRoutes.chatDetail,
-                          arguments: ChatDetailArgs(profile: profile),
-                        );
-                      },
-                      onIgnore: () async {
-                        await ChatService().ignoreSpark(profile.uid);
-                        if (context.mounted) Navigator.of(context).pop();
-                      },
-                    ),
+                showKhatRequestModal(
+                  context,
+                  request: KhatRequest(
+                    senderId: profile.uid,
+                    senderName: profile.name,
+                    senderAvatarUrl: profile.primaryPhotoUrl.trim().isNotEmpty
+                        ? profile.primaryPhotoUrl.trim()
+                        : null,
+                    message: widget.lastMessage.isNotEmpty
+                        ? widget.lastMessage
+                        : '✨ Someone wrote you a Khat. Tap to read it.',
+                    sentAt: widget.lastMessageAt ?? DateTime.now(),
                   ),
+                  onAccept: () {
+                    Navigator.of(context).pop();
+                    AppNavigator.pushNamed(
+                      context,
+                      AppRoutes.chatDetail,
+                      arguments: ChatDetailArgs(profile: profile),
+                    );
+                  },
+                  onIgnore: () async {
+                    await ChatService().ignoreSpark(profile.uid);
+                    if (context.mounted) Navigator.of(context).pop();
+                  },
                 );
               } else {
                 AppNavigator.pushNamed(
