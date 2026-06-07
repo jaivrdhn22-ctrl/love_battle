@@ -1156,31 +1156,31 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () {
-                          debugPrint("⚡ Spark tapped");
+                          debugPrint("💌 Khat/Spark tapped");
                           if (!_isAnimatingSwipe && widget.onSparkTap != null) {
                             widget.onSparkTap!();
                           }
                         },
                         child: Container(
-                          width: 52,
-                          height: 52,
+                          width: 78,  // Kept exact standard size footprint matching your layout scale
+                          height: 78,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            gradient: LinearGradient(
-                              colors: [Colors.pink, Colors.purple],
-                            ),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.pink.withOpacity(0.4),
-                                blurRadius: 16,
-                                offset: Offset(0, 6),
+                                color: const Color(0xFFFFAAA6).withValues(alpha: 0.45),
+                                blurRadius: 14,
+                                offset: const Offset(0, 5),
                               ),
                             ],
                           ),
-                          child: Icon(
-                            Icons.bolt_rounded,
-                            color: Colors.white,
-                            size: 28,
+                          // CRITICAL: Set padding to zero so your PNG covers the entire button space completely
+                          padding: EdgeInsets.zero,
+                          child: ClipOval(
+                            child: Image.asset(
+                              'assets/images/dove_khat.png',
+                              fit: BoxFit.cover, // Forces the PNG to stretch fully to fill the 52x52 circle boundary
+                            ),
                           ),
                         ),
                       ),
@@ -1218,7 +1218,6 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
                                   );
                                 },
                               ),
-
                             // Heart pulse
                             if (_showLike)
                               TweenAnimationBuilder<double>(
@@ -1603,40 +1602,86 @@ class _AmorButtonState extends State<_AmorButton>
   }
 }
 
-class _SparkTopButton extends StatelessWidget {
-  const _SparkTopButton({required this.onTap});
+/// The programmatic vector design drawing the exact dove shape and love envelope
+class _KhatDovePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paintWhite = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.fill;
 
-  final VoidCallback onTap;
+    final paintHeartRed = Paint()
+      ..color = const Color(0xFFFF4D6D) // Vibrant red accent for the tiny heart stamp
+      ..style = PaintingStyle.fill;
+
+    // ─── 1. DRAW DOVE BODY & WINGS ───
+    final dovePath = Path();
+    dovePath.moveTo(size.width * 0.25, size.height * 0.62);
+    
+    dovePath.cubicTo(
+      size.width * 0.28, size.height * 0.40,
+      size.width * 0.40, size.height * 0.25,
+      size.width * 0.48, size.height * 0.28,
+    );
+    dovePath.cubicTo(
+      size.width * 0.45, size.height * 0.38,
+      size.width * 0.42, size.height * 0.48,
+      size.width * 0.52, size.height * 0.48,
+    );
+    dovePath.cubicTo(
+      size.width * 0.60, size.height * 0.45,
+      size.width * 0.66, size.height * 0.48,
+      size.width * 0.72, size.height * 0.52,
+    );
+    dovePath.cubicTo(
+      size.width * 0.62, size.height * 0.64,
+      size.width * 0.48, size.height * 0.75,
+      size.width * 0.35, size.height * 0.72,
+    );
+    
+    // Smoothly close the path back to the starting point
+    dovePath.cubicTo(
+      size.width * 0.28, size.height * 0.71,
+      size.width * 0.23, size.height * 0.68,
+      size.width * 0.25, size.height * 0.62,
+    );
+    
+    canvas.drawPath(dovePath, paintWhite);
+
+    // ─── 2. DRAW THE KHAT / ENVELOPE CARD ───
+    final envelopePath = Path();
+    final double envLeft = size.width * 0.66;
+    final double envTop = size.height * 0.44;
+    final double envRight = size.width * 0.86;
+    final double envBottom = size.height * 0.58;
+
+    envelopePath.moveTo(envLeft, envTop);
+    envelopePath.lineTo(envRight, envTop);
+    envelopePath.lineTo(envRight, envBottom);
+    envelopePath.lineTo(envLeft, envBottom);
+    envelopePath.close();
+    canvas.drawPath(envelopePath, paintWhite);
+
+    // Subtle dark fold line on the card envelope for extra detail
+    final flapPaint = Paint()
+      ..color = const Color(0xFFE6D5FF).withValues(alpha: 0.6)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9;
+
+    canvas.drawLine(Offset(envLeft, envTop), Offset((envLeft + envRight) / 2, (envTop + envBottom) / 2), flapPaint);
+    canvas.drawLine(Offset(envRight, envTop), Offset((envLeft + envRight) / 2, (envTop + envBottom) / 2), flapPaint);
+
+    // ─── 3. DRAW MINI HEART BADGE ON THE ENVELOPE ───
+    final heartPath = Path();
+    final double hx = (envLeft + envRight) / 2;
+    final double hy = ((envTop + envBottom) / 2) + 1;
+    
+    heartPath.moveTo(hx, hy + 2);
+    heartPath.cubicTo(hx - 2.5, hy - 1.8, hx - 4, hy, hx, hy + 4.5);
+    heartPath.cubicTo(hx + 4, hy, hx + 2.5, hy - 1.8, hx, hy + 2);
+    canvas.drawPath(heartPath, paintHeartRed);
+  }
 
   @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: const LinearGradient(
-            colors: [
-              Colors.pink,
-              Colors.purple,
-            ],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.pink.withOpacity(0.4),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: const Icon(
-          Icons.flash_on,
-          color: Colors.white,
-          size: 22,
-        ),
-      ),
-    );
-  }
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

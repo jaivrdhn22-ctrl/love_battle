@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // COMPOSE PHASE STATE MACHINE
@@ -330,61 +331,6 @@ class _KhatComposeScreenState extends State<KhatComposeScreen>
     super.dispose();
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // BUILD
-  // ─────────────────────────────────────────────────────────────────────────
-  //
-  // THE FIX — why every previous attempt failed and what this does instead:
-  //
-  // PREVIOUS APPROACHES AND WHY THEY FAILED:
-  //
-  // ① resizeToAvoidBottomInset: false + AnimatedContainer spacer
-  //   The spacer is driven by setState → MediaQuery rebuild, which fires once
-  //   per keyboard frame. But AnimatedContainer starts its OWN 280ms animation
-  //   from whatever height it was at. As keyboard frames fire rapidly (every
-  //   ~16ms), the AnimatedContainer keeps restarting its animation from the
-  //   current position, creating a "chasing" effect that perpetually lags
-  //   behind the real keyboard. The paper is never fully above the keyboard.
-  //
-  // ② resizeToAvoidBottomInset: false + availableHeight math
-  //   mq.size.height is the FULL physical screen. Subtracting padding.top,
-  //   a hardcoded header height, and viewInsets.bottom gives a wrong value
-  //   because: (a) the header height varies by device, (b) SafeArea's bottom
-  //   padding overlaps with viewInsets on some Android OEMs, (c) the result
-  //   is applied to an AnimatedContainer which lags for the same reason as ①.
-  //
-  // ③ Transform.scale wrapping _LuxuryPaper
-  //   Transform.scale is POST-LAYOUT. The layout box is unchanged. Inside a
-  //   Stack(alignment: center), the child gets LOOSE constraints (0 to max).
-  //   SizedBox.expand resolves to the Stack's max size. When keyboard shrinks
-  //   the Stack, the layout box is correct but the paper's visual rendering
-  //   (scaled by 0.90 during animation) still occupies the full pre-keyboard
-  //   layout dimensions. Stack clips it. Nothing above the keyboard level was
-  //   actually controlling the paper's true layout size correctly.
-  //
-  // THE CORRECT SOLUTION:
-  //
-  // Use resizeToAvoidBottomInset: true on the Scaffold.
-  //
-  // This is the ONLY mechanism that is perfectly frame-synchronized with the
-  // OS keyboard animation. Flutter's Scaffold.resizeToAvoidBottomInset
-  // internally uses the same viewInsets that MediaQuery exposes, but it
-  // applies them to the body's BoxConstraints BEFORE layout — meaning the
-  // body's height shrinks at exactly the same rate as the keyboard rises,
-  // with zero lag, on every platform, on every device size.
-  //
-  // The challenge: the atmospheric background (Layer 0) must stay full-screen
-  // even when the body shrinks. Solution: move it OUTSIDE the Scaffold body
-  // into a Stack that wraps the entire Scaffold. The background is
-  // IgnorePointer + Positioned.fill so it covers the full screen behind
-  // the Scaffold. The Scaffold itself has a transparent background so its
-  // body's resize is visible, and the background shows through.
-  //
-  // The result: when the keyboard appears, the Scaffold body shrinks from
-  // the bottom by exactly the keyboard height, pushing everything up in
-  // perfect sync. The atmospheric background stays behind, full-screen.
-  // No animation controllers for keyboard. No spacers. No math. No lag.
-
   @override
   Widget build(BuildContext context) {
     final mq        = MediaQuery.of(context);
@@ -392,14 +338,9 @@ class _KhatComposeScreenState extends State<KhatComposeScreen>
 
     return PopScope(
       canPop: _phase != _ComposePhase.sending,
-      // Outer Stack: background fills full screen, Scaffold sits on top.
-      // The Scaffold's body will resize when the keyboard appears; the
-      // background does not — it always fills the screen behind everything.
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // ── Layer 0: Full-screen atmospheric background (never resizes) ──
-          // IgnorePointer ensures touches pass through to the Scaffold.
           IgnorePointer(
             child: RepaintBoundary(
               child: _AtmosphericBg(
@@ -408,37 +349,18 @@ class _KhatComposeScreenState extends State<KhatComposeScreen>
               ),
             ),
           ),
-
-          // ── Layer 1: Scaffold (resizes with keyboard) ────────────────────
           Scaffold(
-            // false: Scaffold resizes its body when keyboard appears.
-            // This is the OS-synchronized resize — zero lag, works on all
-            // devices. The body shrinks from the bottom by exactly
-            // viewInsets.bottom pixels, pushing content up in perfect sync
-            // with the keyboard animation.
             resizeToAvoidBottomInset: false,
-            // Transparent so the background Stack layer shows through.
             backgroundColor: Colors.transparent,
             body: SafeArea(
               child: Column(
                 children: [
-                  // Header — fixed, never scrolls
                   _ComposeHeader(
                     recipientName: widget.recipientName,
                     onBack: (_phase == _ComposePhase.sending)
                         ? null
                         : () => Navigator.of(context).pop(),
                   ),
-
-                  // Content — Expanded fills exactly:
-                  //   (Scaffold body height after keyboard resize)
-                  //   minus (SafeArea top padding)
-                  //   minus (header height)
-                  //
-                  // When keyboard appears, Scaffold body shrinks → this
-                  // Expanded shrinks → paper shrinks → send button stays
-                  // visible → everything is always above the keyboard.
-                  // Perfect. No arithmetic. No lag.
                   Expanded(
                     child: (_phase == _ComposePhase.sealed ||
                             _phase == _ComposePhase.opening)
@@ -769,10 +691,6 @@ class _RecipientPreview extends StatelessWidget {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // WRITING / SENDING STATE
-//
-// Lives inside Expanded which is itself inside the Scaffold body that resizes
-// with the keyboard. No keyboard math here. No spacers. No viewInsets reads.
-// The Expanded simply gets smaller when the keyboard is up — that's it.
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _WritingOrSendingState extends StatelessWidget {
@@ -844,13 +762,10 @@ class _WritingOrSendingState extends StatelessWidget {
 
         return Column(
           children: [
-            // Paper / envelope zone fills all space above the send button.
             Expanded(
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-
-                  // ── Writing paper ──────────────────────────────────────
                   if (paperVisible)
                     SlideTransition(
                       position: isSending
@@ -888,8 +803,6 @@ class _WritingOrSendingState extends StatelessWidget {
                         ),
                       ),
                     ),
-
-                  // ── Send-sequence envelope ─────────────────────────────
                   if (envVisible)
                     SlideTransition(
                       position: envFly,
@@ -925,10 +838,6 @@ class _WritingOrSendingState extends StatelessWidget {
                 ],
               ),
             ),
-
-            // Send button — always below the paper, always above the keyboard
-            // because the Scaffold body has already been resized to exclude
-            // the keyboard area.
             if (!isSending)
               AnimatedOpacity(
                 opacity:  fieldReveal.value,
@@ -954,12 +863,7 @@ class _WritingOrSendingState extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// LUXURY PAPER
-//
-// Fills the tight constraints given by its parent Stack (which fills Expanded).
-// Stack(alignment: center) gives loose constraints, so we use SizedBox.expand
-// to force the paper to fill the full available space.
-// Internal SingleChildScrollView scrolls content that overflows.
+// LUXURY PAPER WITH DECKLE EDGE DESIGN CUT
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _LuxuryPaper extends StatelessWidget {
@@ -1003,46 +907,32 @@ class _LuxuryPaper extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),
         child: RepaintBoundary(
           child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(6),
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft, end: Alignment.bottomRight,
-                colors: [_K.paper0, _K.paper1],
-              ),
+            decoration: const BoxDecoration(
               boxShadow: [
-                BoxShadow(color: _K.gold.withOpacity(0.22),
-                    blurRadius: 44, spreadRadius: 2),
-                BoxShadow(color: Colors.black.withOpacity(0.40),
-                    blurRadius: 60, offset: const Offset(0, 18)),
-                BoxShadow(color: Colors.white.withOpacity(0.50),
-                    blurRadius: 0, offset: const Offset(0, -1)),
+                BoxShadow(
+                  color: Colors.black45,
+                  blurRadius: 32,
+                  offset: Offset(0, 16),
+                ),
               ],
-              border: Border.all(
-                  color: _K.gold.withOpacity(0.48), width: 1.0),
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(6),
+            child: ClipPath(
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  // Static paper texture — never repaints
                   const _PaperTexture(),
-
-                  // Scrollable content
                   SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
                     padding: EdgeInsets.fromLTRB(
+                      isCompact ? 22 : 26,
+                      isCompact ? 24 : 30,
+                      isCompact ? 22 : 26,
                       isCompact ? 20 : 24,
-                      isCompact ? 20 : 24,
-                      isCompact ? 20 : 24,
-                      isCompact ? 18 : 22,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-
-                        // Recipient avatar
                         FadeTransition(
                           opacity: avatarReveal,
                           child: SlideTransition(
@@ -1057,18 +947,12 @@ class _LuxuryPaper extends StatelessWidget {
                             ),
                           ),
                         ),
-
                         SizedBox(height: isCompact ? 14 : 18),
-
-                        // Gold divider
                         FadeTransition(
                           opacity: dividerReveal,
                           child: const _GoldRule(),
                         ),
-
-                        SizedBox(height: isCompact ? 13 : 16),
-
-                        // "Dear {name},"
+                        SizedBox(height: isCompact ? 14 : 18),
                         FadeTransition(
                           opacity: salutationReveal,
                           child: SlideTransition(
@@ -1078,20 +962,15 @@ class _LuxuryPaper extends StatelessWidget {
                             ).animate(salutationReveal),
                             child: Text(
                               'Dear $recipientName,',
-                              style: TextStyle(
-                                fontFamily:    'Georgia',
-                                fontSize:      isCompact ? 14.5 : 15.5,
-                                fontStyle:     FontStyle.italic,
-                                color:         _K.inkFaint,
-                                letterSpacing: 0.3,
+                              style: GoogleFonts.msMadi(
+                                fontSize: isCompact ? 26 : 30,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF4A3F35),
                               ),
                             ),
                           ),
                         ),
-
-                        SizedBox(height: isCompact ? 10 : 12),
-
-                        // Writing area
+                        SizedBox(height: isCompact ? 6 : 8),
                         FadeTransition(
                           opacity: fieldReveal,
                           child: _StationeryTextField(
@@ -1101,10 +980,7 @@ class _LuxuryPaper extends StatelessWidget {
                             isCompact: isCompact,
                           ),
                         ),
-
                         SizedBox(height: isCompact ? 12 : 16),
-
-                        // Sign-off + char counter
                         FadeTransition(
                           opacity: fieldReveal,
                           child: Row(
@@ -1113,24 +989,22 @@ class _LuxuryPaper extends StatelessWidget {
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('With warmth,',
-                                      style: TextStyle(
-                                        fontFamily:    'Georgia',
-                                        fontSize:      isCompact ? 11.5 : 12.5,
-                                        fontStyle:     FontStyle.italic,
-                                        color:         _K.inkFaint,
-                                        letterSpacing: 0.25,
-                                      )),
-                                  const SizedBox(height: 2),
-                                  Text(senderName,
-                                      style: const TextStyle(
-                                        fontFamily:    'Georgia',
-                                        fontSize:      15,
-                                        fontStyle:     FontStyle.italic,
-                                        fontWeight:    FontWeight.w600,
-                                        color:         Color(0xFF9B3A5C),
-                                        letterSpacing: 0.3,
-                                      )),
+                                  Text(
+                                    'With warmth,',
+                                    style: GoogleFonts.msMadi(
+                                      fontSize: isCompact ? 18 : 22,
+                                      color: const Color(0xFF706050),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    senderName,
+                                    style: GoogleFonts.msMadi(
+                                      fontSize: isCompact ? 26 : 30,
+                                      fontWeight: FontWeight.bold,
+                                      color: const Color(0xFF8B254C),
+                                    ),
+                                  ),
                                 ],
                               ),
                               const Spacer(),
@@ -1144,6 +1018,7 @@ class _LuxuryPaper extends StatelessWidget {
                   ),
                 ],
               ),
+              clipper: _TornPaperClipper(),
             ),
           ),
         ),
@@ -1200,7 +1075,7 @@ class _PaperRecipientHeader extends StatelessWidget {
                 style: TextStyle(
                   fontFamily:    'Georgia',
                   fontSize:      isCompact ? 17 : 19,
-                  fontWeight:    FontWeight.w700,
+                  fontWeight: FontWeight.w700,
                   color:         _K.ink,
                   letterSpacing: 0.15,
                 )),
@@ -1219,7 +1094,7 @@ class _PaperRecipientHeader extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// STATIONERY TEXT FIELD
+// STATIONERY TEXT FIELD — FORCED PARCHMENT SYNC FOR BOTH DARK/LIGHT INHERITANCE
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _StationeryTextField extends StatelessWidget {
@@ -1228,43 +1103,63 @@ class _StationeryTextField extends StatelessWidget {
   final bool                  enabled;
   final bool                  isCompact;
   const _StationeryTextField({
-    required this.ctrl, required this.focus,
-    required this.enabled, required this.isCompact,
+    required this.ctrl, 
+    required this.focus, 
+    required this.enabled, 
+    required this.isCompact,
   });
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller:         ctrl,
-      focusNode:          focus,
-      enabled:            enabled,
-      maxLength:          150,
-      maxLines:           null,
-      minLines:           isCompact ? 4 : 6,
-      keyboardType:       TextInputType.multiline,
-      textCapitalization: TextCapitalization.sentences,
-      cursorColor:        _K.wax0,
-      cursorWidth:        1.4,
-      cursorRadius:       const Radius.circular(2),
-      style: const TextStyle(
-        fontFamily: 'Georgia', fontSize: 16, height: 1.90,
-        color: _K.ink, letterSpacing: 0.15,
-      ),
-      decoration: InputDecoration(
-        hintText: 'Pour your heart onto the page…',
-        hintStyle: const TextStyle(
-          fontFamily: 'Georgia', fontSize: 15,
-          fontStyle: FontStyle.italic, color: _K.inkHint,
-          height: 1.90, letterSpacing: 0.2,
+    const inkColor = Color(0xFF2C1F14);
+    const cursorColor = Color(0xFFB83253);
+
+    return Theme(
+      data: Theme.of(context).copyWith(
+        textSelectionTheme: TextSelectionThemeData(
+          cursorColor: cursorColor,
+          selectionColor: cursorColor.withValues(alpha: 0.18),
+          selectionHandleColor: cursorColor,
         ),
-        border:         InputBorder.none,
-        enabledBorder:  InputBorder.none,
-        focusedBorder:  InputBorder.none,
-        counterText:    '',
-        isDense:        true,
-        contentPadding: EdgeInsets.symmetric(vertical: isCompact ? 2 : 4),
       ),
-      inputFormatters: [LengthLimitingTextInputFormatter(150)],
+      child: TextField(
+        controller:         ctrl,
+        focusNode:          focus,
+        enabled:            enabled,
+        maxLength:          150,
+        maxLines:           null,
+        minLines:           isCompact ? 4 : 5,
+        keyboardType:       TextInputType.multiline,
+        textCapitalization: TextCapitalization.sentences,
+        cursorColor:        cursorColor,
+        cursorWidth:        1.2,
+        style: GoogleFonts.msMadi(
+          fontSize: isCompact ? 24 : 27, 
+          height: 1.2, 
+          color: inkColor.withValues(alpha: 0.9), 
+          fontWeight: FontWeight.w600, 
+          letterSpacing: 0.2,
+        ),
+        decoration: InputDecoration(
+          filled:         true,
+          fillColor:      Colors.transparent,
+          hintText:       'Pour your heart onto the page…',
+          hintStyle: GoogleFonts.msMadi(
+            fontSize: isCompact ? 24 : 27, 
+            fontStyle: FontStyle.italic, 
+            color: const Color(0xFF9C8A78).withValues(alpha: 0.65), 
+            height: 1.2,
+          ),
+          border:         InputBorder.none,
+          enabledBorder:  InputBorder.none,
+          focusedBorder:  InputBorder.none,
+          disabledBorder: InputBorder.none,
+          counterText:    '',
+          isDense:        true,
+          contentPadding: EdgeInsets.symmetric(vertical: isCompact ? 2 : 4),
+        ),
+        inputFormatters: [LengthLimitingTextInputFormatter(150)],
+      ),
     );
   }
 }
@@ -1282,17 +1177,20 @@ class _StationeryCounter extends StatelessWidget {
   Widget build(BuildContext context) {
     final nearLimit = count >= limit - 20;
     final atLimit   = count >= limit;
-    final color = atLimit
-        ? _K.rose
-        : nearLimit
-            ? _K.inkFaint
-            : _K.inkHint.withOpacity(0.65);
+    
+    final Color textColor = atLimit 
+        ? const Color(0xFFE8709A) 
+        : nearLimit 
+            ? const Color(0xFF8C7060) 
+            : const Color(0xFFB89A84).withValues(alpha: 0.65);
 
     return AnimatedDefaultTextStyle(
       duration: const Duration(milliseconds: 200),
       style: TextStyle(
-        fontFamily: 'Georgia', fontSize: 11,
-        fontStyle: FontStyle.italic, color: color,
+        fontFamily: 'Georgia', 
+        fontSize: 11, 
+        fontStyle: FontStyle.italic, 
+        color: textColor, 
         letterSpacing: 0.5,
       ),
       child: Text('$count / $limit'),
@@ -1448,7 +1346,7 @@ class _ParticlePainter extends CustomPainter {
                cy + math.sin(p.angle) * p.dist * t),
         p.size * (1 - t * 0.4),
         Paint()
-          ..color      = p.color.withOpacity(0.85 * fade)
+          ..color      = p.color.withValues(alpha: 0.85 * fade)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5),
       );
     }
@@ -1493,7 +1391,7 @@ class _EnvelopeWidget extends StatelessWidget {
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                  colors: [Colors.black.withOpacity(0.10), Colors.transparent],
+                  colors: [Colors.black.withValues(alpha: 0.10), Colors.transparent],
                 ),
               ),
             ),
@@ -1531,17 +1429,17 @@ class _EnvelopeBody extends StatelessWidget {
           colors: [_K.paper0, _K.paper1],
         ),
         boxShadow: [
-          BoxShadow(color: _K.gold.withOpacity(0.22),
+          BoxShadow(color: _K.gold.withValues(alpha: 0.22),
               blurRadius: 36, spreadRadius: 1, offset: const Offset(0, 10)),
-          BoxShadow(color: Colors.black.withOpacity(0.32),
+          BoxShadow(color: Colors.black.withValues(alpha: 0.32),
               blurRadius: 60, offset: const Offset(0, 24)),
-          BoxShadow(color: Colors.white.withOpacity(0.35),
+          BoxShadow(color: Colors.white.withValues(alpha: 0.35),
               blurRadius: 0, offset: const Offset(0, -1)),
         ],
       ),
       foregroundDecoration: BoxDecoration(
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: _K.gold.withOpacity(0.55), width: 1.0),
+        border: Border.all(color: _K.gold.withValues(alpha: 0.55), width: 1.0),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(4),
@@ -1558,7 +1456,7 @@ class _EnvelopeFoldPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
     final faint = Paint()
-      ..color = _K.paperFold.withOpacity(0.28)
+      ..color = _K.paperFold.withValues(alpha: 0.28)
       ..strokeWidth = 0.7
       ..style = PaintingStyle.stroke;
     canvas.drawLine(Offset(0, s.height),
@@ -1566,7 +1464,7 @@ class _EnvelopeFoldPainter extends CustomPainter {
     canvas.drawLine(Offset(s.width, s.height),
         Offset(s.width / 2, s.height * 0.48), faint);
     final grain = Paint()
-      ..color = _K.paperFold.withOpacity(0.06)
+      ..color = _K.paperFold.withValues(alpha: 0.06)
       ..strokeWidth = 0.5;
     for (var i = 0; i < 8; i++) {
       final y = s.height * 0.55 + i * 10.0;
@@ -1609,11 +1507,11 @@ class _FlapPainter extends CustomPainter {
         colors: [Color(0xFFF0E4D4), _K.paper1],
       ).createShader(Rect.fromLTWH(0, 0, s.width, s.height));
     final border = Paint()
-      ..color = _K.gold.withOpacity(0.60)
+      ..color = _K.gold.withValues(alpha: 0.60)
       ..strokeWidth = 1.0
       ..style = PaintingStyle.stroke;
     final shadow = Paint()
-      ..color = Colors.black.withOpacity(0.08)
+      ..color = Colors.black.withValues(alpha: 0.08)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
     final path = Path()
       ..moveTo(0, 0)
@@ -1652,13 +1550,13 @@ class _WaxSeal extends StatelessWidget {
               colors: [Color.lerp(_K.wax0, _K.wax1, t)!, _K.wax2],
             ),
             boxShadow: [
-              BoxShadow(color: _K.waxShadow.withOpacity(0.55),
+              BoxShadow(color: _K.waxShadow.withValues(alpha: 0.55),
                   blurRadius: 14, spreadRadius: 1),
-              BoxShadow(color: _K.gold.withOpacity(0.15 + 0.15 * t),
+              BoxShadow(color: _K.gold.withValues(alpha: 0.15 + 0.15 * t),
                   blurRadius: 8),
             ],
             border: Border.all(
-                color: _K.goldLight.withOpacity(0.35 + 0.25 * t), width: 1),
+                color: _K.goldLight.withValues(alpha: 0.35 + 0.25 * t), width: 1),
           ),
           child: const Center(
             child: Text('خ',
@@ -1674,7 +1572,7 @@ class _WaxSeal extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PAPER TEXTURE — static, never repaints
+// PAPER TEXTURE — WITH BURNED RADIAL SHADING AND ORGANIC PARTICLES
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _PaperTexture extends StatelessWidget {
@@ -1690,20 +1588,52 @@ class _PaperTexturePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size s) {
+    final rect = Offset.zero & s;
+
+    // 1. Core Parchment Tone Surface
+    final paperPaint = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Color(0xFFFAF4E8),
+          Color(0xFFF3E8D4),
+          Color(0xFFEADCC3),
+        ],
+      ).createShader(rect);
+    canvas.drawRect(rect, paperPaint);
+
+    // 2. Notebook Rule lines mapping handwriting configurations
     final rule = Paint()
-      ..color = _K.paperFold.withOpacity(0.065)
+      ..color = const Color(0xFFCCAA80).withValues(alpha: 0.065)
       ..strokeWidth = 0.5;
     for (var i = 0; i < 40; i++) {
-      final y = 24.0 + i * 20.0;
-      if (y > s.height) break;
-      canvas.drawLine(Offset(0, y), Offset(s.width, y), rule);
+      final y = 142.0 + i * 32.5; 
+      if (y > s.height - 40) break;
+      canvas.drawLine(Offset(20, y), Offset(s.width - 20, y), rule);
     }
+
+    // 3. Radial Vignette Scorched Edge Frame Shading
+    final burnPaint = Paint()
+      ..shader = RadialGradient(
+        center: Alignment.center,
+        radius: 0.88,
+        colors: [
+          Colors.transparent,
+          const Color(0x125C4030),
+          const Color(0x753A2010),
+        ],
+        stops: const [0.55, 0.84, 1.0],
+      ).createShader(rect);
+    canvas.drawRect(rect, burnPaint);
+
+    // 4. Fine Organic Parchment Fiber Specks
     final speck = Paint()..style = PaintingStyle.fill;
     for (var i = 0; i < 150; i++) {
-      speck.color = Color.fromRGBO(160, 120, 80, _rng.nextDouble() * 0.055);
+      speck.color = const Color(0x0F5C4030).withValues(alpha: _rng.nextDouble() * 0.04);
       canvas.drawCircle(
         Offset(_rng.nextDouble() * s.width, _rng.nextDouble() * s.height),
-        _rng.nextDouble() * 0.8,
+        _rng.nextDouble() * 1.4,
         speck,
       );
     }
@@ -1711,6 +1641,47 @@ class _PaperTexturePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PaperTexturePainter o) => false;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MATHEMATICAL DECKLE CUT FRAME CLIPPER
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _TornPaperClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    final path = Path();
+    final random = math.Random(42);
+
+    void drawTornEdge(Offset start, Offset end, int segments) {
+      final dx = (end.dx - start.dx) / segments;
+      final dy = (end.dy - start.dy) / segments;
+
+      for (int i = 1; i <= segments; i++) {
+        final targetX = start.dx + (dx * i);
+        final targetY = start.dy + (dy * i);
+        double deviation = (random.nextDouble() - 0.5) * 1.9;
+        
+        if (dx == 0) {
+          path.lineTo(targetX + deviation, targetY);
+        } else {
+          path.lineTo(targetX, targetY + deviation);
+        }
+      }
+    }
+
+    path.moveTo(2, 2);
+    drawTornEdge(const Offset(2, 2), Offset(size.width - 2, 2), 65);
+    drawTornEdge(Offset(size.width - 2, 2), Offset(size.width - 2, size.height - 2), 85);
+    drawTornEdge(Offset(size.width - 2, size.height - 2), Offset(2, size.height - 2), 65);
+    drawTornEdge(Offset(2, size.height - 2), const Offset(2, 2), 85);
+    path.close();
+
+    return path;
+  }
+
+  @override
+  bool shouldReclip(_TornPaperClipper oldClipper) => false;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1726,23 +1697,23 @@ class _GoldRule extends StatelessWidget {
       children: [
         Expanded(child: Container(height: 0.7,
             decoration: BoxDecoration(gradient: LinearGradient(
-                colors: [Colors.transparent, _K.gold.withOpacity(0.55)])))),
+                colors: [Colors.transparent, _K.gold.withValues(alpha: 0.55)])))),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 9),
           child: Row(children: [
             Icon(Icons.diamond_outlined, size: 7,
-                color: _K.gold.withOpacity(0.70)),
+                color: _K.gold.withValues(alpha: 0.70)),
             const SizedBox(width: 5),
             Icon(Icons.favorite_rounded, size: 9,
-                color: const Color(0xFFC05070).withOpacity(0.65)),
+                color: const Color(0xFFC05070).withValues(alpha: 0.65)),
             const SizedBox(width: 5),
             Icon(Icons.diamond_outlined, size: 7,
-                color: _K.gold.withOpacity(0.70)),
+                color: _K.gold.withValues(alpha: 0.70)),
           ]),
         ),
         Expanded(child: Container(height: 0.7,
             decoration: BoxDecoration(gradient: LinearGradient(
-                colors: [_K.gold.withOpacity(0.55), Colors.transparent])))),
+                colors: [_K.gold.withValues(alpha: 0.55), Colors.transparent])))),
       ],
     );
   }
@@ -1761,7 +1732,7 @@ class _OrnamentalRule extends StatelessWidget {
         _FadeLine(rtl: true),
         const SizedBox(width: 8),
         Icon(Icons.favorite_rounded, size: 7,
-            color: _K.roseMid.withOpacity(0.55)),
+            color: _K.roseMid.withValues(alpha: 0.55)),
         const SizedBox(width: 8),
         _FadeLine(rtl: false),
       ],
@@ -1779,8 +1750,8 @@ class _FadeLine extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: rtl
-                ? [Colors.transparent, Colors.white.withOpacity(0.22)]
-                : [Colors.white.withOpacity(0.22), Colors.transparent],
+                ? [Colors.transparent, Colors.white.withValues(alpha: 0.22)]
+                : [Colors.white.withValues(alpha: 0.22), Colors.transparent],
           ),
         ),
       );
