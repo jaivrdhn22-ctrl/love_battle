@@ -356,18 +356,16 @@ class HomeScreenState extends State<HomeScreen> {
     final success = await ChatService().sendMessage(
       profile.id,
       message,
+      context: context,
       isSpark: true,
     );
 
     if (!success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("You can't send a Khat right now"),
-        ),
-      );
+      
       return;
+    
     }
-
+    _swipeKey.currentState?.triggerLikeFromOutside();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

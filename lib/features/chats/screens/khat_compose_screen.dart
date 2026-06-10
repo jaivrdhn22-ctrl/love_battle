@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../shared/services/chat_service.dart';
+import '../../premium/services/paywall_service.dart';
+import '../../premium/services/premium_service.dart';
+
 enum _ComposePhase { sealed, opening, writing, sending }
 
 class _K {
@@ -11,16 +15,16 @@ class _K {
   static const lavender  = Color(0xFFB06ED4);
   static const gold      = Color(0xFFD4AF6A);
   static const goldLight = Color(0xFFE8CC8A);
-  static const paper0    = Color(0xFFF8F1E7);
-  static const paper1    = Color(0xFFF4ECE1);
-  static const paperFold = Color(0xFFCCAA80);
-  static const wax0      = Color(0xFFD4506A);
-  static const wax1      = Color(0xFFE06888);
-  static const wax2      = Color(0xFF7A1528);
-  static const waxShadow = Color(0xFF8B1A30);
+  static const paper0    = Color(0xFFFBF9F4);
+  static const paper1    = Color(0xFFF5F1E6);
+  static const paperFold = Color(0xFFD9CBBA);
+  static const wax0      = Color(0xFFD9425A);
+  static const wax1      = Color(0xFFE5536D);
+  static const wax2      = Color(0xFF8C182A);
+  static const waxShadow = Color(0xFF4A0512);
   
-  // 🖋️ Classic Indian Royal Blue Ink color
-  static const classicBlueInk = Color(0xFF1A4593); 
+  // 🖋️ Premium Deep Charcoal Ink to match the editorial reference photo style
+  static const charcoalInk = Color(0xFF2D2824); 
 }
 
 class KhatComposeScreen extends StatefulWidget {
@@ -45,12 +49,17 @@ class _KhatComposeScreenState extends State<KhatComposeScreen> with TickerProvid
   static const int _charLimit = 150;
   _ComposePhase _phase = _ComposePhase.sealed;
 
+  // ✨ Real Quota Management
+  int remainingKhats = 0;
+  int maxKhats = 3;
+  bool _quotaLoaded = false;
+
   final TextEditingController _ctrl  = TextEditingController();
   final FocusNode             _focus = FocusNode();
   int _charCount = 0;
 
   late final AnimationController _envLifecycleCtrl;
-  late final AnimationController _sendCtrl; // Dedicated controller for seamless flight sequence
+  late final AnimationController _sendCtrl; 
   late final AnimationController _shimmerCtrl;
 
   late final Animation<double> _flapOpenAnim;
@@ -58,7 +67,6 @@ class _KhatComposeScreenState extends State<KhatComposeScreen> with TickerProvid
   late final Animation<double> _paperRiseAnim;
   late final Animation<double> _paperFadeAnim;
   
-  // Send flight animations
   late final Animation<Offset> _envelopeFlyAnim;
   late final Animation<double> _envelopeFadeAnim;
   late final Animation<double> _particleBurstAnim;
@@ -72,13 +80,11 @@ class _KhatComposeScreenState extends State<KhatComposeScreen> with TickerProvid
       duration: const Duration(milliseconds: 2200),
     );
 
-    // Dedicated send controller for total sequential control
     _sendCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
     );
 
-    // Forward Open Sequence Config
     _sealFadeAnim = Tween<double>(begin: 1.0, end: 0.0).animate(
       CurvedAnimation(parent: _envLifecycleCtrl, curve: const Interval(0.0, 0.15, curve: Curves.easeOut)),
     );
@@ -92,7 +98,6 @@ class _KhatComposeScreenState extends State<KhatComposeScreen> with TickerProvid
       CurvedAnimation(parent: _envLifecycleCtrl, curve: const Interval(0.45, 0.65, curve: Curves.easeOut)),
     );
 
-    // Pure Flight & Fade Sequence - Initialized exactly once now!
     _envelopeFlyAnim = Tween<Offset>(begin: Offset.zero, end: const Offset(0.0, -2.5)).animate(
       CurvedAnimation(parent: _sendCtrl, curve: Curves.easeInCubic),
     );
@@ -108,6 +113,25 @@ class _KhatComposeScreenState extends State<KhatComposeScreen> with TickerProvid
     )..repeat(reverse: true);
 
     _ctrl.addListener(_onTextChanged);
+    _loadQuota();
+  }
+
+  Future<void> _loadQuota() async {
+    try {
+      final remaining = await ChatService().getRemainingSparks();
+      final isPremium = PremiumService.instance.isPremium;
+      if (mounted) {
+        setState(() {
+          remainingKhats = remaining;
+          maxKhats = isPremium ? 10 : 3;
+          _quotaLoaded = true;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _quotaLoaded = true);
+      }
+    }
   }
 
   void _onTextChanged() {
@@ -117,6 +141,13 @@ class _KhatComposeScreenState extends State<KhatComposeScreen> with TickerProvid
 
   Future<void> _openEnvelope() async {
     if (_phase != _ComposePhase.sealed) return;
+
+    final canSend = await ChatService().canSendSpark();
+    if (!canSend) {
+      PaywallService.instance.showForDirectMessage();
+      return;
+    }
+
     HapticFeedback.mediumImpact();
     setState(() => _phase = _ComposePhase.opening);
 
@@ -147,14 +178,9 @@ class _KhatComposeScreenState extends State<KhatComposeScreen> with TickerProvid
     await Future.delayed(const Duration(milliseconds: 200));
     
     setState(() => _phase = _ComposePhase.sending);
-    
-    // Snappy closing timing adjustment
     _envLifecycleCtrl.duration = const Duration(milliseconds: 1200);
     
-    // STEP 1: Exact opposite sequence (Letter sinks completely, then the triangle flap flips closed)
     await _envLifecycleCtrl.reverse();
-    
-    // STEP 2: Envelope smoothly flies away up off the screen with a particle burst
     await _sendCtrl.forward();
     
     if (mounted) {
@@ -203,7 +229,7 @@ class _KhatComposeScreenState extends State<KhatComposeScreen> with TickerProvid
                 child: FadeTransition(
                   opacity: _envelopeFadeAnim,
                   child: Container(
-                    width: envW,
+                    width: double.infinity,
                     height: envH + flapH + (envH * 0.70),
                     alignment: Alignment.bottomCenter,
                     child: Stack(
@@ -211,37 +237,52 @@ class _KhatComposeScreenState extends State<KhatComposeScreen> with TickerProvid
                       clipBehavior: Clip.none,
                       children: [
                         
-                        // LAYER 1: Envelope Deep Pocket Base Background
-                        _EnvelopeBaseContainer(width: envW, height: envH),
+                        // LAYER 1: Envelope Pocket Base Background
+                        Positioned(
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          child: Center(
+                            child: _EnvelopeBaseContainer(width: envW, height: envH),
+                          ),
+                        ),
 
-                        // LAYER 2: Articulating Closing Top Flap
+                        // LAYER 2: Envelope Flap
                         Positioned(
                           bottom: envH - 2,
-                          child: _EnvelopeArticulatedFlap(
-                            width: envW,
-                            flapH: flapH,
-                            progress: currentFlapFactor,
+                          left: 0,
+                          right: 0,
+                          child: Center(
+                            child: _EnvelopeArticulatedFlap(
+                              width: envW,
+                              flapH: flapH,
+                              progress: currentFlapFactor,
+                            ),
                           ),
                         ),
 
                         // LAYER 3: Luxury Paper Page Document
                         Positioned(
                           bottom: 0,
-                          child: Transform.translate(
-                            offset: Offset(0, paperOffsetY),
-                            child: Opacity(
-                              opacity: currentPaperVisibility,
-                              child: SizedBox(
-                                width: envW - 12,
-                                height: envH + (envH * 0.65),
-                                child: _LuxuryPaper(
-                                  recipientName: widget.recipientName,
-                                  senderName: widget.senderName,
-                                  ctrl: _ctrl,
-                                  focus: _focus,
-                                  charCount: _charCount,
-                                  charLimit: _charLimit,
-                                  enabled: _phase == _ComposePhase.writing,
+                          left: 0,
+                          right: 0,
+                          child: Center(
+                            child: Transform.translate(
+                              offset: Offset(0, paperOffsetY),
+                              child: Opacity(
+                                opacity: currentPaperVisibility,
+                                child: SizedBox(
+                                  width: envW - 12,
+                                  height: envH + (envH * 0.65),
+                                  child: _LuxuryPaper(
+                                    recipientName: widget.recipientName,
+                                    senderName: widget.senderName,
+                                    ctrl: _ctrl,
+                                    focus: _focus,
+                                    charCount: _charCount,
+                                    charLimit: _charLimit,
+                                    enabled: _phase == _ComposePhase.writing,
+                                  ),
                                 ),
                               ),
                             ),
@@ -249,36 +290,68 @@ class _KhatComposeScreenState extends State<KhatComposeScreen> with TickerProvid
                         ),
 
                         // LAYER 4: Foreground Pocket Overlap
-                        _EnvelopeFrontPocketOverlay(width: envW, height: envH),
+                        Positioned(
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          child: Center(
+                            child: _EnvelopeFrontPocketOverlay(width: envW, height: envH),
+                          ),
+                        ),
 
-                        // LAYER 4.5: Fixed Send Button on Bottom Part of Envelope
+                        // LAYER 4.5: Action Button
                         if (_phase == _ComposePhase.writing)
                           Positioned(
                             bottom: 16,
-                            right: 16,
-                            child: _MiniSendActionRow(
-                              enabled: _canSend,
-                              onPressed: _handleSend,
+                            left: 0,
+                            right: 0,
+                            child: Center(
+                              child: SizedBox(
+                                width: envW,
+                                child: Align(
+                                  alignment: Alignment.bottomRight,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(right: 16),
+                                    child: _MiniSendActionRow(
+                                      enabled: _canSend,
+                                      onPressed: _handleSend,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
 
-                        // LAYER 5: Wax Seal Stamp Trigger Base
+                        // LAYER 5: Royal Heart Wax Seal Stamp Trigger
                         Positioned(
-                          bottom: envH * 0.5 - 24,
-                          child: Opacity(
-                            opacity: currentSealOpacity.clamp(0.0, 1.0),
-                            child: GestureDetector(
-                              onTap: _openEnvelope,
-                              child: _WaxSeal(shimmer: _shimmerCtrl.view),
+                          bottom: envH * 0.5 - 27,
+                          left: 0,
+                          right: 0,
+                          child: Center(
+                            child: Opacity(
+                              opacity: currentSealOpacity.clamp(0.0, 1.0),
+                              child: GestureDetector(
+                                onTap: _openEnvelope,
+                                child: _WaxSeal(shimmer: _shimmerCtrl.view),
+                              ),
                             ),
                           ),
                         ),
 
-                        // LAYER 6: Spark Burst Particle FX overlay
+                        // LAYER 6: Particle FX Overlay
                         if (_phase == _ComposePhase.sending && _particleBurstAnim.value > 0)
-                          Positioned.fill(
-                            child: IgnorePointer(
-                              child: _GoldenParticleBurst(progress: _particleBurstAnim.value),
+                          Positioned(
+                            bottom: 0,
+                            left: 0,
+                            right: 0,
+                            child: Center(
+                              child: SizedBox(
+                                width: envW,
+                                height: envH,
+                                child: IgnorePointer(
+                                  child: _GoldenParticleBurst(progress: _particleBurstAnim.value),
+                                ),
+                              ),
                             ),
                           ),
 
@@ -341,6 +414,20 @@ class _KhatComposeScreenState extends State<KhatComposeScreen> with TickerProvid
                                     ),
                                   ),
                                 ],
+                              ),
+                            ),
+                          ),
+
+                        // LAYER 8: PREMIUM QUOTA BADGE
+                        if ((_phase == _ComposePhase.sealed || _phase == _ComposePhase.opening) && _quotaLoaded)
+                          Positioned(
+                            top: 0,
+                            right: 0,
+                            child: Opacity(
+                              opacity: _sealFadeAnim.value.clamp(0.0, 1.0),
+                              child: _KhatQuotaBadge(
+                                remainingKhats: remainingKhats,
+                                maxKhats: maxKhats,
                               ),
                             ),
                           ),
@@ -524,7 +611,7 @@ class _LuxuryPaper extends StatelessWidget {
       decoration: const BoxDecoration(
         boxShadow: [
           BoxShadow(
-            color: Color(0x40000000),
+            color: Color(0x33000000),
             blurRadius: 16,
             offset: Offset(0, 4),
           ),
@@ -537,19 +624,19 @@ class _LuxuryPaper extends StatelessWidget {
           children: [
             const _PaperTextureSurface(),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 90),
+              padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Dear $recipientName,',
-                    style: GoogleFonts.caveat(
-                      fontSize: 28,
+                    'Hey $recipientName,',
+                    style: GoogleFonts.playfairDisplay(
+                      fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      color: _K.classicBlueInk,
+                      color: _K.charcoalInk,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 18),
                   Expanded(
                     child: _StationeryTextField(
                       ctrl: ctrl,
@@ -557,20 +644,9 @@ class _LuxuryPaper extends StatelessWidget {
                       enabled: enabled,
                     ),
                   ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text('With warmth,', style: GoogleFonts.caveat(fontSize: 18, color: _K.classicBlueInk.withValues(alpha: 0.7))),
-                          Text(senderName, style: GoogleFonts.caveat(fontSize: 26, fontWeight: FontWeight.bold, color: _K.classicBlueInk)),
-                        ],
-                      ),
-                      _StationeryCounter(count: charCount, limit: charLimit),
-                    ],
+                  Align(
+                    alignment: Alignment.bottomRight,
+                    child: _StationeryCounter(count: charCount, limit: charLimit),
                   ),
                 ],
               ),
@@ -599,20 +675,21 @@ class _StationeryTextField extends StatelessWidget {
       maxLines: null,
       keyboardType: TextInputType.multiline,
       textCapitalization: TextCapitalization.sentences,
-      cursorColor: _K.classicBlueInk,
-      style: GoogleFonts.caveat(
-        fontSize: 24,
-        height: 1.2,
-        color: _K.classicBlueInk,
+      cursorColor: _K.charcoalInk,
+      style: GoogleFonts.playfairDisplay(
+        fontSize: 18,
+        height: 1.4,
+        color: _K.charcoalInk,
         fontWeight: FontWeight.w600,
       ),
       decoration: InputDecoration(
-        hintText: 'Pour your heart onto the page…',
+        hintText: 'i saw you in H block the other day...',
         filled: false, 
         fillColor: Colors.transparent,
-        hintStyle: GoogleFonts.caveat(
-          fontSize: 24,
-          color: _K.classicBlueInk.withValues(alpha: 0.35),
+        hintStyle: GoogleFonts.playfairDisplay(
+          fontSize: 18,
+          color: _K.charcoalInk.withValues(alpha: 0.35),
+          fontStyle: FontStyle.italic,
         ),
         border: InputBorder.none,
         focusedBorder: InputBorder.none,
@@ -655,7 +732,11 @@ class _StationeryCounter extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       '$count / $limit',
-      style: TextStyle(fontFamily: 'Georgia', fontSize: 11, fontStyle: FontStyle.italic, color: _K.classicBlueInk.withValues(alpha: 0.6)),
+      style: GoogleFonts.playfairDisplay(
+        fontSize: 11, 
+        fontStyle: FontStyle.italic, 
+        color: _K.charcoalInk.withValues(alpha: 0.5),
+      ),
     );
   }
 }
@@ -677,18 +758,21 @@ class _PaperTexturePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
     final rect = Offset.zero & s;
+    
+    // Smooth ivory/cream background gradient to resemble the premium page surface
     final paperPaint = Paint()
       ..shader = const LinearGradient(
-        begin: Alignment.topLeft, end: Alignment.bottomRight,
-        colors: [Color(0xFFFAF4E8), Color(0xFFF3E8D4), Color(0xFFEADCC3)],
+        begin: Alignment.topCenter, end: Alignment.bottomCenter,
+        colors: [Color(0xFFFAF7F0), Color(0xFFF4EFE3)],
       ).createShader(rect);
     canvas.drawRect(rect, paperPaint);
 
+    // Vignette shadowing around the paper perimeter for organic depth
     final burnPaint = Paint()
       ..shader = RadialGradient(
-        center: Alignment.center, radius: 0.9,
-        colors: [Colors.transparent, const Color(0x085C4030), const Color(0x603A2010)],
-        stops: const [0.6, 0.85, 1.0],
+        center: Alignment.center, radius: 0.95,
+        colors: [Colors.transparent, const Color(0x025C4030), const Color(0x123A2010)],
+        stops: const [0.55, 0.85, 1.0],
       ).createShader(rect);
     canvas.drawRect(rect, burnPaint);
   }
@@ -736,27 +820,84 @@ class _WaxSeal extends StatelessWidget {
     return AnimatedBuilder(
       animation: shimmer,
       builder: (_, __) {
-        final t = shimmer.value;
-        return Container(
-          width: 48, height: 48,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: RadialGradient(
-              center: Alignment(-0.2 + 0.1 * t, -0.2 + 0.1 * t),
-              colors: [Color.lerp(_K.wax0, _K.wax1, t)!, _K.wax2],
-            ),
-            boxShadow: [
-              BoxShadow(color: _K.waxShadow.withValues(alpha: 0.6), blurRadius: 10, spreadRadius: 1),
-            ],
-            border: Border.all(color: _K.goldLight.withValues(alpha: 0.4), width: 1),
-          ),
-          child: const Center(
-            child: Text('خ', style: TextStyle(fontSize: 20, color: Colors.white, fontFamily: 'Georgia', fontWeight: FontWeight.bold)),
-          ),
+        return CustomPaint(
+          size: const Size(54, 52),
+          painter: _HeartWaxSealPainter(shimmer.value),
         );
       },
     );
   }
+}
+
+class _HeartWaxSealPainter extends CustomPainter {
+  final double t;
+  _HeartWaxSealPainter(this.t);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double w = size.width;
+    final double h = size.height;
+
+    Path calculateHeartPath(Rect rect) {
+      final double width = rect.width;
+      final double height = rect.height;
+      final double left = rect.left;
+      final double top = rect.top;
+
+      final path = Path();
+      path.moveTo(left + width / 2, top + height * 0.23);
+      path.cubicTo(left + width * 0.12, top - height * 0.02, left, top + height * 0.38, left + width / 2, top + height * 0.92);
+      path.cubicTo(left + width, top + height * 0.38, left + width * 0.88, top - height * 0.02, left + width / 2, top + height * 0.23);
+      path.close();
+      return path;
+    }
+
+    // 1. Organic Drop Shadow
+    final shadowPaint = Paint()
+      ..color = _K.waxShadow.withValues(alpha: 0.45)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
+    canvas.drawPath(calculateHeartPath(const Offset(0, 3.5) & size), shadowPaint);
+
+    // 2. Real Wax Base Gradient Blend
+    final basePaint = Paint()
+      ..shader = RadialGradient(
+        center: Alignment(-0.15 + 0.05 * t, -0.2 + 0.05 * t),
+        radius: 0.8,
+        colors: [
+          Color.lerp(_K.wax0, _K.wax1, t)!,
+          _K.wax2,
+          _K.waxShadow,
+        ],
+      ).createShader(Offset.zero & size);
+    canvas.drawPath(calculateHeartPath(Offset.zero & size), basePaint);
+
+    // 3. Ornate Sculpted Rim
+    final rimPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.8
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFF37B92), Color(0xFF630B19)],
+      ).createShader(Offset.zero & size);
+    canvas.drawPath(calculateHeartPath(Rect.fromLTWH(3.5, 3.5, w - 7, h - 7)), rimPaint);
+
+    // 4. Detailed Filigree/Inner Embossing Inner Border Accent
+    final detailPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0
+      ..color = const Color(0x88FF99AC);
+    canvas.drawPath(calculateHeartPath(Rect.fromLTWH(8, 8, w - 16, h - 16)), detailPaint);
+    
+    // 5. Central Intricate Stamp Accent
+    final centerStampPaint = Paint()
+      ..color = const Color(0x3A000000)
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(Offset(w / 2, h * 0.44), 2.5, centerStampPaint);
+  }
+
+  @override
+  bool shouldRepaint(_HeartWaxSealPainter oldDelegate) => oldDelegate.t != t;
 }
 
 class _GoldenParticleBurst extends StatelessWidget {
@@ -804,4 +945,86 @@ class _ParticlePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ParticlePainter old) => old.progress != progress;
+}
+
+class _KhatQuotaBadge extends StatelessWidget {
+  final int remainingKhats;
+  final int maxKhats;
+
+  const _KhatQuotaBadge({
+    required this.remainingKhats,
+    required this.maxKhats,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isOut = remainingKhats <= 0;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: _K.goldLight.withValues(alpha: 0.35),
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.15),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (isOut) ...[
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('✨ ', style: TextStyle(fontSize: 12)),
+                Text(
+                  'Upgrade For More Khats',
+                  style: GoogleFonts.cinzel(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: _K.goldLight,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ],
+            ),
+          ] else ...[
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('✉️ ', style: TextStyle(fontSize: 12)),
+                Text(
+                  '$remainingKhats / $maxKhats Left',
+                  style: GoogleFonts.cinzel(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: _K.goldLight,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Resets Monthly',
+              style: GoogleFonts.playfairDisplay(
+                fontSize: 9,
+                color: Colors.white60,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }

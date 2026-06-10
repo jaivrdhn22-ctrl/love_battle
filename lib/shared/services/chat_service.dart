@@ -83,6 +83,11 @@ class ChatService {
 
     final isFirstMessage = existingMessages.docs.isEmpty;
     if (isSpark && !isFirstMessage) {
+      if (context != null && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Already sent a Khat to this user')),
+        );
+      }
       return false; // Prevent fake sparks after first message
     }
 
@@ -96,8 +101,18 @@ class ChatService {
       // Race-condition guard: check if a spark was already written to this
       // specific pair (handles rapid double-tap or multi-device edge case).
       final alreadySent = await hasSparkAlreadySent(otherUserId);
-      if (alreadySent) return false;
 
+      if (alreadySent) {
+        if (context != null && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Already sent a Khat to this user'),
+            ),
+          );
+        }
+        return false;
+      }
+      
       // Quota check: free users get exactly 1 total spark.
       final canSend = await canSendSpark(otherUserId);
       if (!canSend) {
