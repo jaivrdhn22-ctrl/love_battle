@@ -28,6 +28,7 @@ import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/chat_service.dart';
 import '../../../shared/services/like_service.dart';
 import '../../../shared/services/match_service.dart';
+import '../../../shared/services/feed_memory_service.dart';
 import '../../../shared/services/recommendation_service.dart';
 import '../../../shared/services/user_service.dart';
 import '../../../shared/services/algorithm_score_service.dart';
@@ -215,13 +216,17 @@ class HomeScreenState extends State<HomeScreen> {
       if (isFemale) {
         final recommended = await _recommendationService.getRecommendedForFemale(limit: 6);
         final allProfiles = await _recommendationService.getAllVerifiedMales();
-        
+
         final recommendedIds = recommended.map((p) => p.id).toSet();
         final others = allProfiles.where((p) => !recommendedIds.contains(p.id)).toList();
-        
+        final combined = [...recommended, ...others];
+        final filtered = await FeedMemoryService.instance.applyFeedMemory(combined);
+
         setState(() {
-          _recommendedProfiles = recommended;
-          _profiles = others;
+          _recommendedProfiles =
+              filtered.where((p) => recommendedIds.contains(p.id)).toList();
+          _profiles =
+              filtered.where((p) => !recommendedIds.contains(p.id)).toList();
           _isLoading = false;
         });
         
@@ -231,8 +236,9 @@ class HomeScreenState extends State<HomeScreen> {
         });
       } else {
         final profiles = await _recommendationService.getVerifiedFemales();
+        final filtered = await FeedMemoryService.instance.applyFeedMemory(profiles);
         setState(() {
-          _profiles = profiles;
+          _profiles = filtered;
           _isLoading = false;
         });
         
@@ -799,6 +805,7 @@ class _FullScreenSwipeViewState extends State<_FullScreenSwipeView>
       _processLikeInBackground(profile);
     } else {
       socialState.pass(profile);
+      FeedMemoryService.instance.recordPass(profile.id).catchError((_) {});
       if (mounted) {
         setState(() => _isProcessingLike = false);
       }

@@ -5,6 +5,7 @@ import 'match_service.dart';
 import 'chat_service.dart';
 import 'algorithm_score_service.dart';
 import 'algorithm_behavior_service.dart';
+import 'feed_memory_service.dart';
 
 /// Service for managing likes in Firestore
 class LikeService {
@@ -47,8 +48,6 @@ class LikeService {
           likeSaved = true; // Like already exists, continue to check for match
           break;
         }
-
-        // Save like with retry
         await _likesCollection.doc(docId).set({
           'fromUid': currentUid,
           'toUid': targetUid,
@@ -76,7 +75,7 @@ class LikeService {
         behaviorService.evaluateSelectivity(currentUid).catchError((_) {
           // Fail-safe: silently ignore errors
         });
-        
+
         likeSaved = true; // Success
       } catch (e) {
         attempts++;
@@ -93,6 +92,8 @@ class LikeService {
     if (!likeSaved) {
       return;
     }
+
+    FeedMemoryService.instance.recordLike(targetUid).catchError((_) {});
 
     // Check for mutual like (match) - with retry
     try {
