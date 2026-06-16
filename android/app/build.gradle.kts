@@ -32,7 +32,7 @@ android {
         applicationId = "com.amor.lovebattle"
         minSdk = flutter.minSdkVersion
         targetSdk = 36
-        versionCode = 13
+        versionCode = 14
         versionName = "1.0.3"
     }
 

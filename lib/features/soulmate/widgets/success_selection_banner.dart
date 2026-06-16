@@ -31,6 +31,7 @@ class _SuccessSelectionBannerState extends State<SuccessSelectionBanner>
   late final AnimationController _entryController;
   late final AnimationController _likeBreathController;
   late final AnimationController _sweepController;
+  
   late final Animation<Offset> _entryOffsetAnimation;
   late final Animation<double> _entryFadeAnimation;
   late final Animation<double> _likeBreathScaleAnimation;
@@ -43,62 +44,50 @@ class _SuccessSelectionBannerState extends State<SuccessSelectionBanner>
   @override
   void initState() {
     super.initState();
+    
     _entryController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 350),
+      duration: const Duration(milliseconds: 400),
     );
+    
+    // FIX 1: Changed Curves.fromLinearToEaseOut to Curves.linearToEaseOut
     _entryOffsetAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.15),
+      begin: const Offset(0, 0.12),
       end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _entryController,
-        curve: Curves.easeOutCubic,
-      ),
-    );
-    _entryFadeAnimation = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(
-        parent: _entryController,
-        curve: Curves.easeOutCubic,
-      ),
+    ).animate(CurvedAnimation(parent: _entryController, curve: Curves.linearToEaseOut));
+
+    _entryFadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _entryController, curve: Curves.easeOut),
     );
 
     _glowController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 3600),
-      lowerBound: 0.0,
-      upperBound: 1.0,
+      duration: const Duration(milliseconds: 2400),
     )..repeat(reverse: true);
 
     _likeBreathController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2000),
+      duration: const Duration(milliseconds: 1600),
     )..repeat();
+
     _likeBreathScaleAnimation = TweenSequence<double>([
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.03, end: 1.06)
-            .chain(CurveTween(curve: Curves.easeInOut)),
+        tween: Tween<double>(begin: 1.0, end: 1.04).chain(CurveTween(curve: Curves.easeInOut)),
         weight: 50,
       ),
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.06, end: 1.03)
-            .chain(CurveTween(curve: Curves.easeInOut)),
+        tween: Tween<double>(begin: 1.04, end: 1.0).chain(CurveTween(curve: Curves.easeInOut)),
         weight: 50,
       ),
     ]).animate(_likeBreathController);
 
     _sweepController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 4600),
+      duration: const Duration(milliseconds: 3200),
     )..repeat();
-    _sweepPositionAnimation = Tween<double>(
-      begin: -1.35,
-      end: 1.35,
-    ).animate(
-      CurvedAnimation(
-        parent: _sweepController,
-        curve: Curves.easeInOut,
-      ),
+
+    _sweepPositionAnimation = Tween<double>(begin: -1.5, end: 1.5).animate(
+      CurvedAnimation(parent: _sweepController, curve: Curves.easeInOut),
     );
 
     _entryController.forward();
@@ -121,443 +110,327 @@ class _SuccessSelectionBannerState extends State<SuccessSelectionBanner>
   }
 
   void _updateScale(_BannerAction action, bool isPressed) {
-    final targetScale = isPressed ? 0.97 : 1.0;
     setState(() {
-      if (action == _BannerAction.view) {
-        _viewButtonScale = targetScale;
-      } else if (action == _BannerAction.like) {
-        _likeButtonScale = targetScale;
-      } else {
-        _passButtonScale = targetScale;
+      final target = isPressed ? 0.95 : 1.0;
+      switch (action) {
+        case _BannerAction.view:
+          _viewButtonScale = target;
+          break;
+        case _BannerAction.like:
+          _likeButtonScale = target;
+          break;
+        case _BannerAction.pass:
+          _passButtonScale = target;
+          break;
       }
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: Listenable.merge([
-        _glowController,
-        _likeBreathController,
-        _sweepController,
-      ]),
-      builder: (context, child) {
-        final glowOpacity = 0.04 + (_glowController.value * 0.04);
-        return FadeTransition(
-          opacity: _entryFadeAnimation,
-          child: SlideTransition(
-            position: _entryOffsetAnimation,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppUI.r28),
-              child: Stack(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(28),
+    return FadeTransition(
+      opacity: _entryFadeAnimation,
+      child: SlideTransition(
+        position: _entryOffsetAnimation,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppUI.r28),
+          child: Stack(
+            children: [
+              // Core Card Content Layout
+              AnimatedBuilder(
+                animation: _glowController,
+                builder: (context, child) {
+                  final glowRadius = 16.0 + (_glowController.value * 12.0);
+                  final glowAlpha = 0.03 + (_glowController.value * 0.05);
+                  
+                  return Container(
+                    padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          AppThemeKit.rosePinkLight.withOpacity(0.26),
-                          Colors.white.withOpacity(0.96),
+                          AppThemeKit.rosePinkLight.withOpacity(0.25),
+                          Colors.white.withOpacity(0.98),
                         ],
                       ),
                       borderRadius: BorderRadius.circular(AppUI.r28),
                       border: Border.all(
-                        color: Colors.white.withOpacity(0.44),
+                        color: Colors.white.withOpacity(0.6),
                         width: 1.5,
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: AppThemeKit.rosePink.withOpacity(glowOpacity),
-                          blurRadius: 24,
-                          spreadRadius: 0.8,
+                          color: AppThemeKit.rosePink.withOpacity(glowAlpha),
+                          blurRadius: glowRadius,
+                          spreadRadius: 0.5,
                           offset: const Offset(0, 4),
                         ),
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.09),
-                          blurRadius: 18,
-                          spreadRadius: 0,
-                          offset: const Offset(0, 7),
+                          color: Colors.black.withOpacity(0.06),
+                          blurRadius: 16,
+                          offset: const Offset(0, 8),
                         ),
                       ],
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
+                    child: child,
+                  );
+                },
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildHeader(context),
+                    const SizedBox(height: 24),
+                    _buildActionRow(context),
+                  ],
+                ),
+              ),
+              
+              // Animated Shimmer Sweep Effect (Isolated to its own layer for performance)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: RepaintBoundary(
+                    child: AnimatedBuilder(
+                      animation: _sweepPositionAnimation,
+                      builder: (context, _) {
+                        return Transform.translate(
+                          offset: Offset(_sweepPositionAnimation.value * MediaQuery.sizeOf(context).width, 0),
+                          child: FractionallySizedBox(
+                            widthFactor: 0.4,
+                            child: Container(
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
                                   colors: [
-                                    AppThemeKit.lavender,
-                                    AppThemeKit.rosePink,
+                                    Colors.transparent,
+                                    Colors.white.withOpacity(0.12),
+                                    Colors.transparent,
                                   ],
                                 ),
-                                shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color:
-                                        AppThemeKit.lavender.withOpacity(0.12),
-                                    blurRadius: 28,
-                                    spreadRadius: 1,
-                                  ),
-                                ],
-                              ),
-                              child: const Icon(
-                                Icons.auto_awesome_rounded,
-                                color: Colors.white,
-                                size: 20,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '✨ Someone from your universe',
-                                    style: AppThemeKit.headlineSmall(context).copyWith(
-                                      color: AppThemeKit.textPrimary
-                                          .withOpacity(0.98),
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.3,
-                                      height: 1.2,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    'You found someone special',
-                                    style: AppThemeKit.bodyMedium(context).copyWith(
-                                      color: AppThemeKit.textSecondary
-                                          .withOpacity(0.74),
-                                      fontWeight: FontWeight.w500,
-                                      letterSpacing: 0.2,
-                                      height: 1.3,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 28),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: [
-                            Expanded(
-                              child: AnimatedScale(
-                                duration: const Duration(milliseconds: 120),
-                                scale: _viewButtonScale,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(18),
-                                    border: Border.all(
-                                      color:
-                                          AppThemeKit.lavender.withOpacity(0.36),
-                                      width: 1.2,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color:
-                                            AppThemeKit.lavender.withOpacity(
-                                          0.05,
-                                        ),
-                                        blurRadius: 16,
-                                        offset: const Offset(0, 3),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Material(
-                                    color: Colors.transparent,
-                                    child: InkWell(
-                                      onTap: () => _handleViewProfile(context),
-                                      onTapDown: (_) =>
-                                          _updateScale(_BannerAction.view, true),
-                                      onTapUp: (_) =>
-                                          _updateScale(_BannerAction.view, false),
-                                      onTapCancel: () =>
-                                          _updateScale(_BannerAction.view, false),
-                                      borderRadius: BorderRadius.circular(18),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 16,
-                                          vertical: 16,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          borderRadius:
-                                              BorderRadius.circular(18),
-                                          gradient: LinearGradient(
-                                            begin: Alignment.topLeft,
-                                            end: Alignment.bottomRight,
-                                            colors: [
-                                              Colors.white.withOpacity(0.23),
-                                              Colors.white.withOpacity(0.08),
-                                            ],
-                                          ),
-                                        ),
-                                        child: Opacity(
-                                          opacity: 0.65,
-                                          child: Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                Icons.person_outline_rounded,
-                                                size: 18,
-                                                color: AppThemeKit.lavender,
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Flexible(
-                                                child: Text(
-                                                  'View',
-                                                  style: TextStyle(
-                                                    color: AppThemeKit.lavender,
-                                                    fontWeight: FontWeight.w700,
-                                                    fontSize: 14,
-                                                    letterSpacing: 0.2,
-                                                  ),
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Transform.scale(
-                                scale: _likeBreathScaleAnimation.value,
-                                child: AnimatedScale(
-                                  duration: const Duration(milliseconds: 120),
-                                  scale: _likeButtonScale,
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                        colors: [
-                                          AppThemeKit.rosePink,
-                                          Color(0xFFE85C8F),
-                                        ],
-                                      ),
-                                      borderRadius: BorderRadius.circular(18),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: AppThemeKit.rosePink
-                                              .withOpacity(0.28),
-                                          blurRadius: 24,
-                                          spreadRadius: 0.6,
-                                          offset: const Offset(0, 7),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Material(
-                                      color: Colors.transparent,
-                                      child: InkWell(
-                                        onTap: widget.onLike,
-                                        onTapDown: (_) => _updateScale(
-                                          _BannerAction.like,
-                                          true,
-                                        ),
-                                        onTapUp: (_) => _updateScale(
-                                          _BannerAction.like,
-                                          false,
-                                        ),
-                                        onTapCancel: () => _updateScale(
-                                          _BannerAction.like,
-                                          false,
-                                        ),
-                                        borderRadius: BorderRadius.circular(18),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 16,
-                                            vertical: 16,
-                                          ),
-                                          child: Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              const Icon(
-                                                Icons.favorite_rounded,
-                                                size: 18,
-                                                color: Colors.white,
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Flexible(
-                                                child: Text(
-                                                  'Like',
-                                                  style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontWeight: FontWeight.w700,
-                                                    fontSize: 14,
-                                                    letterSpacing: 0.2,
-                                                  ),
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: AnimatedScale(
-                                duration: const Duration(milliseconds: 120),
-                                scale: _passButtonScale,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(18),
-                                    border: Border.all(
-                                      color: AppThemeKit.textSecondary
-                                          .withOpacity(0.29),
-                                      width: 1.2,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withOpacity(0.05),
-                                        blurRadius: 14,
-                                        offset: const Offset(0, 3),
-                                        spreadRadius: 0,
-                                      ),
-                                    ],
-                                  ),
-                                  child: Material(
-                                    color: Colors.transparent,
-                                    child: InkWell(
-                                      onTap: widget.onPass,
-                                      onTapDown: (_) =>
-                                          _updateScale(_BannerAction.pass, true),
-                                      onTapUp: (_) =>
-                                          _updateScale(_BannerAction.pass, false),
-                                      onTapCancel: () =>
-                                          _updateScale(_BannerAction.pass, false),
-                                      borderRadius: BorderRadius.circular(18),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 16,
-                                          vertical: 16,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          borderRadius:
-                                              BorderRadius.circular(18),
-                                          gradient: LinearGradient(
-                                            begin: Alignment.topLeft,
-                                            end: Alignment.bottomRight,
-                                            colors: [
-                                              Colors.white.withOpacity(0.18),
-                                              Colors.white.withOpacity(0.05),
-                                            ],
-                                          ),
-                                        ),
-                                        child: Opacity(
-                                          opacity: 0.65,
-                                          child: Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                Icons.close_rounded,
-                                                size: 18,
-                                                color: AppThemeKit.textSecondary,
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Flexible(
-                                                child: Text(
-                                                  'Pass',
-                                                  style: TextStyle(
-                                                    color: AppThemeKit
-                                                        .textSecondary,
-                                                    fontWeight: FontWeight.w700,
-                                                    fontSize: 14,
-                                                    letterSpacing: 0.2,
-                                                  ),
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: IgnorePointer(
-                      child: Container(
-                        height: 1.2,
-                        color: Colors.white.withOpacity(0.25),
-                      ),
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: Transform.translate(
-                        offset: Offset(
-                          _sweepPositionAnimation.value *
-                              MediaQuery.of(context).size.width,
-                          0,
-                        ),
-                        child: FractionallySizedBox(
-                          widthFactor: 0.45,
-                          alignment: Alignment.center,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  Colors.transparent,
-                                  Colors.white.withOpacity(0.06),
-                                  Colors.transparent,
-                                ],
                               ),
                             ),
                           ),
-                        ),
-                      ),
+                        );
+                      },
                     ),
                   ),
-                ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [AppThemeKit.lavender, AppThemeKit.rosePink],
+            ),
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: AppThemeKit.lavender.withOpacity(0.2),
+                blurRadius: 16,
+              ),
+            ],
+          ),
+          child: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 20),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '✨ Someone from your universe',
+                style: AppThemeKit.headlineSmall(context).copyWith(
+                  color: AppThemeKit.textPrimary.withOpacity(0.95),
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                  height: 1.2,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'You found someone special',
+                style: AppThemeKit.bodyMedium(context).copyWith(
+                  color: AppThemeKit.textSecondary.withOpacity(0.8),
+                  fontWeight: FontWeight.w500,
+                  fontSize: 13,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildActionRow(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: [
+        // View Action
+        Expanded(
+          child: AnimatedScale(
+            duration: const Duration(milliseconds: 100),
+            scale: _viewButtonScale,
+            child: _CustomBannerButton(
+              onTap: () => _handleViewProfile(context),
+              onTapDown: () => _updateScale(_BannerAction.view, true),
+              onTapUp: () => _updateScale(_BannerAction.view, false),
+              borderColor: AppThemeKit.lavender.withOpacity(0.3),
+              backgroundColor: Colors.white.withOpacity(0.6),
+              icon: Icons.person_outline_rounded,
+              iconColor: AppThemeKit.lavender,
+              label: 'View',
+              textColor: AppThemeKit.lavender,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        
+        // Like Action (Breathing Animation isolated cleanly)
+        Expanded(
+          child: AnimatedScale(
+            duration: const Duration(milliseconds: 100),
+            scale: _likeButtonScale,
+            child: AnimatedBuilder(
+              animation: _likeBreathScaleAnimation,
+              builder: (context, child) => Transform.scale(
+                scale: _likeBreathScaleAnimation.value,
+                child: child,
+              ),
+              child: _CustomBannerButton(
+                onTap: widget.onLike,
+                onTapDown: () => _updateScale(_BannerAction.like, true),
+                onTapUp: () => _updateScale(_BannerAction.like, false),
+                gradient: const LinearGradient(
+                  colors: [AppThemeKit.rosePink, Color(0xFFE85C8F)],
+                ),
+                icon: Icons.favorite_rounded,
+                iconColor: Colors.white,
+                label: 'Like',
+                textColor: Colors.white,
+                hasShadow: true,
               ),
             ),
           ),
-        );
-      },
+        ),
+        const SizedBox(width: 10),
+        
+        // Pass Action
+        Expanded(
+          child: AnimatedScale(
+            duration: const Duration(milliseconds: 100),
+            scale: _passButtonScale,
+            child: _CustomBannerButton(
+              onTap: widget.onPass,
+              onTapDown: () => _updateScale(_BannerAction.pass, true),
+              onTapUp: () => _updateScale(_BannerAction.pass, false),
+              borderColor: AppThemeKit.textSecondary.withOpacity(0.25),
+              backgroundColor: Colors.white.withOpacity(0.6),
+              icon: Icons.close_rounded,
+              iconColor: AppThemeKit.textSecondary.withOpacity(0.8),
+              label: 'Pass',
+              textColor: AppThemeKit.textSecondary.withOpacity(0.8),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
 
+/// Extracted Modular Action Button for Production Neatness
+class _CustomBannerButton extends StatelessWidget {
+  const _CustomBannerButton({
+    required this.onTap,
+    required this.onTapDown,
+    required this.onTapUp,
+    required this.icon,
+    required this.iconColor,
+    required this.label,
+    required this.textColor,
+    this.backgroundColor,
+    this.borderColor, // FIX 2: Handled cleanly down inside BoxDecoration below
+    this.gradient,
+    this.hasShadow = false,
+  });
+
+  final VoidCallback onTap;
+  final VoidCallback onTapDown;
+  final VoidCallback onTapUp;
+  final IconData icon;
+  final Color iconColor;
+  final String label;
+  final Color textColor;
+  final Color? backgroundColor;
+  final Color? borderColor; // Changed type from BoxBorder? to Color?
+  final Gradient? gradient;
+  final bool hasShadow;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        gradient: gradient,
+        border: borderColor != null 
+            ? Border.all(color: borderColor!, width: 1.2) 
+            : Border.all(color: Colors.transparent, width: 0),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: hasShadow
+            ? [
+                BoxShadow(
+                  color: AppThemeKit.rosePink.withOpacity(0.3),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                )
+              ]
+            : null,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          onTapDown: (_) => onTapDown(),
+          onTapUp: (_) => onTapUp(),
+          onTapCancel: () => onTapUp(),
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 16, color: iconColor),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: textColor,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// FIX 3: Removed trailing typo syntax breaking the enum block
 enum _BannerAction { view, like, pass }
 
