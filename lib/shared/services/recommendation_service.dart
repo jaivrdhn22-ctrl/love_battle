@@ -94,13 +94,13 @@ class RecommendationService {
       final hoursSinceActive = now.difference(lastActiveAt).inHours;
       
       if (hoursSinceActive < 1) {
-        activityBoost = 1.5; // Very active (within 1 hour) - highest priority
+        activityBoost = 1.15; // Very active (within 1 hour) - highest priority
       } else if (hoursSinceActive < 2) {
-        activityBoost = 1.4; // Very active (within 2 hours)
+        activityBoost = 1.14; // Very active (within 2 hours)
       } else if (hoursSinceActive < 24) {
-        activityBoost = 1.2; // Active (within 24 hours)
+        activityBoost = 1.1; // Active (within 24 hours)
       } else if (hoursSinceActive > 72) {
-        activityBoost = 0.9; // Inactive >3 days - naturally lower
+        activityBoost = 0.96; // Inactive >3 days - naturally lower
       }
     }
 

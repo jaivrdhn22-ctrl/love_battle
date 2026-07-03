@@ -484,7 +484,7 @@ class _SwipeEngineState extends State<SwipeEngine> with WidgetsBindingObserver {
                         },
                         child: Dismissible(
                           key: ValueKey(activeProfile.id),
-                          direction: DismissDirection.horizontal,
+                          direction: DismissDirection.none,
                           behavior: HitTestBehavior.deferToChild,
                           background: _SwipeBackground(
                             icon: Icons.favorite_rounded,

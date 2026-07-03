@@ -10,6 +10,7 @@ import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/photo_upload_premium_screen.dart';
 import '../../features/auth/screens/profile_setup_screen.dart' show ProfileBasicsScreen;
 import '../../features/auth/screens/profile_music_onboarding_screen.dart';
+import '../../features/auth/screens/prompts_onboarding_screen.dart';
 import '../../features/auth/screens/universe_screen.dart';
 import '../../features/auth/screens/verification_screen.dart';
 import '../../features/home/screens/main_tabs_screen.dart';
@@ -22,6 +23,7 @@ import '../../features/profile/screens/my_profile_screen.dart';
 import '../../features/profile/screens/privacy_visibility_screen.dart';
 import '../../features/profile/screens/profile_preview_screen.dart';
 import '../../features/profile/screens/settings_screen.dart';
+import '../../features/profile/screens/edit_prompts_screen.dart';
 import '../../features/premium/presentation/screens/premium_paywall_screen.dart';
 import '../../features/soulmate/screens/soulmate_questions_screen.dart';
 import '../../features/soulmate/screens/soulmate_guess_game_screen.dart';
@@ -60,6 +62,8 @@ class AppRoutes {
   static const String soulmateQuestions = '/soulmate-questions';
   static const String soulmateGuessGame = '/soulmate-guess-game';
   static const String profileMusicOnboarding = '/profile-music-onboarding';
+  static const String promptsOnboarding = '/prompts-onboarding';
+  static const String editPrompts = '/edit-prompts';
   static const String premiumPaywall = '/premium-paywall';
 
   /// Centralized route generator for the app.
@@ -169,6 +173,10 @@ class AppRoutes {
         );
       case profileMusicOnboarding:
         return AppTransitions.soft(const ProfileMusicOnboardingScreen());
+      case promptsOnboarding:
+        return AppTransitions.soft(const PromptsOnboardingScreen());
+      case editPrompts:
+        return AppTransitions.slide(const EditPromptsScreen());
       case premiumPaywall:
         return AppTransitions.soft(const PremiumPaywallScreen());
       default:

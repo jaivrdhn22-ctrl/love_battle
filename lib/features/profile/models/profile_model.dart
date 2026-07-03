@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'profile_prompt_model.dart';
 
 /// Profile music data model for user profiles
 class ProfileMusic {
@@ -112,6 +113,8 @@ class AmityProfile {
     this.isRecommended = false,
     this.isSelf = false,
     this.music,
+    this.prompts = const [],
+    this.personalityTraits = const [],
   });
 
   final String id;
@@ -131,6 +134,10 @@ class AmityProfile {
   final bool isSelf;
   /// Profile music data for autoplay feature
   final ProfileMusic? music;
+  /// User-selected prompts and answers
+  final List<ProfilePrompt> prompts;
+  /// Derived personality traits from soulmateData
+  final List<String> personalityTraits;
 
   /// Validates if a URL string is a valid photo URL
   /// Returns true only if:
@@ -182,24 +189,56 @@ class AmityProfile {
 
   /// Create AmityProfile from Firestore map
   factory AmityProfile.fromMap(String id, Map<String, dynamic> map) {
+    /// SAFE PHOTO PARSE (Supports photos, photoUrls, and single photoUrl)
+    final List<String> resolvedPhotos = (() {
+      final rawPhotos = map['photos'];
+      if (rawPhotos is List) {
+        return rawPhotos
+            .map((e) => e?.toString() ?? '')
+            .where((e) => e.isNotEmpty)
+            .toList();
+      }
+
+      final rawPhotoUrls = map['photoUrls'];
+      if (rawPhotoUrls is List) {
+        return rawPhotoUrls
+            .map((e) => e?.toString() ?? '')
+            .where((e) => e.isNotEmpty)
+            .toList();
+      }
+
+      final single = map['photoUrl']?.toString() ?? map['profilePhotoUrl']?.toString();
+      if (single != null && single.isNotEmpty) {
+        return [single];
+      }
+
+      return <String>[];
+    })();
+
     return AmityProfile(
       id: id,
       uid: map['uid']?.toString() ?? id,
-      name: map['name']?.toString() ?? '',
+      name: map['name']?.toString() ?? 'User',
       branch: map['branch']?.toString() ?? '',
       year: map['year']?.toString() ?? '',
-      imageUrl: map['imageUrl']?.toString() ?? '',
+      imageUrl: resolvedPhotos.isNotEmpty ? resolvedPhotos.first : '',
       bio: map['bio']?.toString() ?? '',
-      photoUrls: (map['photoUrls'] as List?)
-              ?.map((e) => e?.toString() ?? '')
-              .toList() ??
-          [],
+      photoUrls: resolvedPhotos,
       interests: (map['interests'] as List?)
               ?.map((e) => e?.toString() ?? '')
               .toList() ??
           [],
       isRecommended: map['isRecommended'] == true,
       isSelf: false,
+
+      /// PROMPTS PARSE (safe null handling)
+      prompts: (map['prompts'] as List?)
+              ?.map((e) => ProfilePrompt.fromMap(Map<String, dynamic>.from(e)))
+              .toList() ??
+          [],
+
+      /// PERSONALITY PARSE
+      personalityTraits: _parsePersonalityTraits(map['soulmateData']),
 
       /// MUSIC PARSE (safe null handling with try-catch)
       music: () {
@@ -228,6 +267,44 @@ class AmityProfile {
     );
   }
 
+  static List<String> _parsePersonalityTraits(dynamic soulmateData) {
+    if (soulmateData is! Map) return [];
+    final answers = soulmateData['answers'];
+    if (answers is! Map) return [];
+
+    final traits = <String>[];
+    final questionOrder = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10', 'q11', 'q12'];
+    
+    for (final qId in questionOrder) {
+      if (traits.length >= 5) break;
+      if (!answers.containsKey(qId)) continue;
+      
+      final answer = answers[qId];
+      if (answer == null) continue;
+      
+      final val = int.tryParse(answer.toString());
+      if (val == null) continue;
+
+      String? trait;
+      switch (qId) {
+        case 'q1': trait = val == 0 ? 'Loves cozy time' : 'Adventure seeker'; break;
+        case 'q2': trait = val == 0 ? 'Coffee date person' : 'Fun activity date'; break;
+        case 'q3': trait = val == 0 ? 'Emotionally deep' : 'Spontaneous energy'; break;
+        case 'q4': trait = val == 0 ? 'Texts all day' : 'Call over text'; break;
+        case 'q5': trait = val == 0 ? 'Talks things out' : 'Needs space first'; break;
+        case 'q6': trait = val == 0 ? 'Morning person' : 'Night owl'; break;
+        case 'q7': trait = val == 0 ? 'Passionate lover' : 'Calm & steady'; break;
+        case 'q8': trait = val == 0 ? 'Team decision maker' : 'Trusts intuition'; break;
+        case 'q9': trait = val == 0 ? 'One-on-one person' : 'Social butterfly'; break;
+        case 'q10': trait = val == 0 ? 'Expresses with words' : 'Shows through actions'; break;
+        case 'q11': trait = val == 0 ? 'Planner' : 'Go with flow'; break;
+        case 'q12': trait = val == 0 ? 'Ambitious & driven' : 'Balance focused'; break;
+      }
+      if (trait != null) traits.add(trait);
+    }
+    return traits;
+  }
+
   AmityProfile copyWith({
     String? uid,
     String? name,
@@ -240,6 +317,8 @@ class AmityProfile {
     bool? isRecommended,
     bool? isSelf,
     ProfileMusic? music,
+    List<ProfilePrompt>? prompts,
+    List<String>? personalityTraits,
   }) {
     return AmityProfile(
       id: id,
@@ -254,7 +333,8 @@ class AmityProfile {
       isRecommended: isRecommended ?? this.isRecommended,
       isSelf: isSelf ?? this.isSelf,
       music: music ?? this.music,
+      prompts: prompts ?? this.prompts,
+      personalityTraits: personalityTraits ?? this.personalityTraits,
     );
   }
 }
-

@@ -7,6 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_routes.dart';
 import '../../../core/data/dummy_data.dart';
 import '../../../core/navigation/app_transitions.dart';
 import '../../../core/theme/theme.dart';
@@ -576,13 +577,15 @@ class _MyProfilePreviewScreenState extends State<MyProfilePreviewScreen>
             children: [
               _buildPhotoGrid(theme),
               const SizedBox(height: 20),
-              _buildBasicInfoSection(),
-              const SizedBox(height: 14),
               _buildAboutMeSection(),
+              const SizedBox(height: 14),
+              _buildInterestsSection(),
+              const SizedBox(height: 14),
+              _buildPromptsSection(),
               const SizedBox(height: 14),
               _buildMusicSection(),
               const SizedBox(height: 14),
-              _buildInterestsSection(),
+              _buildBasicInfoSection(),
             ],
           ),
         ),
@@ -1125,6 +1128,200 @@ class _MyProfilePreviewScreenState extends State<MyProfilePreviewScreen>
                   ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+
+// ─────────────────────────────────────────────
+  // UPGRADED PROMPTS SECTION
+  // ─────────────────────────────────────────────
+
+  Widget _buildPromptsSection() {
+    final prompts = _profile.prompts;
+    return _PreviewSectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [_kPinkLight, _kPink],
+                  ),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.chat_bubble_outline_rounded,
+                    color: Colors.white, size: 16),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Profile Prompts',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: context.colors.textPrimary,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    Text(
+                      'Conversation starters',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: context.colors.textSecondary.withOpacity(0.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              GestureDetector(
+                onTap: () => AppNavigator.pushNamed(context, AppRoutes.editPrompts),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 14, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: _kPinkSoft,
+                    borderRadius: BorderRadius.circular(20),
+                    border:
+                        Border.all(color: _kPink.withOpacity(0.3), width: 1),
+                  ),
+                  child: Text(
+                    prompts.isEmpty ? '+ Add' : 'Manage',
+                    style: const TextStyle(
+                      color: _kPink,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          if (prompts.isNotEmpty)
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: prompts.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                final prompt = prompts[index];
+                return Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: context.colors.background.withOpacity(0.35),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: _kPink.withOpacity(0.12),
+                      width: 1,
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          right: -8,
+                          bottom: -18,
+                          child: Icon(
+                            Icons.format_quote_rounded,
+                            size: 80,
+                            color: _kPink.withOpacity(0.06),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(18),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: const BoxDecoration(
+                                      color: _kPink,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      prompt.question.toUpperCase(),
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: _kPink,
+                                        letterSpacing: 0.6,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                '"${prompt.answer}"',
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: context.colors.textPrimary,
+                                  fontStyle: FontStyle.italic,
+                                  height: 1.45,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            )
+          else ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              decoration: BoxDecoration(
+                color: context.colors.background.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: context.colors.textSecondary.withOpacity(0.06),
+                  style: BorderStyle.solid,
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Let your profile speak 💬',
+                    style: TextStyle(
+                      color: context.colors.textPrimary.withOpacity(0.8),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Add personality traits and text micro-narratives to break the ice contextually.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: context.colors.textSecondary.withOpacity(0.5),
+                      fontSize: 12,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

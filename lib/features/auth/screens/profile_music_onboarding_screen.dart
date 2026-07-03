@@ -172,24 +172,17 @@ class _ProfileMusicOnboardingScreenState
       }
 
       // Update onboarding step to complete (or next step)
-      // Music selection is optional, so we move to home
+      // Music selection is optional, so we move to prompts
       await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
           .set({
-        'onboardingStep': OnboardingSteps.interests,
+        'onboardingStep': OnboardingSteps.prompts,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 
       if (mounted) {
-        if (DevFlags.disableFaceVerification) {
-          AppNavigator.pushReplacementNamed(context, AppRoutes.interests);
-        } else {
-          AppNavigator.pushReplacementNamed(
-            context,
-            AppRoutes.faceVerificationTransition,
-          );
-        }
+        AppNavigator.pushReplacementNamed(context, AppRoutes.promptsOnboarding);
       }
     } catch (e) {
       if (mounted) {

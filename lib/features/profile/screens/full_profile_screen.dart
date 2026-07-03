@@ -9,6 +9,7 @@ import '../../../core/theme/theme_extensions.dart';
 import '../../../shared/services/match_service.dart';
 import '../../../shared/services/auth_service.dart';
 import '../models/profile_model.dart';
+import '../widgets/prompt_card.dart';
 import 'photo_viewer_screen.dart';
 
 class FullProfileArgs {
@@ -556,6 +557,19 @@ class _FullProfileScreenState extends State<FullProfileScreen> {
                               height: 1.65,
                             ),
                           ),
+                          
+                          // PROMPTS SECTION
+                          if (profile.prompts.isNotEmpty) ...[
+                            const SizedBox(height: 28),
+                            ...profile.prompts.map((prompt) => Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: PromptCard(
+                                question: prompt.question,
+                                answer: prompt.answer,
+                              ),
+                            )),
+                          ],
+
                           if (profile.interests.isNotEmpty) ...[
                             const SizedBox(height: 28),
                             Text(
